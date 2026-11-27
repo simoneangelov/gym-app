@@ -170,3 +170,10 @@ summary::-webkit-details-marker {
     animation: none;
   }
 }
+
+/* On a live workout the full-width banner replaces the site header. Routes you navigated
+   away from stay in the DOM, hidden by React's <Activity> with an inline display: none, so
+   only a banner that is actually showing counts. */
+body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
+  display: none;
+}

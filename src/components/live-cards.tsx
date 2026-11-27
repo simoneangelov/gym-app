@@ -31,34 +31,21 @@ function Glow() {
 }
 
 /**
- * "Finish workout", pinned to the bottom of the screen just above the tab bar (and the +
- * that rises out of it). Deliberately quiet: muted text on a translucent bar, with the page
- * fading out behind it, so it's always reachable but never competes with logging sets.
+ * "Finish workout" at the very end of a live workout's page: part of the page (it scrolls
+ * with the cards), never floating over them. Deliberately quiet so it doesn't compete with
+ * logging sets. `mt-auto` keeps it at the bottom of the screen when there are only a few cards.
  */
 export function FinishBar({ id }: { id: string }) {
   return (
-    <>
-      {/* Room at the end of the page so the last card can scroll clear of the bar. */}
-      <div aria-hidden className="h-16" />
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+6.5rem)] z-10 px-safe sm:bottom-4">
-        <div
-          aria-hidden
-          className="absolute inset-x-0 -top-6 bottom-0 bg-gradient-to-t from-bg via-bg/80 to-transparent"
-        />
-        <form
-          action={finishWorkout}
-          className="pointer-events-auto relative mx-auto max-w-xl"
-        >
-          <input type="hidden" name="id" value={id} />
-          <SubmitButton
-            className="btn h-11 w-full rounded-full border border-zinc-800 bg-zinc-900 text-sm font-medium text-zinc-500 hover:text-zinc-300 active:scale-[0.98]"
-            pendingText="Finishing…"
-          >
-            Finish workout
-          </SubmitButton>
-        </form>
-      </div>
-    </>
+    <form action={finishWorkout} className="mt-auto pt-6">
+      <input type="hidden" name="id" value={id} />
+      <SubmitButton
+        className="btn h-11 w-full rounded-full border border-zinc-800 bg-transparent text-sm font-medium text-zinc-500 hover:text-zinc-300 active:scale-[0.98]"
+        pendingText="Finishing…"
+      >
+        Finish workout
+      </SubmitButton>
+    </form>
   );
 }
 
@@ -148,14 +135,20 @@ export function LiveHero({
   showTimer: boolean;
 }) {
   return (
-    // Bleeds out of the page's side and top padding to span the whole screen width.
-    <section className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-2 pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]">
+    // Bleeds out of the page's side and top padding to span the whole screen width. On this
+    // page the site header is hidden (see [data-live-hero] in globals.css), so the banner is
+    // the top of the screen and pads itself past the notch.
+    <section
+      data-live-hero
+      className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]"
+    >
       <Glow />
       <div className="relative mx-auto max-w-xl px-safe">
-        <div className="-mx-2 mb-3 flex items-center justify-between">
+        {/* Back on the left, edit on the right. */}
+        <div className="-mx-2 flex h-11 items-center justify-between">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center gap-1 rounded-full pr-3 pl-1 text-sm font-semibold opacity-90 transition hover:opacity-100 active:bg-zinc-950/10"
+            className="inline-flex h-11 items-center gap-1 rounded-full pr-3 pl-1 text-sm font-semibold opacity-90 transition hover:opacity-100 active:bg-zinc-950/10"
           >
             <ChevronLeftIcon className="h-5 w-5" /> All workouts
           </Link>
@@ -169,24 +162,20 @@ export function LiveHero({
             />
           )}
         </div>
-        <LiveBadge label="Live workout" />
-        {/* Name on the left, the action (Add exercise ＋) on the right of the same row. */}
-        <div className="mt-2 flex items-center justify-between gap-3">
+        {/* Badge and name stacked on the left; the Add exercise ＋ lines up with them on the right. */}
+        <div className="mt-4 flex items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-3xl leading-tight font-black tracking-tight break-words">
-              {name}
-            </h1>
+            <LiveBadge label="Live workout" />
+            <h1 className="mt-2 text-3xl leading-none font-black tracking-tight break-words">{name}</h1>
             {showTimer && (
-              <p className="text-sm font-medium tabular-nums opacity-80">
+              <p className="mt-1.5 text-sm font-medium tabular-nums opacity-80">
                 <LiveTimer since={startedAt} />
               </p>
             )}
           </div>
           {action}
         </div>
-        {notes && (
-          <p className="mt-3 whitespace-pre-wrap text-sm opacity-90">{notes}</p>
-        )}
+        {notes && <p className="mt-4 whitespace-pre-wrap text-sm opacity-90">{notes}</p>}
       </div>
     </section>
   );

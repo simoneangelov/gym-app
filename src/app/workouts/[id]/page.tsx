@@ -267,7 +267,12 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
   };
 
   return (
-    <div className="space-y-4">
+    // Live: at least a screen tall (above the tab bar), so Finish workout sits at the bottom.
+    <div
+      className={`space-y-4 ${
+        live ? "flex min-h-[calc(100dvh-2.5rem-var(--tabbar-h)-env(safe-area-inset-bottom))] flex-col sm:min-h-0" : ""
+      }`}
+    >
       {live && (
         // A wash of the accent color down the page while the workout is live.
         <div
@@ -320,7 +325,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         ),
       )}
 
-      {/* Finishing is the quiet bar pinned at the bottom; deleting is on the workout's card in Recent. */}
+      {/* Finishing is the quiet button at the end of the page; deleting is on the workout's card in Recent. */}
       {live && !isVisitor && <FinishBar id={workout.id} />}
     </div>
   );

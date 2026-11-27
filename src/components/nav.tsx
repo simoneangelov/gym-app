@@ -8,7 +8,8 @@ import { HeaderLinks, TabBarLinks } from "./nav-links";
 
 export function Nav() {
   return (
-    <header className="sticky top-0 z-20 border-b border-zinc-900 bg-bg pt-safe">
+    // data-site-header: hidden on a live workout, where the pink banner takes its place.
+    <header data-site-header className="sticky top-0 z-20 border-b border-zinc-900 bg-bg pt-safe">
       <div className="mx-auto flex h-14 max-w-xl items-center gap-3 px-safe">
         <Suspense fallback={<span className="h-6 w-44 animate-pulse rounded-lg bg-zinc-900" />}>
           <HeaderContent />
