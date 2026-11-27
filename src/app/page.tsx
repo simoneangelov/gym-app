@@ -50,7 +50,7 @@ export default async function Home() {
     isVisitor ? Promise.resolve([]) : getMemberActivity(since, until),
   ]);
 
-  // Live workouts get their own glowing card above the calendar; Recent lists the rest.
+  // Live workouts get their own glowing card under the calendar; Recent lists the rest.
   const ongoing = (data ?? []).filter((w) => isOngoing(w));
   const workouts = (data ?? []).filter((w) => !isOngoing(w));
 
@@ -61,6 +61,8 @@ export default async function Home() {
           <StartWorkout types={types} />
         </div>
       )}
+
+      <WeekStrip workouts={calendarData ?? []} others={profile.showMembers ? members : undefined} />
 
       {ongoing.length > 0 && (
         <section aria-label="Ongoing workout" className="space-y-2">
@@ -80,8 +82,6 @@ export default async function Home() {
           ))}
         </section>
       )}
-
-      <WeekStrip workouts={calendarData ?? []} others={profile.showMembers ? members : undefined} />
 
       {error && <p className="text-sm text-amber-400">{error.message}</p>}
 
