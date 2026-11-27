@@ -7,15 +7,16 @@ import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetButton } from "@/components/add-set-button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetRow } from "@/components/set-row";
-import { ChevronLeftIcon, LinkIcon } from "@/components/icons";
+import { ChevronLeftIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
+import { LetterTag } from "@/components/letter-tag";
 import { Removable } from "@/components/removable";
 import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
-import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges } from "@/lib/sets";
+import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges, setRounds } from "@/lib/sets";
 import { toUnit } from "@/lib/units";
 
 type SetRow = {
@@ -191,57 +192,77 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
   const runs = groupSupersets([...blocks.keys()], supersetOf);
   const current = new Set(live ? (runs.at(-1)?.ids ?? []) : []);
 
+  // Styled after the live banner. The current card stands out; earlier ones step back.
+  const cardClass = (isCurrent: boolean) =>
+    `rounded-2xl border p-4 transition-colors ${
+      isCurrent
+        ? "border-accent bg-zinc-900 shadow-[0_14px_34px_-14px_var(--color-accent)]"
+        : live
+          ? "border-zinc-800/60 bg-zinc-900/40 opacity-75"
+          : "border-zinc-800/80 bg-zinc-900"
+    }`;
+
+  const equipmentPill = (equipment: string | null) =>
+    isEquipment(equipment) && (
+      <span className="shrink-0 rounded-full bg-accent/12 px-2.5 py-1 text-[10px] leading-none font-bold uppercase tracking-[0.14em] text-accent">
+        {EQUIPMENT_LABELS[equipment]}
+      </span>
+    );
+
+  const menuFor = (exId: string) => {
+    const block = blocks.get(exId)!;
+    return (
+      !isVisitor && (
+        <ExerciseMenu
+          workoutId={workout.id}
+          exerciseId={exId}
+          exerciseName={block.name}
+          equipment={block.equipment}
+          description={block.description}
+          setCount={block.sets.length}
+          inSuperset={supersetOf.has(exId)}
+          inWorkout={[...blocks]
+            .filter(([id]) => id !== exId)
+            .map(([id, b]) => ({
+              id,
+              name: b.name,
+              equipment: b.equipment,
+              sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
+            }))}
+          library={exerciseChoices}
+        />
+      )
+    );
+  };
+
+  // Faded hints for a new set: the last set here, or for a fresh exercise the last set from last time.
+  const hintsFor = (exId: string) => {
+    const block = blocks.get(exId)!;
+    const from = block.sets.at(-1) ?? lastTime.get(exId)?.sets.at(-1);
+    return {
+      hintReps: from?.reps,
+      hintWeight: from ? Number(formatWeight(toUnit(from.weight, unit))) : undefined,
+    };
+  };
+
   const renderCard = (exId: string) => {
     const block = blocks.get(exId)!;
-    const last = block.sets[block.sets.length - 1];
     const badges = setBadges(block.sets.map((x) => x.set_type));
     const prev = lastTime.get(exId);
     return (
       <Removable key={exId}>
       <CollapsibleCard
-        // Styled after the live banner: heavy name, small tracked equipment label.
-        className={`rounded-2xl border p-4 transition-colors ${
-          current.has(exId)
-            ? "border-accent bg-zinc-900 shadow-[0_14px_34px_-14px_var(--color-accent)]"
-            : live
-              ? "border-zinc-800/60 bg-zinc-900/40 opacity-75"
-              : "border-zinc-800/80 bg-zinc-900"
-        }`}
+        className={cardClass(current.has(exId))}
         title={
           // Equipment pill first, then the name, on one row.
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {isEquipment(block.equipment) && (
-              <span className="shrink-0 rounded-full bg-accent/12 px-2.5 py-1 text-[10px] leading-none font-bold uppercase tracking-[0.14em] text-accent">
-                {EQUIPMENT_LABELS[block.equipment]}
-              </span>
-            )}
+            {equipmentPill(block.equipment)}
             <span className="min-w-0 text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
           </span>
         }
         subtitle={block.description && <p className="mt-1 text-sm text-zinc-500">{block.description}</p>}
         current={live ? current.has(exId) : undefined}
-        actions={
-          !isVisitor && (
-            <ExerciseMenu
-              workoutId={workout.id}
-              exerciseId={exId}
-              exerciseName={block.name}
-              equipment={block.equipment}
-              description={block.description}
-              setCount={block.sets.length}
-              inSuperset={supersetOf.has(exId)}
-              inWorkout={[...blocks]
-                .filter(([id]) => id !== exId)
-                .map(([id, b]) => ({
-                  id,
-                  name: b.name,
-                  equipment: b.equipment,
-                  sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
-                }))}
-              library={exerciseChoices}
-            />
-          )
-        }
+        actions={menuFor(exId)}
       >
         {prev && (
           <p className="mt-0.5 text-xs text-zinc-500">
@@ -278,18 +299,116 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               unit={unit}
               exercise={block.name}
               exerciseId={exId}
-              // Hints: the last set here, or for a new card the last set from last time.
-              hintReps={(last ?? prev?.sets.at(-1))?.reps}
-              hintWeight={
-                (last ?? prev?.sets.at(-1))
-                  ? Number(formatWeight(toUnit((last ?? prev!.sets.at(-1)!).weight, unit)))
-                  : undefined
-              }
+              {...hintsFor(exId)}
             />
           </div>
         )}
       </CollapsibleCard>
       </Removable>
+    );
+  };
+
+  /**
+   * A superset (2), triset (3) or giant set (4+) as one card. Its exercises are listed at the
+   * top with letter tags (A, B…), then each set is a round: one row per exercise, tagged with
+   * its letter and named at the end, so it's clear which numbers belong to which exercise.
+   * An exercise that's behind gets a "＋ Add" slot in the round its next set will fill.
+   */
+  const renderSuperset = (run: { group: string; ids: string[] }) => {
+    const per = run.ids.map((id) => ({ id, block: blocks.get(id)!, rounds: setRounds(blocks.get(id)!.sets) }));
+    const count = Math.max(0, ...per.map((p) => p.rounds.length));
+    const complete = per.every((p) => p.rounds.length === count);
+    const isCurrent = current.has(run.ids[0]);
+    const label = run.ids.length === 2 ? "Superset" : run.ids.length === 3 ? "Triset" : `Giant set · ${run.ids.length}`;
+    const tag = (i: number) => <LetterTag index={i} />;
+
+    return (
+      <CollapsibleCard
+        key={run.group}
+        className={cardClass(isCurrent)}
+        title={<span className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{label}</span>}
+        subtitle={
+          <ul className="mt-2 space-y-1">
+            {per.map((p, i) => (
+              <Removable key={p.id}>
+                <li className="flex min-h-9 items-center gap-2">
+                  {tag(i)}
+                  {equipmentPill(p.block.equipment)}
+                  <span className="min-w-0 flex-1 truncate text-lg leading-tight font-black tracking-tight">
+                    {p.block.name}
+                  </span>
+                  {!isVisitor && <div className="-my-1 -mr-2 shrink-0">{menuFor(p.id)}</div>}
+                </li>
+              </Removable>
+            ))}
+          </ul>
+        }
+        current={live ? isCurrent : undefined}
+      >
+        <ol className="mt-3 space-y-3">
+          {Array.from({ length: count }, (_, r) => (
+            <li key={r} className="grid grid-cols-[1.25rem_1fr] gap-x-2">
+              <span className="pt-3 text-xs font-bold text-zinc-500 tabular-nums">{r + 1}</span>
+              <ol className="space-y-0.5">
+                {per.map((p, i) => {
+                  const round = p.rounds[r];
+                  if (round)
+                    return round.map(({ set, badge }) => (
+                      <Removable key={set.id}>
+                        <SetRow
+                          id={set.id}
+                          workoutId={workout.id}
+                          exercise={p.block.name}
+                          exerciseId={p.id}
+                          badge={badge}
+                          setType={set.set_type}
+                          reps={set.reps}
+                          weight={toUnit(set.weight, unit)}
+                          unit={unit}
+                          readOnly={isVisitor}
+                          tag={set.set_type === "drop" ? undefined : tag(i)}
+                          note={p.block.name}
+                        />
+                      </Removable>
+                    ));
+                  // An exercise that's behind gets one "＋ Add" slot, in the round its next set fills.
+                  if (isVisitor || r !== p.rounds.length) return null;
+                  return (
+                    <li key={`${p.id}-add`} className="flex min-h-11 items-center gap-3">
+                      {tag(i)}
+                      <div className="min-w-0 flex-1">
+                        <AddSetButton
+                          key={p.block.sets.length}
+                          compact
+                          workoutId={workout.id}
+                          unit={unit}
+                          exercise={p.block.name}
+                          exerciseId={p.id}
+                          {...hintsFor(p.id)}
+                          label={`Add ${p.block.name}`}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </li>
+          ))}
+        </ol>
+        {/* Every exercise has a set in the latest round: start the next one with the first exercise. */}
+        {!isVisitor && complete && (
+          <div className={`-mb-2 ${count ? "mt-1" : "mt-2"}`}>
+            <AddSetButton
+              key={count}
+              workoutId={workout.id}
+              unit={unit}
+              exercise={per[0].block.name}
+              exerciseId={per[0].id}
+              {...hintsFor(per[0].id)}
+            />
+          </div>
+        )}
+      </CollapsibleCard>
     );
   };
 
@@ -339,14 +458,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
       {runs.map((run) =>
         run.group ? (
-          // A superset (2), triset (3) or giant set (4+): its exercises sit together under one accent bracket.
-          <div key={run.group} className="relative rounded-[1.75rem] border-2 border-accent/50 p-2 pt-9">
-            <span className="absolute top-2.5 left-4 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.18em] text-accent">
-              <LinkIcon className="h-3.5 w-3.5" />
-              {run.ids.length === 2 ? "Superset" : run.ids.length === 3 ? "Triset" : `Giant set · ${run.ids.length}`} · alternate sets
-            </span>
-            <div className="space-y-2">{run.ids.map(renderCard)}</div>
-          </div>
+          renderSuperset({ group: run.group, ids: run.ids })
         ) : (
           renderCard(run.ids[0])
         ),

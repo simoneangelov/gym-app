@@ -27,6 +27,10 @@ type Props = {
   unit: WeightUnit;
   /** Visitors see the set but can't tap to edit it. */
   readOnly?: boolean;
+  /** In a superset card: the exercise's letter tag (A, B…) in place of the set number. */
+  tag?: React.ReactNode;
+  /** In a superset card: the exercise's name, shown small at the end of the row. */
+  note?: string;
 };
 
 /**
@@ -46,6 +50,8 @@ export function SetRow({
   weight,
   unit,
   readOnly = false,
+  tag,
+  note,
 }: Props) {
   const type = isSetType(setType) ? setType : "normal";
   const typeName =
@@ -92,6 +98,9 @@ export function SetRow({
       )}
     </span>
   );
+  const mark = tag ?? badge;
+  const noteEl = note && <span className="max-w-[40%] shrink-0 truncate text-xs text-zinc-500">{note}</span>;
+
   // A drop set right after this one: about 20% lighter, same reps (from what's in the boxes now).
   const addDropSet = () => {
     const current = form.current ? new FormData(form.current) : null;
@@ -124,7 +133,7 @@ export function SetRow({
       <li className={`space-y-2 py-3 ${indent}`}>
         {/* Top row: which set, save status, then delete (trash) and done (check). */}
         <div className="flex items-center gap-2">
-          {badge}
+          {mark}
           <span className="text-sm font-medium text-zinc-300">{typeName}</span>
           <span className="text-xs text-zinc-500" aria-live="polite">
             {pending ? "Saving…" : saved && !error ? "Saved" : ""}
@@ -193,8 +202,9 @@ export function SetRow({
   if (readOnly) {
     return (
       <li className={`flex min-h-11 items-center gap-3 tabular-nums ${indent}`}>
-        {badge}
+        {mark}
         {summary}
+        {noteEl}
       </li>
     );
   }
@@ -208,8 +218,9 @@ export function SetRow({
           className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left tabular-nums transition hover:bg-zinc-800/30 active:bg-zinc-800/50"
           aria-label={`${typeName}: ${formatWeight(weight)} ${unit} for ${reps} reps. Tap to edit.`}
         >
-          {badge}
+          {mark}
           {summary}
+          {noteEl}
         </button>
       </li>
       {pendingDrop && (

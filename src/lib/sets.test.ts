@@ -6,6 +6,7 @@ import {
   exerciseRank,
   exerciseWords,
   sameExerciseName,
+  setRounds,
   splitEquipment,
   isUniqueViolation,
   MAX_SETS_PER_ADD,
@@ -202,5 +203,20 @@ describe("splitEquipment", () => {
   it("leaves other names alone", () => {
     expect(splitEquipment("Goblet squat")).toEqual({ name: "Goblet squat", equipment: null });
     expect(splitEquipment("Barbell")).toEqual({ name: "Barbell", equipment: null });
+  });
+});
+
+describe("setRounds", () => {
+  it("starts a round at each normal or warm-up set and keeps drop sets with their set", () => {
+    const rounds = setRounds([
+      { id: "a", set_type: "normal" },
+      { id: "b", set_type: "drop" },
+      { id: "c", set_type: null },
+      { id: "d", set_type: "warmup" },
+    ]);
+    expect(rounds.map((r) => r.map((x) => `${x.set.id}:${x.badge}`))).toEqual([["a:1", "b:D"], ["c:2"], ["d:W"]]);
+  });
+  it("puts a leading drop set in its own round", () => {
+    expect(setRounds([{ set_type: "drop" }]).length).toBe(1);
   });
 });

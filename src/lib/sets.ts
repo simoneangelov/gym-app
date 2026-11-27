@@ -95,6 +95,20 @@ export function setBadges(types: (string | null | undefined)[]) {
 // ---------- Supersets ----------
 
 /**
+ * One superset exercise's sets in rounds, for the paired superset card: each normal or
+ * warm-up set starts a round and its drop sets ride along with it. Badges as in setBadges.
+ */
+export function setRounds<T extends { set_type?: string | null }>(sets: T[]) {
+  const badges = setBadges(sets.map((s) => s.set_type));
+  const rounds: { set: T; badge: string }[][] = [];
+  sets.forEach((set, i) => {
+    if (set.set_type === "drop" && rounds.length) rounds[rounds.length - 1].push({ set, badge: badges[i] });
+    else rounds.push([{ set, badge: badges[i] }]);
+  });
+  return rounds;
+}
+
+/**
  * Orders a workout's exercise cards so each superset's exercises sit together, at the spot
  * of its first exercise. `ids` is the exercises in logged order; `groupOf` maps an exercise
  * to its superset. Returns runs: a superset (group id + its exercises) or a lone exercise.
