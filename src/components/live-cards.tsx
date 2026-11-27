@@ -55,15 +55,11 @@ export function OngoingCard({
   id,
   name,
   startedAt,
-  sets,
-  exercises,
   showTimer,
 }: {
   id: string;
   name: string;
   startedAt: string;
-  sets: number;
-  exercises: string[];
   /** Settings → Workout timer. */
   showTimer: boolean;
 }) {
@@ -84,10 +80,6 @@ export function OngoingCard({
             <LiveBadge label="Ongoing" />
             <p className="mt-1 truncate text-2xl leading-tight font-black tracking-tight">
               {name}
-            </p>
-            <p className="mt-1 truncate text-sm font-medium opacity-80">
-              {sets} set{sets === 1 ? "" : "s"}
-              {exercises.length ? ` · ${exercises.join(" · ")}` : ""}
             </p>
           </div>
           {showTimer && (

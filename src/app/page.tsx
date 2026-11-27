@@ -75,8 +75,6 @@ export default async function Home() {
               id={w.id}
               name={w.name}
               startedAt={w.created_at}
-              sets={w.workout_sets.length}
-              exercises={[...new Set(w.workout_sets.map((s) => s.exercises?.name).filter((n): n is string => !!n))]}
               showTimer={profile.showTimer}
             />
           ))}
