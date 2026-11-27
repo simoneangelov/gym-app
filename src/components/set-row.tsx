@@ -29,8 +29,8 @@ type Props = {
   readOnly?: boolean;
   /** Shown in place of the set-number badge; null for none (a superset card's set rows). */
   tag?: React.ReactNode;
-  /** In a superset card: the exercise's name, shown small at the end of the row. */
-  note?: string;
+  /** In a superset card: the exercise (equipment and name), shown small at the end of the row. */
+  note?: React.ReactNode;
 };
 
 /**
@@ -99,7 +99,11 @@ export function SetRow({
     </span>
   );
   const mark = tag === undefined ? badge : tag;
-  const noteEl = note && <span className="max-w-[40%] shrink-0 truncate text-xs text-zinc-500">{note}</span>;
+  const noteEl = note && (
+    <span className="flex max-w-[55%] min-w-0 shrink-0 items-center justify-end gap-1.5 text-xs text-zinc-500">
+      {note}
+    </span>
+  );
 
   // A drop set right after this one: about 20% lighter, same reps (from what's in the boxes now).
   const addDropSet = () => {

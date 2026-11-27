@@ -31,7 +31,7 @@ export function AddSetButton({
   /** "＋ <label>" (a superset card's empty slot) instead of "＋ Add set". */
   compact?: boolean;
   /** The button's text when compact (default "Add"). */
-  label?: string;
+  label?: React.ReactNode;
   /** Text color class, e.g. a superset exercise's color. */
   tone?: string;
 }) {

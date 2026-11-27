@@ -386,7 +386,16 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                                 readOnly={isVisitor}
                                 // The set number is the round; only drop sets keep their "D".
                                 tag={set.set_type === "drop" ? undefined : null}
-                                note={p.block.name}
+                                note={
+                                  <>
+                                    {isEquipment(p.block.equipment) && (
+                                      <span className="shrink-0 rounded-full bg-zinc-800/60 px-1.5 py-0.5 text-[9px] leading-none font-bold uppercase tracking-[0.12em] text-zinc-500">
+                                        {EQUIPMENT_LABELS[p.block.equipment]}
+                                      </span>
+                                    )}
+                                    <span className="truncate">{p.block.name}</span>
+                                  </>
+                                }
                               />
                             </Removable>
                           ))}
@@ -404,7 +413,16 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                         exercise={p.block.name}
                         exerciseId={p.id}
                         {...hintsFor(p.id)}
-                        label={`Add ${p.block.name}`}
+                        label={
+                          <>
+                            Add {p.block.name}
+                            {isEquipment(p.block.equipment) && (
+                              <span className="rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] leading-none font-bold uppercase tracking-[0.12em]">
+                                {EQUIPMENT_LABELS[p.block.equipment]}
+                              </span>
+                            )}
+                          </>
+                        }
                         tone="text-current"
                       />
                     </li>
