@@ -16,6 +16,7 @@ type ExerciseRow = {
   id: string;
   name: string;
   equipment?: string | null;
+  description?: string | null;
   workout_sets: {
     reps: number;
     weight: number;
@@ -103,6 +104,7 @@ export default async function ExercisesPage() {
                 <span className="truncate">{ex.name}</span>
                 <EquipmentTag equipment={ex.equipment} />
               </h2>
+              {ex.description && <p className="mt-0.5 text-sm text-zinc-400">{ex.description}</p>}
               <p className="text-xs text-zinc-500">
                 {ex.history.length} session{ex.history.length === 1 ? "" : "s"} · {ex.sets.length} sets
                 {ex.history[0] && <> · last {formatDate(ex.history[0].date)}</>}
@@ -150,7 +152,12 @@ export default async function ExercisesPage() {
 
           {!isVisitor && (
             <div className="mt-3 space-y-2 border-t border-zinc-800 pt-3">
-              <RenameExerciseForm id={ex.id} name={ex.name} equipment={ex.equipment ?? null} />
+              <RenameExerciseForm
+                id={ex.id}
+                name={ex.name}
+                equipment={ex.equipment ?? null}
+                description={ex.description ?? null}
+              />
               <RemoveForm action={deleteExercise}>
                 <input type="hidden" name="id" value={ex.id} />
                 <SubmitButton

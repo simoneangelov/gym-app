@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { renameExercise } from "@/app/actions";
 import { isEquipment } from "@/lib/sets";
+import { DescriptionField } from "./description-field";
 import { EquipmentChips } from "./equipment";
 import { XIcon } from "./icons";
 
 /**
- * "Edit exercise" (from the exercise card's ⋯ menu): change the exercise's name and equipment.
+ * "Edit exercise" (from the exercise card's ⋯ menu): change the exercise's name, equipment
+ * and description.
  * This edits the exercise itself, so it changes everywhere it's logged (like on the Exercises page).
  */
 export function EditExerciseDialog({
@@ -16,12 +18,14 @@ export function EditExerciseDialog({
   id,
   name,
   equipment,
+  description,
 }: {
   open: boolean;
   onClose: () => void;
   id: string;
   name: string;
   equipment: string | null;
+  description: string | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +93,7 @@ export function EditExerciseDialog({
             <span className="text-sm text-zinc-400">Equipment</span>
             <EquipmentChips defaultValue={isEquipment(equipment) ? equipment : null} />
           </div>
+          <DescriptionField defaultValue={description} />
           <p className="text-xs text-zinc-500">Changes this exercise everywhere you&apos;ve logged it.</p>
           <button className="btn-primary h-12 w-full text-base" disabled={pending}>
             {pending ? "Saving…" : "Save"}

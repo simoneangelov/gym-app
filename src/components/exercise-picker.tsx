@@ -11,6 +11,7 @@ import {
   splitEquipment,
   type Equipment,
 } from "@/lib/sets";
+import { DescriptionField } from "./description-field";
 import { EquipmentChips, EquipmentTag } from "./equipment";
 import { ChevronLeftIcon, PlusIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
@@ -62,7 +63,7 @@ export function ExercisePicker({
   const startCreating = () => setCreating(splitEquipment(typed));
 
   if (creating) {
-    // New exercise: its name and (optional) equipment.
+    // New exercise: its name, and (optional) equipment and description.
     return (
       <form action={onCreate} className="space-y-3">
         <button
@@ -89,6 +90,7 @@ export function ExercisePicker({
           <span className="text-sm text-zinc-400">Equipment</span>
           <EquipmentChips defaultValue={creating.equipment} />
         </div>
+        <DescriptionField />
         <SubmitButton className="btn-primary h-12 w-full text-base" pendingText="Adding…">
           Add
         </SubmitButton>

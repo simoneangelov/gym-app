@@ -25,7 +25,7 @@ type SetRow = {
   reps: number;
   weight: number;
   exercise_id: string;
-  exercises: { name: string; equipment?: string | null } | null;
+  exercises: { name: string; equipment?: string | null; description?: string | null } | null;
 };
 
 type PrevRow = {
@@ -71,7 +71,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       .from("workout_exercises")
       .select("exercise_id, created_at, exercises(*)")
       .eq("workout_id", id)
-      .returns<{ exercise_id: string; created_at: string; exercises: { name: string; equipment?: string | null } | null }[]>(),
+      .returns<{ exercise_id: string; created_at: string; exercises: { name: string; equipment?: string | null; description?: string | null } | null }[]>(),
   ]);
   if (!workout) notFound();
 
@@ -92,11 +92,15 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     ...(added ?? []).map((a) => ({ at: a.created_at, exerciseId: a.exercise_id, ex: a.exercises, set: null })),
     ...(sets ?? []).map((s) => ({ at: s.created_at, exerciseId: s.exercise_id, ex: s.exercises, set: s })),
   ].sort((a, b) => a.at.localeCompare(b.at));
-  const blocks = new Map<string, { name: string; equipment: string | null; sets: SetRow[] }>();
+  const blocks = new Map<
+    string,
+    { name: string; equipment: string | null; description: string | null; sets: SetRow[] }
+  >();
   for (const e of events) {
     const b = blocks.get(e.exerciseId) ?? {
       name: e.ex?.name ?? "Exercise",
       equipment: e.ex?.equipment ?? null,
+      description: e.ex?.description ?? null,
       sets: [],
     };
     if (e.set) b.sets.push(e.set);
@@ -213,6 +217,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             <span className="block text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
           </span>
         }
+        subtitle={block.description && <p className="mt-1 text-sm text-zinc-500">{block.description}</p>}
         actions={
           !isVisitor && (
             <ExerciseMenu
@@ -220,6 +225,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               exerciseId={exId}
               exerciseName={block.name}
               equipment={block.equipment}
+              description={block.description}
               setCount={block.sets.length}
               inSuperset={supersetOf.has(exId)}
               inWorkout={[...blocks]

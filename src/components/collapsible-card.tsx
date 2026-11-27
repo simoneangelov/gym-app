@@ -9,11 +9,14 @@ import { ChevronDownIcon } from "./icons";
  */
 export function CollapsibleCard({
   title,
+  subtitle,
   actions,
   className = "",
   children,
 }: {
   title: React.ReactNode;
+  /** Under the header row, e.g. the exercise's description; shown even when collapsed. */
+  subtitle?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
@@ -42,6 +45,7 @@ export function CollapsibleCard({
         </div>
         {actions && <div className="-my-1 -mr-2 shrink-0">{actions}</div>}
       </div>
+      {subtitle}
       {open && children}
     </section>
   );

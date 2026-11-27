@@ -5,8 +5,18 @@ import { renameExercise } from "@/app/actions";
 import { isEquipment } from "@/lib/sets";
 import { EquipmentChips } from "./equipment";
 
-/** Edit an exercise's name and equipment (on the Exercises page). */
-export function RenameExerciseForm({ id, name, equipment }: { id: string; name: string; equipment: string | null }) {
+/** Edit an exercise's name, equipment and description (on the Exercises page). */
+export function RenameExerciseForm({
+  id,
+  name,
+  equipment,
+  description,
+}: {
+  id: string;
+  name: string;
+  equipment: string | null;
+  description: string | null;
+}) {
   const [state, action, pending] = useActionState(renameExercise, undefined);
 
   return (
@@ -28,6 +38,16 @@ export function RenameExerciseForm({ id, name, equipment }: { id: string; name: 
         </button>
       </div>
       <EquipmentChips defaultValue={isEquipment(equipment) ? equipment : null} />
+      <input
+        name="description"
+        defaultValue={description ?? ""}
+        maxLength={160}
+        placeholder="Description (optional)"
+        aria-label="Description"
+        autoComplete="off"
+        autoCapitalize="sentences"
+        className="field"
+      />
       {state?.error && <p className="text-sm text-amber-400">{state.error}</p>}
       {state?.message && <p className="text-sm text-accent">Saved.</p>}
     </form>

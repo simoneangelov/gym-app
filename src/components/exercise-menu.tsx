@@ -24,10 +24,13 @@ function DotsIcon(p: React.SVGProps<SVGSVGElement>) {
 export function ExerciseMenu({
   setCount,
   equipment,
+  description,
   ...superset
 }: SupersetProps & {
   /** The exercise's equipment, for Edit exercise. */
   equipment: string | null;
+  /** The exercise's description, for Edit exercise. */
+  description: string | null;
   setCount: number;
 }) {
   const { workoutId, exerciseId, exerciseName } = superset;
@@ -117,6 +120,7 @@ export function ExerciseMenu({
         id={exerciseId}
         name={exerciseName}
         equipment={equipment}
+        description={description}
       />
       <SupersetDialog
         {...superset}
