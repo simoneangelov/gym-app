@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { removeExerciseFromWorkout, updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetForm } from "@/components/add-set-form";
+import { EquipmentTag } from "@/components/equipment";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon, LinkIcon, TrashIcon } from "@/components/icons";
 import { SupersetButton } from "@/components/superset-button";
@@ -23,7 +24,7 @@ type SetRow = {
   reps: number;
   weight: number;
   exercise_id: string;
-  exercises: { name: string } | null;
+  exercises: { name: string; equipment?: string | null } | null;
 };
 
 type PrevRow = {
@@ -51,25 +52,25 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     supabase
       .from("workout_sets")
       // "*" so this keeps working whether or not set_type exists yet.
-      .select("*, exercises(name)")
+      .select("*, exercises(*)")
       .eq("workout_id", id)
       .order("created_at")
       .returns<SetRow[]>(),
     // For the add-exercise picker: every exercise, plus recent sets to sort by last use.
-    supabase.from("exercises").select("name").order("name"),
+    supabase.from("exercises").select("*").order("name"),
     supabase
       .from("workout_sets")
-      .select("created_at, exercises(name)")
+      .select("created_at, exercise_id")
       .order("created_at", { ascending: false })
       .limit(300)
-      .returns<{ exercises: { name: string } | null }[]>(),
+      .returns<{ exercise_id: string }[]>(),
     supabase.from("superset_members").select("exercise_id, superset_id").eq("workout_id", id),
     // Exercises added to the workout by name, which may not have any sets yet.
     supabase
       .from("workout_exercises")
-      .select("exercise_id, created_at, exercises(name)")
+      .select("exercise_id, created_at, exercises(*)")
       .eq("workout_id", id)
-      .returns<{ exercise_id: string; created_at: string; exercises: { name: string } | null }[]>(),
+      .returns<{ exercise_id: string; created_at: string; exercises: { name: string; equipment?: string | null } | null }[]>(),
   ]);
   if (!workout) notFound();
 
@@ -77,22 +78,26 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
   const supersetOf = new Map((supersetRows ?? []).map((r) => [r.exercise_id as string, r.superset_id as string]));
 
   // Exercises for the picker, most recently used first, then the rest alphabetically.
+  const byId = new Map(
+    (allExercises ?? []).map((e) => [e.id as string, { id: e.id as string, name: e.name as string, equipment: (e.equipment ?? null) as string | null }]),
+  );
   const exerciseChoices = [
-    ...new Set([
-      ...(recentSets ?? []).map((r) => r.exercises?.name).filter((n): n is string => !!n),
-      ...(allExercises ?? []).map((e) => e.name),
-    ]),
-  ];
+    ...new Set([...(recentSets ?? []).map((r) => r.exercise_id), ...byId.keys()]),
+  ].flatMap((id) => byId.get(id) ?? []);
 
   // One card per exercise, in the order each was added or first logged. Exercises added by
   // name start with no sets.
   const events = [
-    ...(added ?? []).map((a) => ({ at: a.created_at, exerciseId: a.exercise_id, name: a.exercises?.name, set: null })),
-    ...(sets ?? []).map((s) => ({ at: s.created_at, exerciseId: s.exercise_id, name: s.exercises?.name, set: s })),
+    ...(added ?? []).map((a) => ({ at: a.created_at, exerciseId: a.exercise_id, ex: a.exercises, set: null })),
+    ...(sets ?? []).map((s) => ({ at: s.created_at, exerciseId: s.exercise_id, ex: s.exercises, set: s })),
   ].sort((a, b) => a.at.localeCompare(b.at));
-  const blocks = new Map<string, { name: string; sets: SetRow[] }>();
+  const blocks = new Map<string, { name: string; equipment: string | null; sets: SetRow[] }>();
   for (const e of events) {
-    const b = blocks.get(e.exerciseId) ?? { name: e.name ?? "Exercise", sets: [] };
+    const b = blocks.get(e.exerciseId) ?? {
+      name: e.ex?.name ?? "Exercise",
+      equipment: e.ex?.equipment ?? null,
+      sets: [],
+    };
     if (e.set) b.sets.push(e.set);
     blocks.set(e.exerciseId, b);
   }
@@ -173,7 +178,10 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         className={`card p-4 ${live ? "border-l-4 border-l-accent shadow-[0_8px_30px_-12px_var(--color-accent)]" : ""}`}
       >
         <div className="flex items-start justify-between gap-2">
-          <h2 className="min-w-0 text-lg font-semibold break-words">{block.name}</h2>
+          <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold break-words">
+            {block.name}
+            <EquipmentTag equipment={block.equipment} />
+          </h2>
           {!isVisitor && (
             <SupersetButton
               workoutId={workout.id}
@@ -239,6 +247,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               workoutId={workout.id}
               unit={unit}
               exercise={block.name}
+              exerciseId={exId}
               // Prefilled from the last set here, or for a new card from last time.
               defaultReps={(last ?? prev?.sets.at(-1))?.reps}
               defaultWeight={

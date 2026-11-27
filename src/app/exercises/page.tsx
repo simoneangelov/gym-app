@@ -3,6 +3,7 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import Link from "next/link";
 import { deleteExercise } from "@/app/actions";
 import { ProgressChart, type ProgressPoint } from "@/components/progress-chart";
+import { EquipmentTag } from "@/components/equipment";
 import { RenameExerciseForm } from "@/components/rename-exercise-form";
 import { ChevronDownIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
@@ -13,6 +14,7 @@ import { toUnit } from "@/lib/units";
 type ExerciseRow = {
   id: string;
   name: string;
+  equipment?: string | null;
   workout_sets: {
     reps: number;
     weight: number;
@@ -36,7 +38,8 @@ export default async function ExercisesPage() {
     getWeightUnit(),
     supabase
       .from("exercises")
-      .select("id, name, workout_sets(reps, weight, workout_id, workouts(performed_on, name))")
+      // "*" so this keeps working whether or not the equipment column exists yet.
+      .select("*, workout_sets(reps, weight, workout_id, workouts(performed_on, name))")
       .order("name")
       .returns<ExerciseRow[]>(),
   ]);
@@ -94,7 +97,10 @@ export default async function ExercisesPage() {
         <details key={ex.id} className="card group p-4">
           <summary className="-m-4 flex min-h-16 cursor-pointer list-none items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-semibold">{ex.name}</h2>
+              <h2 className="flex min-w-0 items-center gap-2 font-semibold">
+                <span className="truncate">{ex.name}</span>
+                <EquipmentTag equipment={ex.equipment} />
+              </h2>
               <p className="text-xs text-zinc-500">
                 {ex.history.length} session{ex.history.length === 1 ? "" : "s"} · {ex.sets.length} sets
                 {ex.history[0] && <> · last {formatDate(ex.history[0].date)}</>}
@@ -142,7 +148,7 @@ export default async function ExercisesPage() {
 
           {!isVisitor && (
             <div className="mt-3 space-y-2 border-t border-zinc-800 pt-3">
-              <RenameExerciseForm id={ex.id} name={ex.name} />
+              <RenameExerciseForm id={ex.id} name={ex.name} equipment={ex.equipment ?? null} />
               <form action={deleteExercise}>
                 <input type="hidden" name="id" value={ex.id} />
                 <SubmitButton

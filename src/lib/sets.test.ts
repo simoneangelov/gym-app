@@ -6,6 +6,7 @@ import {
   exerciseRank,
   exerciseWords,
   sameExerciseName,
+  splitEquipment,
   isUniqueViolation,
   MAX_SETS_PER_ADD,
   normalizeExerciseName,
@@ -188,5 +189,18 @@ describe("equipment is a preference, not a requirement", () => {
   it("typing only an equipment word lists that equipment", () => {
     expect(exerciseMatches("Dumbbell row", "db")).toBe(true);
     expect(exerciseMatches("Squats", "db")).toBe(false);
+  });
+});
+
+describe("splitEquipment", () => {
+  it("moves a leading equipment word into the equipment field", () => {
+    expect(splitEquipment("BB squats")).toEqual({ name: "Squats", equipment: "barbell" });
+    expect(splitEquipment("dumbbell row")).toEqual({ name: "Row", equipment: "dumbbell" });
+    expect(splitEquipment("KB swings")).toEqual({ name: "Swings", equipment: "kettlebell" });
+  });
+
+  it("leaves other names alone", () => {
+    expect(splitEquipment("Goblet squat")).toEqual({ name: "Goblet squat", equipment: null });
+    expect(splitEquipment("Barbell")).toEqual({ name: "Barbell", equipment: null });
   });
 });

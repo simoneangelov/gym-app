@@ -185,3 +185,37 @@ export function exerciseRank(name: string, query: string) {
   if (want.length && have[0]?.startsWith(want[0])) score += 1;
   return score;
 }
+
+// ---------- Equipment ----------
+
+export const EQUIPMENT_TYPES = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "bodyweight", "other"] as const;
+export type Equipment = (typeof EQUIPMENT_TYPES)[number];
+
+export const EQUIPMENT_LABELS: Record<Equipment, string> = {
+  barbell: "Barbell",
+  dumbbell: "Dumbbell",
+  kettlebell: "Kettlebell",
+  machine: "Machine",
+  cable: "Cable",
+  bodyweight: "Bodyweight",
+  other: "Other",
+};
+
+export function isEquipment(v: unknown): v is Equipment {
+  return typeof v === "string" && (EQUIPMENT_TYPES as readonly string[]).includes(v);
+}
+
+/**
+ * Splits equipment off a typed name for a new exercise: "BB squats" → Squats + barbell,
+ * "Dumbbell row" → Row + dumbbell. Names without a leading equipment word are unchanged.
+ */
+export function splitEquipment(typed: string): { name: string; equipment: Equipment | null } {
+  const name = normalizeExerciseName(typed);
+  const [first, ...rest] = name.split(" ");
+  const expanded = ABBREVIATIONS[first.toLowerCase()] ?? first.toLowerCase();
+  if (rest.length && isEquipment(expanded) && expanded !== "other") {
+    const movement = rest.join(" ");
+    return { name: movement.charAt(0).toUpperCase() + movement.slice(1), equipment: expanded };
+  }
+  return { name, equipment: null };
+}

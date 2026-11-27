@@ -2,56 +2,75 @@
 
 import { useRef, useState, useTransition } from "react";
 import { addExerciseToWorkout } from "@/app/actions";
-import { exerciseMatches, exerciseRank, normalizeExerciseName, sameExerciseName } from "@/lib/sets";
-import { PlusIcon, XIcon } from "./icons";
+import {
+  EQUIPMENT_LABELS,
+  exerciseMatches,
+  exerciseRank,
+  isEquipment,
+  normalizeExerciseName,
+  sameExerciseName,
+  splitEquipment,
+  type Equipment,
+} from "@/lib/sets";
+import { EquipmentChips, EquipmentTag } from "./equipment";
+import { ChevronLeftIcon, PlusIcon, XIcon } from "./icons";
+import { SubmitButton } from "./submit-button";
+
+export type ExerciseChoice = { id: string; name: string; equipment: string | null };
+
+/** Name plus equipment as searchable text, so "bb squat" ranks "Squats · Barbell" first. */
+const searchText = (e: ExerciseChoice) =>
+  isEquipment(e.equipment) ? `${e.name} ${EQUIPMENT_LABELS[e.equipment]}` : e.name;
 
 /**
- * Round ＋ that adds one exercise to the workout: pick it from your exercises (most recently
- * used first) or type a new one. It's added right away as an empty card to log sets in.
+ * Round ＋ that adds one exercise to the workout: pick one of yours (most recently used first,
+ * filterable by equipment), or create a new one with its equipment. It's added right away as
+ * an empty card to log sets in.
  */
-export function AddExerciseButton({
-  workoutId,
-  exercises,
-}: {
-  workoutId: string;
-  /** Names of the user's exercises, most recently used first. */
-  exercises: string[];
-}) {
+export function AddExerciseButton({ workoutId, exercises }: { workoutId: string; exercises: ExerciseChoice[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Equipment | null>(null);
+  const [creating, setCreating] = useState<{ name: string; equipment: Equipment | null } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const typed = normalizeExerciseName(query);
-  // Smart matching: "squats" also finds "BB squats" and "Front squat" (see exerciseMatches).
   const matches = exercises
-    .filter((e) => exerciseMatches(e, typed))
+    .filter((e) => (!filter || e.equipment === filter) && exerciseMatches(searchText(e), typed))
     // Best fit first; ties keep the most-recent-first order (sort is stable).
-    .sort((a, b) => (typed ? exerciseRank(b, typed) - exerciseRank(a, typed) : 0));
-  // Typing a name you already have (in any spelling) picks it instead of making a duplicate.
-  const exact = matches.find((e) => sameExerciseName(e, typed));
+    .sort((a, b) => (typed ? exerciseRank(searchText(b), typed) - exerciseRank(searchText(a), typed) : 0));
+  const exact = matches.find((e) => sameExerciseName(searchText(e), typed) || sameExerciseName(e.name, typed));
+  const equipmentInList = [...new Set(exercises.map((e) => e.equipment).filter(isEquipment))];
 
   const open = () => {
     setQuery("");
+    setFilter(null);
+    setCreating(null);
     setAdding(null);
     setError(null);
     dialog.current?.showModal();
   };
   const close = () => dialog.current?.close();
 
-  const add = (name: string) => {
-    setAdding(name);
-    setError(null);
-    const fd = new FormData();
-    fd.set("workout_id", workoutId);
-    fd.set("exercise", name);
+  const submit = (fd: FormData) =>
     start(async () => {
+      fd.set("workout_id", workoutId);
       const result = await addExerciseToWorkout(undefined, fd);
       if (result?.error) setError(result.error);
       else close();
     });
+
+  const addExisting = (e: ExerciseChoice) => {
+    setAdding(e.id);
+    setError(null);
+    const fd = new FormData();
+    fd.set("exercise_id", e.id);
+    submit(fd);
   };
+
+  const startCreating = () => setCreating(splitEquipment(typed));
 
   return (
     <>
@@ -77,7 +96,17 @@ export function AddExerciseButton({
       >
         <div className="flex max-h-[85dvh] flex-col p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-xl font-bold tracking-tight">Add exercise</h2>
+            {creating ? (
+              <button
+                type="button"
+                onClick={() => setCreating(null)}
+                className="-ml-2 inline-flex min-h-10 items-center gap-1 rounded-full pr-2 text-xl font-bold tracking-tight"
+              >
+                <ChevronLeftIcon className="h-5 w-5 text-zinc-400" /> New exercise
+              </button>
+            ) : (
+              <h2 className="text-xl font-bold tracking-tight">Add exercise</h2>
+            )}
             <button
               type="button"
               onClick={close}
@@ -88,7 +117,33 @@ export function AddExerciseButton({
             </button>
           </div>
 
-          <>
+          {creating ? (
+            // New exercise: its name and (optional) equipment, then it's added to the workout.
+            <form action={submit} className="space-y-3">
+              <label className="block space-y-1">
+                <span className="text-sm text-zinc-400">Name</span>
+                <input
+                  name="exercise"
+                  defaultValue={creating.name}
+                  required
+                  maxLength={80}
+                  autoFocus
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  className="field"
+                />
+              </label>
+              <div className="space-y-1.5">
+                <span className="text-sm text-zinc-400">Equipment</span>
+                <EquipmentChips defaultValue={creating.equipment} />
+              </div>
+              <SubmitButton className="btn-primary h-12 w-full text-base" pendingText="Adding…">
+                Add to workout
+              </SubmitButton>
+              {error && <p className="text-sm text-amber-400">{error}</p>}
+            </form>
+          ) : (
+            <>
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -103,35 +158,56 @@ export function AddExerciseButton({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && typed) {
                     e.preventDefault();
-                    // Enter picks your closest existing exercise; tap “New exercise” to make a separate one.
-                    add(exact ?? matches[0] ?? typed);
+                    // Enter picks your closest existing exercise, or starts a new one.
+                    const pick = exact ?? matches[0];
+                    if (pick) addExisting(pick);
+                    else startCreating();
                   }
                 }}
               />
+              {equipmentInList.length > 1 && (
+                <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+                  {equipmentInList.map((eq) => (
+                    <button
+                      key={eq}
+                      type="button"
+                      onClick={() => setFilter(filter === eq ? null : eq)}
+                      aria-pressed={filter === eq}
+                      className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${
+                        filter === eq ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 text-zinc-400"
+                      }`}
+                    >
+                      {EQUIPMENT_LABELS[eq]}
+                    </button>
+                  ))}
+                </div>
+              )}
               {matches.length > 0 && (
                 <p className="mt-3 px-0.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
-                  {typed ? "Matching exercises" : "Your exercises · most recent first"}
+                  {typed || filter ? "Matching exercises" : "Your exercises · most recent first"}
                 </p>
               )}
               <ul className="-mx-2 mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {matches.map((name) => (
-                  <li key={name}>
+                {matches.map((e) => (
+                  <li key={e.id}>
                     <button
                       type="button"
-                      onClick={() => add(name)}
+                      onClick={() => addExisting(e)}
                       disabled={pending}
-                      className="flex min-h-12 w-full items-center rounded-xl px-2 text-left active:bg-zinc-800 hover:bg-zinc-900"
+                      className="flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left active:bg-zinc-800 hover:bg-zinc-900"
                     >
-                      <span className="flex-1">{name}</span>
-                      {pending && adding === name && <span className="text-xs text-zinc-500">Adding…</span>}
+                      <span className="min-w-0 truncate">{e.name}</span>
+                      <EquipmentTag equipment={e.equipment} />
+                      <span className="flex-1" />
+                      {pending && adding === e.id && <span className="text-xs text-zinc-500">Adding…</span>}
                     </button>
                   </li>
                 ))}
-                {typed && !exact && (
+                {typed && (
                   <li>
                     <button
                       type="button"
-                      onClick={() => add(typed)}
+                      onClick={startCreating}
                       disabled={pending}
                       className="flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left font-medium text-accent active:bg-zinc-800"
                     >
@@ -144,7 +220,8 @@ export function AddExerciseButton({
                   <li className="px-2 py-3 text-sm text-zinc-500">Type the name of your first exercise.</li>
                 )}
               </ul>
-          </>
+            </>
+          )}
         </div>
       </dialog>
     </>

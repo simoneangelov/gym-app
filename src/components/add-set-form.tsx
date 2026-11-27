@@ -11,19 +11,21 @@ type Props = {
   unit: WeightUnit;
   /** The exercise this card logs sets for. */
   exercise: string;
+  exerciseId: string;
   defaultReps?: number;
   /** In the user's unit. */
   defaultWeight?: number;
 };
 
 /** "Log set" form at the bottom of an exercise card, prefilled from the previous set. */
-export function AddSetForm({ workoutId, unit, exercise, defaultReps, defaultWeight }: Props) {
+export function AddSetForm({ workoutId, unit, exercise, exerciseId, defaultReps, defaultWeight }: Props) {
   const [state, action, pending] = useActionState(addSet, undefined);
 
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="workout_id" value={workoutId} />
       <input type="hidden" name="exercise" value={exercise} />
+      <input type="hidden" name="exercise_id" value={exerciseId} />
 
       <div className="grid grid-cols-2 gap-2">
         <StepperField
