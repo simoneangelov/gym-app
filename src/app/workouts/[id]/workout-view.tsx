@@ -198,7 +198,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
 
   const equipmentPill = (equipment: string | null) =>
     isEquipment(equipment) && (
-      <span className="shrink-0 rounded-full bg-accent/12 px-2.5 py-1 text-[10px] leading-none font-bold uppercase tracking-[0.14em] text-accent">
+      <span className="shrink-0 rounded-full bg-accent/12 px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-accent">
         {EQUIPMENT_LABELS[equipment]}
       </span>
     );
@@ -389,7 +389,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
                                 note={
                                   <>
                                     {isEquipment(p.block.equipment) && (
-                                      <span className="shrink-0 rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] leading-none font-bold uppercase tracking-[0.12em]">
+                                      <span className="shrink-0 rounded-full bg-current/10 px-2 py-1 text-[11px] leading-none font-bold uppercase tracking-[0.12em]">
                                         {EQUIPMENT_LABELS[p.block.equipment]}
                                       </span>
                                     )}
@@ -422,7 +422,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
                         trailing={
                           <>
                             {isEquipment(p.block.equipment) && (
-                              <span className="shrink-0 rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] leading-none font-bold uppercase tracking-[0.12em]">
+                              <span className="shrink-0 rounded-full bg-current/10 px-2 py-1 text-[11px] leading-none font-bold uppercase tracking-[0.12em]">
                                 {EQUIPMENT_LABELS[p.block.equipment]}
                               </span>
                             )}

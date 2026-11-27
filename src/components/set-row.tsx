@@ -74,6 +74,7 @@ export function SetRow({
     reps: number;
   } | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const tappingInside = useRef(false);
   const autoSave = useAutoSubmit((data) =>
     start(async () => {
       const result = await updateSet(undefined, data);
@@ -136,7 +137,22 @@ export function SetRow({
 
   if (editing) {
     return (
-      <li className={`space-y-2 py-3 ${indent}`}>
+      <li
+        className={`space-y-2 py-3 ${indent}`}
+        // Tapping anywhere outside the editor closes it: anything typed saves right away, and a
+        // box left empty keeps the set's original number (an empty box never saves).
+        // Taps on the editor's own buttons don't count as leaving (Safari doesn't focus
+        // buttons, so the blur alone can't tell).
+        onPointerDownCapture={() => {
+          tappingInside.current = true;
+          setTimeout(() => (tappingInside.current = false), 0);
+        }}
+        onBlur={(e) => {
+          if (tappingInside.current || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+          if (form.current) autoSave.flush(form.current);
+          setEditing(false);
+        }}
+      >
         {/* Top row: which set, save status, then delete (trash) and done (check). */}
         <div className="flex items-center gap-2">
           {mark}
