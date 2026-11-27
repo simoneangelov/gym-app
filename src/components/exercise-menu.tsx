@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
 import { LinkIcon, PencilIcon, TrashIcon } from "./icons";
+import { RemoveForm } from "./removable";
 import { SupersetDialog, type SupersetProps } from "./superset-button";
 
 function DotsIcon(p: React.SVGProps<SVGSVGElement>) {
@@ -33,14 +34,14 @@ export function ExerciseMenu({
   const [menu, setMenu] = useState(false);
   const [supersetOpen, setSupersetOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [pending, start] = useTransition();
   const wrap = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
 
   // Close the menu on a tap outside it or Escape.
   useEffect(() => {
     if (!menu) return;
-    const outside = (e: Event) => !wrap.current?.contains(e.target as Node) && setMenu(false);
+    const outside = (e: Event) =>
+      !wrap.current?.contains(e.target as Node) && setMenu(false);
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", esc);
@@ -61,9 +62,7 @@ export function ExerciseMenu({
         aria-haspopup="menu"
         aria-expanded={menu}
         aria-label={`More for ${exerciseName}`}
-        className={`grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-zinc-100 active:scale-95 ${
-          pending ? "animate-pulse" : ""
-        }`}
+        className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-zinc-100 active:scale-95"
       >
         <DotsIcon className="h-5 w-5" />
       </button>
@@ -119,22 +118,27 @@ export function ExerciseMenu({
         name={exerciseName}
         equipment={equipment}
       />
-      <SupersetDialog {...superset} open={supersetOpen} onClose={() => setSupersetOpen(false)} />
+      <SupersetDialog
+        {...superset}
+        open={supersetOpen}
+        onClose={() => setSupersetOpen(false)}
+      />
 
       {/* "Are you sure?" before removing the exercise and its sets from this workout. */}
       <dialog
         ref={confirm}
         aria-label="Remove exercise"
-        onClick={(e) => e.target === e.currentTarget && confirm.current?.close()}
+        onClick={(e) =>
+          e.target === e.currentTarget && confirm.current?.close()
+        }
         className="m-auto w-[calc(100%-2rem)] max-w-xs rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
-        <form
-          action={(fd) =>
-            start(async () => {
-              confirm.current?.close();
-              await removeExerciseFromWorkout(fd);
-            })
-          }
+        {/* Hides the card right away (see Removable) while the removal saves. */}
+        <RemoveForm
+          action={async (fd) => {
+            confirm.current?.close();
+            await removeExerciseFromWorkout(fd);
+          }}
           className="space-y-4 p-5"
         >
           <input type="hidden" name="workout_id" value={workoutId} />
@@ -148,12 +152,19 @@ export function ExerciseMenu({
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" autoFocus onClick={() => confirm.current?.close()} className="btn-ghost h-12">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => confirm.current?.close()}
+              className="btn-ghost h-12"
+            >
               No
             </button>
-            <button className="btn h-12 bg-red-400 font-semibold text-zinc-950 hover:brightness-110">Yes, remove</button>
+            <button className="btn h-12 bg-red-400 font-semibold text-zinc-950 hover:brightness-110">
+              Yes, remove
+            </button>
           </div>
-        </form>
+        </RemoveForm>
       </dialog>
     </div>
   );

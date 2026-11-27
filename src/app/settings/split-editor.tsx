@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { addWorkoutType, deleteWorkoutType, updateWorkoutType } from "@/app/actions";
 import { PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { Removable, RemoveForm } from "@/components/removable";
 import { SubmitButton } from "@/components/submit-button";
 import type { WorkoutType } from "@/lib/supabase/server";
 
@@ -98,7 +99,7 @@ function SplitRow({ type }: { type: WorkoutType }) {
       >
         <PencilIcon className="h-[18px] w-[18px]" />
       </button>
-      <form action={deleteWorkoutType}>
+      <RemoveForm action={deleteWorkoutType}>
         <input type="hidden" name="id" value={type.id} />
         <SubmitButton
           className="grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:text-red-400 active:scale-95 active:bg-zinc-800"
@@ -107,7 +108,7 @@ function SplitRow({ type }: { type: WorkoutType }) {
         >
           <TrashIcon className="h-[18px] w-[18px]" />
         </SubmitButton>
-      </form>
+      </RemoveForm>
     </li>
   );
 }
@@ -143,7 +144,9 @@ export function SplitEditor({ types }: { types: WorkoutType[] }) {
       {(types.length > 0 || adding) && (
         <ul className="mt-2 divide-y divide-zinc-800/80">
           {types.map((t) => (
-            <SplitRow key={t.id} type={t} />
+            <Removable key={t.id}>
+              <SplitRow type={t} />
+            </Removable>
           ))}
           {adding && <SplitRowForm onDone={() => setAdding(false)} />}
         </ul>

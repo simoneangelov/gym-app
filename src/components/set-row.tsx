@@ -7,6 +7,7 @@ import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
 import { dropSetWeight, type WeightUnit } from "@/lib/units";
 import { WeightTimesReps } from "./number-field";
 import { CheckIcon, DropSetIcon, TrashIcon } from "./icons";
+import { RemoveForm } from "./removable";
 import { SubmitButton } from "./submit-button";
 import { useAutoSubmit } from "./use-auto-submit";
 
@@ -137,7 +138,7 @@ export function SetRow({
           >
             <DropSetIcon className="h-[18px] w-[18px]" />
           </button>
-          <form action={deleteSet}>
+          <RemoveForm action={deleteSet}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="workout_id" value={workoutId} />
             <SubmitButton
@@ -147,7 +148,7 @@ export function SetRow({
             >
               <TrashIcon className="h-[18px] w-[18px]" />
             </SubmitButton>
-          </form>
+          </RemoveForm>
           <button
             type="button"
             onClick={() => setEditing(false)}

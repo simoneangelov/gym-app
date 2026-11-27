@@ -2,6 +2,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import Link from "next/link";
 import { deleteExercise } from "@/app/actions";
+import { Removable, RemoveForm } from "@/components/removable";
 import { ProgressChart, type ProgressPoint } from "@/components/progress-chart";
 import { EquipmentTag } from "@/components/equipment";
 import { RenameExerciseForm } from "@/components/rename-exercise-form";
@@ -94,7 +95,8 @@ export default async function ExercisesPage() {
         </p>
       )}
       {exercises.map((ex) => (
-        <details key={ex.id} className="card group p-4">
+        <Removable key={ex.id}>
+        <details className="card group p-4">
           <summary className="-m-4 flex min-h-16 cursor-pointer list-none items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
               <h2 className="flex min-w-0 items-center gap-2 font-semibold">
@@ -149,7 +151,7 @@ export default async function ExercisesPage() {
           {!isVisitor && (
             <div className="mt-3 space-y-2 border-t border-zinc-800 pt-3">
               <RenameExerciseForm id={ex.id} name={ex.name} equipment={ex.equipment ?? null} />
-              <form action={deleteExercise}>
+              <RemoveForm action={deleteExercise}>
                 <input type="hidden" name="id" value={ex.id} />
                 <SubmitButton
                   className="btn w-full text-red-400 active:bg-red-950/40"
@@ -157,10 +159,11 @@ export default async function ExercisesPage() {
                 >
                   Delete
                 </SubmitButton>
-              </form>
+              </RemoveForm>
             </div>
           )}
         </details>
+        </Removable>
       ))}
     </div>
   );

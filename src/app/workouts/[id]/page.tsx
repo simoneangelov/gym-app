@@ -10,6 +10,7 @@ import { EquipmentTag } from "@/components/equipment";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon, LinkIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
+import { Removable } from "@/components/removable";
 import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
@@ -187,8 +188,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     const badges = setBadges(block.sets.map((x) => x.set_type));
     const prev = lastTime.get(exId);
     return (
+      <Removable key={exId}>
       <CollapsibleCard
-        key={exId}
         className={`card p-4 ${live ? "border-l-4 border-l-accent shadow-[0_8px_30px_-12px_var(--color-accent)]" : ""}`}
         title={
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold break-words">
@@ -228,8 +229,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         )}
         <ol className="mt-2 divide-y divide-zinc-800/80">
           {block.sets.map((s, i) => (
+            <Removable key={s.id}>
             <SetRow
-              key={s.id}
               id={s.id}
               workoutId={workout.id}
               exercise={block.name}
@@ -241,6 +242,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               unit={unit}
               readOnly={isVisitor}
             />
+            </Removable>
           ))}
         </ol>
         {!isVisitor && (
@@ -263,6 +265,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
           </div>
         )}
       </CollapsibleCard>
+      </Removable>
     );
   };
 

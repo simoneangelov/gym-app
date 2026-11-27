@@ -3,6 +3,7 @@ import { deleteWorkout } from "@/app/actions";
 import { TrashIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import { OngoingCard } from "@/components/live-cards";
+import { Removable, RemoveForm } from "@/components/removable";
 import { SetupNotice } from "@/components/setup-notice";
 import { StartWorkout } from "@/components/start-workout";
 import { WeekStrip } from "@/components/week-strip";
@@ -100,7 +101,9 @@ export default async function Home() {
         {workouts.map((w) => {
           const names = [...new Set(w.workout_sets.map((s) => s.exercises?.name).filter(Boolean))];
           return (
-            <div key={w.id} className="card relative transition hover:border-zinc-700">
+            // Removable: the card disappears as soon as the delete is confirmed.
+            <Removable key={w.id}>
+            <div className="card relative transition hover:border-zinc-700">
               <Link href={`/workouts/${w.id}`} className="block rounded-2xl p-4 pr-14 active:bg-zinc-900">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 truncate font-semibold">{w.name}</span>
@@ -115,7 +118,7 @@ export default async function Home() {
                 </p>
               </Link>
               {!isVisitor && (
-                <form action={deleteWorkout} className="absolute top-1/2 right-2 -translate-y-1/2">
+                <RemoveForm action={deleteWorkout} className="absolute top-1/2 right-2 -translate-y-1/2">
                   <input type="hidden" name="id" value={w.id} />
                   <SubmitButton
                     className="grid h-10 w-10 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95 active:bg-zinc-800"
@@ -124,9 +127,10 @@ export default async function Home() {
                   >
                     <TrashIcon className="h-[18px] w-[18px]" />
                   </SubmitButton>
-                </form>
+                </RemoveForm>
               )}
             </div>
+            </Removable>
           );
         })}
       </section>
