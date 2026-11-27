@@ -9,7 +9,7 @@ export const THEME_COOKIE = "theme";
 export const THEME_LABELS: Record<Theme, string> = {
   dark: "Dark",
   light: "Light",
-  pink: "Pink",
+  pink: "Barbie",
   christmas: "Christmas",
 };
 

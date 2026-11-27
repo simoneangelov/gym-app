@@ -23,10 +23,14 @@ function Title({ text, emoji }: { text: string; emoji?: string | null }) {
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
       {emoji && (
-        <span aria-hidden className="shrink-0 text-2xl leading-none">
+        <span aria-hidden className="not-barbie shrink-0 text-2xl leading-none">
           {emoji}
         </span>
       )}
+      {/* Barbie theme: a hot-pink script monogram of the name's first letter instead of the emoji. */}
+      <span aria-hidden className="barbie-only shrink-0 font-script text-[1.75rem] leading-none font-normal text-accent">
+        {text.trim().charAt(0).toUpperCase() || "S"}
+      </span>
       <span className="truncate">{text}</span>
     </Link>
   );

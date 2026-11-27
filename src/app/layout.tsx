@@ -1,13 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Pacifico } from "next/font/google";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, TabBar } from "@/components/nav";
+import { Charms } from "@/components/charms";
 import { Snow } from "@/components/snow";
 import { DEFAULT_THEME, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Retro script for the Barbie theme's "S" monogram (an original mark, not a brand logo).
+const script = Pacifico({ variable: "--font-pacifico", weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Lift Log",
@@ -34,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme={DEFAULT_THEME}
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
@@ -47,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <TabBar />
         <Snow />
+        <Charms />
       </body>
     </html>
   );
