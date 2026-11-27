@@ -105,6 +105,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
   const liveHero = (
     <LiveHero
+      id={workout.id}
+      editable={!isVisitor}
       name={workout.name}
       date={workout.performed_on}
       startedAt={workout.created_at}
@@ -135,26 +137,17 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
           className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[70vh] bg-[radial-gradient(ellipse_at_top,var(--color-accent),transparent_70%)] opacity-25"
         />
       )}
-      <Link
-        href="/"
-        className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
-      >
-        <ChevronLeftIcon className="h-5 w-5" /> All workouts
-      </Link>
+      {!live && (
+        <Link
+          href="/"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
+        >
+          <ChevronLeftIcon className="h-5 w-5" /> All workouts
+        </Link>
+      )}
 
       {live ? (
-        <>
-          {liveHero}
-          {!isVisitor && (
-            <details className="group">
-              <summary className="ml-auto w-fit cursor-pointer list-none text-sm font-medium text-zinc-400 hover:text-zinc-100">
-                <span className="group-open:hidden">Edit details</span>
-                <span className="hidden group-open:inline">Close</span>
-              </summary>
-              {editForm}
-            </details>
-          )}
-        </>
+        liveHero
       ) : isVisitor ? (
         heading
       ) : (

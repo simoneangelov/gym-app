@@ -77,6 +77,8 @@ body {
   /* No grey flash on tap in iOS/Android; buttons get their own :active feedback. */
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  /* Full-width banners use 100vw, which can be a scrollbar's width wider than the page. */
+  overflow-x: clip;
 }
 
 /* Removes the 300ms double-tap-zoom delay on every control. */

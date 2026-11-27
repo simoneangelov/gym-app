@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { formatDate, formatWeight } from "@/lib/format";
+import { EditWorkoutDialog } from "./edit-workout-dialog";
+import { ChevronLeftIcon } from "./icons";
 import { LiveBadge } from "./live-badge";
 import { LiveTimer } from "./live-timer";
 
@@ -60,8 +62,13 @@ export function OngoingCard({
   );
 }
 
-/** Top of a live workout: LIVE badge, big name, and running time, sets and volume. */
+/**
+ * Full-width banner at the top of a live workout: back link and edit (pencil) button, LIVE
+ * badge, big name, and sets and volume (plus a running timer if turned on in Settings).
+ */
 export function LiveHero({
+  id,
+  editable,
   name,
   date,
   startedAt,
@@ -71,6 +78,9 @@ export function LiveHero({
   notes,
   showTimer,
 }: {
+  id: string;
+  /** False for visitors: no edit button. */
+  editable: boolean;
   name: string;
   date: string;
   startedAt: string;
@@ -88,9 +98,27 @@ export function LiveHero({
     </div>
   );
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-accent p-5 text-zinc-950 animate-live-glow">
+    // Bleeds out of the page's side and top padding to span the whole screen width.
+    <section className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden rounded-b-[2rem] bg-accent pt-2 pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]">
       <Glow />
-      <div className="relative">
+      <div className="relative mx-auto max-w-xl px-safe">
+        <div className="-mx-2 mb-3 flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full pr-3 pl-1 text-sm font-semibold opacity-90 transition hover:opacity-100 active:bg-zinc-950/10"
+          >
+            <ChevronLeftIcon className="h-5 w-5" /> All workouts
+          </Link>
+          {editable && (
+            <EditWorkoutDialog
+              id={id}
+              name={name}
+              date={date}
+              notes={notes ?? null}
+              className="bg-zinc-950/15 hover:bg-zinc-950/25"
+            />
+          )}
+        </div>
         <LiveBadge label="Live workout" />
         <h1 className="mt-2 text-3xl leading-tight font-black tracking-tight break-words">{name}</h1>
         <p className="text-sm font-medium opacity-80">{formatDate(date)}</p>
