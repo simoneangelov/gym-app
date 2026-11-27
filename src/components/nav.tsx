@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { leaveVisitorMode } from "@/app/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getHeaderIdentity, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getHeaderIdentity, getProfile, getViewer } from "@/lib/supabase/server";
 import { ThemeSync } from "./theme-picker";
 import { HeaderLinks, TabBarLinks } from "./nav-links";
 
@@ -68,7 +68,7 @@ async function HeaderContent() {
   );
 }
 
-/** Bottom tab bar on phones. Hidden when signed out, read-only for visitors. */
+/** Bottom tab bar on phones. Hidden when signed out. */
 export function TabBar() {
   return (
     <Suspense>
@@ -80,7 +80,6 @@ export function TabBar() {
 async function TabBarInner() {
   if (!hasSupabaseEnv) return null;
   const { userId, isVisitor } = await getViewer();
-  if (isVisitor) return <TabBarLinks readOnly />;
-  if (!userId) return null;
-  return <TabBarLinks types={await getWorkoutTypes()} />;
+  if (!userId && !isVisitor) return null;
+  return <TabBarLinks />;
 }

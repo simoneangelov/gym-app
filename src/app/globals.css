@@ -154,18 +154,8 @@ summary::-webkit-details-marker {
   padding-right: max(1rem, env(safe-area-inset-right));
 }
 
-/* Live (ongoing) workout: a slow pulsing glow in the accent color, and a light sheen that
-   sweeps across the card. Both switch off for people who prefer reduced motion. */
-@keyframes live-glow {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
+/* Live workout banner: a light sheen that sweeps across it. Off for people who prefer
+   reduced motion. */
 @keyframes live-sheen {
   from {
     transform: translateX(-120%) skewX(-20deg);
@@ -175,16 +165,11 @@ summary::-webkit-details-marker {
   }
 }
 
-@utility animate-live-glow {
-  animation: live-glow 2.4s ease-in-out infinite;
-}
-
 @utility animate-live-sheen {
   animation: live-sheen 3.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-live-glow,
   .animate-live-sheen {
     animation: none;
   }

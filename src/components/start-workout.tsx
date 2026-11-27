@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { createWorkout, leaveVisitorMode } from "@/app/actions";
+import { createWorkout } from "@/app/actions";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
-import { CalendarIcon, ChevronDownIcon, XIcon } from "./icons";
+import { CalendarIcon, ChevronDownIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
 function parse(iso: string) {
@@ -76,10 +76,10 @@ function DateField() {
 }
 
 /**
- * Starts a workout. With a split set up in Settings, pick one of its workout types, or
- * "Other" to type a name.
+ * Starts a workout (on the Today tab). With a split set up in Settings, pick one of its
+ * workout types, or "Other" to type a name.
  */
-function StartWorkoutForm({ types }: { types: WorkoutType[] }) {
+export function StartWorkoutForm({ types }: { types: WorkoutType[] }) {
   const [other, setOther] = useState(types.length === 0);
 
   return (
@@ -124,82 +124,5 @@ function StartWorkoutForm({ types }: { types: WorkoutType[] }) {
       )}
 
     </form>
-  );
-}
-
-/**
- * Centered "Start workout" dialog. Closes with the X, Escape, or a tap outside it.
- * Visitors get a sign-in prompt instead of the form.
- */
-export function StartWorkoutDialog({
-  open,
-  onClose,
-  types = [],
-  readOnly = false,
-}: {
-  open: boolean;
-  onClose: () => void;
-  types?: WorkoutType[];
-  readOnly?: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby="start-workout-title"
-      onClose={onClose}
-      // A click on the dimmed backdrop lands on the dialog element itself, outside the panel.
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border border-zinc-800 bg-bg p-0 text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
-    >
-      <div className="p-5">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 id="start-workout-title" className="text-xl font-bold tracking-tight">
-            Start workout
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-2 grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
-          >
-            <XIcon className="h-5 w-5" />
-          </button>
-        </div>
-        {open &&
-          (readOnly ? (
-            <div className="space-y-3">
-              <p className="text-sm text-zinc-400">You&apos;re viewing as a visitor. Sign in to log your own workouts.</p>
-              <form action={leaveVisitorMode}>
-                <button className="btn-primary h-12 w-full text-base">Sign in</button>
-              </form>
-            </div>
-          ) : (
-            // Mounted only while open, so each open starts fresh with today's date.
-            <StartWorkoutForm types={types} />
-          ))}
-      </div>
-    </dialog>
-  );
-}
-
-/** Start button for wider screens, where there is no bottom tab bar. Opens the same dialog. */
-export function StartWorkout({ types = [] }: { types?: WorkoutType[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button onClick={() => setOpen(true)} className="btn-primary h-14 w-full text-base">
-        + Start workout
-      </button>
-      <StartWorkoutDialog open={open} onClose={() => setOpen(false)} types={types} />
-    </>
   );
 }

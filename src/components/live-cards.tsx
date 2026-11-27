@@ -33,12 +33,12 @@ function Glow() {
 /**
  * "Finish workout" at the very end of a live workout's page: part of the page (it scrolls
  * with the cards), never floating over them. Deliberately quiet so it doesn't compete with
- * logging sets. `mt-auto` keeps it at the bottom of the screen when there are only a few cards;
- * `mb-10` keeps it clear of the + that rises out of the tab bar.
+ * logging sets. `mt-auto` keeps it at the bottom of the screen when there are only a few cards,
+ * with some room above the tab bar.
  */
 export function FinishBar({ id }: { id: string }) {
   return (
-    <form action={finishWorkout} className="mt-auto mb-10 pt-6 sm:mb-0">
+    <form action={finishWorkout} className="mt-auto mb-4 pt-6 sm:mb-0">
       <input type="hidden" name="id" value={id} />
       <SubmitButton
         className="btn h-11 w-full rounded-full border border-zinc-800 bg-transparent text-sm font-medium text-zinc-500 hover:text-zinc-300 active:scale-[0.98]"
@@ -50,57 +50,8 @@ export function FinishBar({ id }: { id: string }) {
   );
 }
 
-/** The glowing "Ongoing" card on the Workouts page, linking back into the live workout. */
-export function OngoingCard({
-  id,
-  name,
-  startedAt,
-  showTimer,
-}: {
-  id: string;
-  name: string;
-  startedAt: string;
-  /** Settings → Workout timer. */
-  showTimer: boolean;
-}) {
-  return (
-    <div className="relative">
-      {/* The pulsing glow is a layer behind the card whose opacity animates (cheap), rather than an animated shadow (repaints every frame). */}
-      <span
-        aria-hidden
-        className="absolute inset-0 rounded-3xl shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_35%,transparent),0_16px_56px_-8px_var(--color-accent)] animate-live-glow"
-      />
-      <Link
-        href={`/workouts/${id}`}
-        className="relative block overflow-hidden rounded-3xl bg-accent p-5 text-zinc-950 transition active:scale-[0.99]"
-      >
-        <Glow />
-        <div className="relative flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <LiveBadge label="Ongoing" />
-            <p className="mt-1 truncate text-2xl leading-tight font-black tracking-tight">
-              {name}
-            </p>
-          </div>
-          {showTimer && (
-            <div className="shrink-0 text-right">
-              <LiveTimer since={startedAt} className="text-2xl font-black" />
-              <p className="text-[11px] font-semibold uppercase tracking-wider opacity-80">
-                elapsed
-              </p>
-            </div>
-          )}
-        </div>
-        <span className="relative mt-4 inline-flex items-center gap-1 rounded-full bg-zinc-950/15 px-4 py-2 text-sm font-bold">
-          Continue workout →
-        </span>
-      </Link>
-    </div>
-  );
-}
-
 /**
- * Full-width banner at the top of a live workout: back link and edit (pencil) button, LIVE
+ * Full-width banner at the top of a live workout: back link (not on Today) and edit button, LIVE
  * badge, and big name (plus a running timer if turned on in Settings). No date: a live
  * workout is the one you are doing now (the date is in the edit dialog).
  */
@@ -113,6 +64,7 @@ export function LiveHero({
   notes,
   showTimer,
   action,
+  backHref,
 }: {
   /** Shown at the right of the name, e.g. the round Add exercise button. */
   action?: React.ReactNode;
@@ -126,6 +78,8 @@ export function LiveHero({
   notes?: string | null;
   /** Settings → Workout timer. */
   showTimer: boolean;
+  /** Where the back link goes; none on the Today tab, which is this workout. */
+  backHref?: string;
 }) {
   return (
     // Bleeds out of the page's side and top padding to span the whole screen width. On this
@@ -139,12 +93,16 @@ export function LiveHero({
       <div className="relative mx-auto max-w-xl px-safe">
         {/* Back on the left, edit on the right. */}
         <div className="-mx-2 flex h-11 items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex h-11 items-center gap-1 rounded-full pr-3 pl-1 text-sm font-semibold opacity-90 transition hover:opacity-100 active:bg-zinc-950/10"
-          >
-            <ChevronLeftIcon className="h-5 w-5" /> All workouts
-          </Link>
+          {backHref ? (
+            <Link
+              href={backHref}
+              className="inline-flex h-11 items-center gap-1 rounded-full pr-3 pl-1 text-sm font-semibold opacity-90 transition hover:opacity-100 active:bg-zinc-950/10"
+            >
+              <ChevronLeftIcon className="h-5 w-5" /> History
+            </Link>
+          ) : (
+            <span />
+          )}
           {editable && (
             <EditWorkoutDialog
               id={id}

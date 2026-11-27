@@ -107,15 +107,15 @@ export async function createWorkout(formData: FormData) {
     name = type.name;
   }
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from("workouts")
-    .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}) })
-    .select("id")
-    .single();
+    .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}) });
   if (error) throw new Error(error.message);
 
   revalidatePath("/");
-  redirect(`/workouts/${data.id}`);
+  revalidatePath("/history");
+  // Today shows the workout in progress.
+  redirect("/");
 }
 
 export async function updateWorkout(formData: FormData) {
@@ -131,8 +131,9 @@ export async function updateWorkout(formData: FormData) {
     .eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath(`/workouts/${id}`);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
   revalidatePath("/");
+  revalidatePath("/history");
 }
 
 /** Ends a live workout: it stops glowing and moves to Recent. */
@@ -151,9 +152,10 @@ export async function deleteWorkout(formData: FormData) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("workouts").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
   revalidatePath("/");
-  redirect("/");
+  revalidatePath("/history");
+  redirect("/history");
 }
 
 // ---------- Sets ----------
@@ -216,7 +218,9 @@ export async function addExerciseToWorkout(_: FormState, formData: FormData): Pr
     .upsert({ workout_id: workoutId, exercise_id: exerciseId }, { onConflict: "workout_id,exercise_id", ignoreDuplicates: true });
   if (error) return { error: error.message };
   revalidatePath(`/workouts/${workoutId}`);
-  revalidatePath("/exercises");
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
   return undefined;
 }
 
@@ -230,8 +234,9 @@ export async function removeExerciseFromWorkout(formData: FormData) {
     if (error) throw new Error(error.message);
   }
   revalidatePath(`/workouts/${workoutId}`);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
   revalidatePath("/");
+  revalidatePath("/history");
 }
 
 export async function addSet(_: FormState, formData: FormData): Promise<FormState> {
@@ -297,8 +302,9 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
   if (error) return { error: error.message };
 
   revalidatePath(`/workouts/${workoutId}`);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
   revalidatePath("/");
+  revalidatePath("/history");
   return undefined;
 }
 
@@ -329,8 +335,9 @@ export async function updateSet(_: FormState, formData: FormData): Promise<FormS
   if (!data?.length) return { error: "That set no longer exists." };
 
   revalidatePath(`/workouts/${workoutId}`);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
   revalidatePath("/");
+  revalidatePath("/history");
   return undefined;
 }
 
@@ -339,8 +346,9 @@ export async function deleteSet(formData: FormData) {
   const { error } = await supabase.from("workout_sets").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
   revalidatePath(`/workouts/${str(formData, "workout_id")}`);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
   revalidatePath("/");
+  revalidatePath("/history");
 }
 
 // ---------- Supersets ----------
@@ -402,7 +410,9 @@ export async function supersetWith(_: FormState, formData: FormData): Promise<Fo
   const linkError = await linkExercises(supabase, workoutId, anchor, other);
   if (linkError) return { error: linkError.message };
   revalidatePath(`/workouts/${workoutId}`);
-  revalidatePath("/exercises");
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
   return undefined;
 }
 
@@ -425,6 +435,8 @@ export async function unlinkSuperset(formData: FormData) {
     .eq("superset_id", row.superset_id);
   if ((rest ?? []).length < 2) await supabase.from("superset_members").delete().eq("superset_id", row.superset_id);
   revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
 }
 
 /** Undoes a whole superset (given any of its exercises): its exercises go back to separate cards. */
@@ -439,6 +451,8 @@ export async function breakUpSuperset(formData: FormData) {
     .maybeSingle();
   if (row) await supabase.from("superset_members").delete().eq("superset_id", row.superset_id);
   revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
 }
 
 // The column holds up to 9999.99 lb.
@@ -614,6 +628,7 @@ export async function deleteExercise(formData: FormData) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("exercises").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
   revalidatePath("/");
+  revalidatePath("/history");
 }
