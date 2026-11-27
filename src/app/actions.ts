@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient, getWeightUnit, requireUser } from "@/lib/supabase/server";
-import { buildSetRows, escapeLike, isUniqueViolation, normalizeExerciseName, parseSetInput } from "@/lib/sets";
+import { buildSetRows, escapeLike, isSetType, isUniqueViolation, normalizeExerciseName, parseSetInput } from "@/lib/sets";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, type WeightUnit } from "@/lib/units";
 import { VISITOR_COOKIE } from "@/lib/visitor";
@@ -188,7 +188,11 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
     exerciseId = created.id;
   }
 
-  const rows = buildSetRows(workoutId, exerciseId, input);
+  // Normal sets leave set_type to its column default; warm-up, drop and failure sets say so.
+  const setType = str(formData, "set_type");
+  const rows = buildSetRows(workoutId, exerciseId, input).map((r) =>
+    isSetType(setType) && setType !== "normal" ? { ...r, set_type: setType } : r,
+  );
   const { error } = await supabase.from("workout_sets").insert(rows);
   if (error) return { error: error.message };
 
@@ -214,7 +218,11 @@ export async function updateSet(_: FormState, formData: FormData): Promise<FormS
 
   const { data, error } = await supabase
     .from("workout_sets")
-    .update({ reps, weight: fromUnit(weightInput, unit) })
+    .update({
+      reps,
+      weight: fromUnit(weightInput, unit),
+      ...(isSetType(str(formData, "set_type")) ? { set_type: str(formData, "set_type") } : {}),
+    })
     .eq("id", id)
     .select("id");
   if (error) return { error: error.message };

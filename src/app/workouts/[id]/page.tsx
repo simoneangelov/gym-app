@@ -3,6 +3,7 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteWorkout, finishWorkout, updateWorkout } from "@/app/actions";
+import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetForm } from "@/components/add-set-form";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon } from "@/components/icons";
@@ -11,10 +12,12 @@ import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
+import { setBadges } from "@/lib/sets";
 import { toUnit } from "@/lib/units";
 
 type SetRow = {
   id: string;
+  set_type?: string | null;
   reps: number;
   weight: number;
   exercise_id: string;
@@ -38,19 +41,35 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
 
-  const [unit, { data: workout }, { data: sets }, { data: allExercises }] = await Promise.all([
+  const [unit, { data: workout }, { data: sets }, { data: allExercises }, { data: recentSets }] = await Promise.all([
     getWeightUnit(),
     // "*" rather than named columns, so the page still works before finished_at exists.
     supabase.from("workouts").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("workout_sets")
-      .select("id, reps, weight, exercise_id, exercises(name)")
+      // "*" so this keeps working whether or not set_type exists yet.
+      .select("*, exercises(name)")
       .eq("workout_id", id)
       .order("created_at")
       .returns<SetRow[]>(),
+    // For the add-exercise picker: every exercise, plus recent sets to sort by last use.
     supabase.from("exercises").select("name").order("name"),
+    supabase
+      .from("workout_sets")
+      .select("created_at, exercises(name)")
+      .order("created_at", { ascending: false })
+      .limit(300)
+      .returns<{ exercises: { name: string } | null }[]>(),
   ]);
   if (!workout) notFound();
+
+  // Exercises for the picker, most recently used first, then the rest alphabetically.
+  const exerciseChoices = [
+    ...new Set([
+      ...(recentSets ?? []).map((r) => r.exercises?.name).filter((n): n is string => !!n),
+      ...(allExercises ?? []).map((e) => e.name),
+    ]),
+  ];
 
   // Group sets by exercise, in the order exercises were first logged.
   const blocks = new Map<string, { name: string; sets: SetRow[] }>();
@@ -166,6 +185,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
       {[...blocks].map(([exId, block]) => {
         const last = block.sets[block.sets.length - 1];
+        const badges = setBadges(block.sets.map((x) => x.set_type));
         const prev = lastTime.get(exId);
         return (
           <section
@@ -187,7 +207,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                   key={s.id}
                   id={s.id}
                   workoutId={workout.id}
-                  index={i + 1}
+                  badge={badges[i]}
+                  setType={s.set_type}
                   reps={s.reps}
                   weight={toUnit(s.weight, unit)}
                   unit={unit}
@@ -213,15 +234,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
       {!isVisitor && (
         <>
-          <section className={`card border-dashed p-4 ${live ? "border-accent/60" : ""}`}>
-            <h2 className="mb-3 text-sm font-medium uppercase tracking-wider text-zinc-500">Add exercise</h2>
-            <AddSetForm
-              key={`new-${totalSets}`}
-              workoutId={workout.id}
-              unit={unit}
-              exerciseOptions={(allExercises ?? []).map((e) => e.name)}
-            />
-          </section>
+          <AddExerciseButton workoutId={workout.id} unit={unit} exercises={exerciseChoices} />
 
           {live && (
             <form action={finishWorkout}>

@@ -66,3 +66,28 @@ export function buildSetRows(workoutId: string, exerciseId: string, input: SetIn
 export function isUniqueViolation(error: { code?: string } | null | undefined) {
   return error?.code === "23505";
 }
+
+// ---------- Set types ----------
+
+export const SET_TYPES = ["normal", "warmup", "drop", "failure"] as const;
+export type SetType = (typeof SET_TYPES)[number];
+
+export const SET_TYPE_LABELS: Record<SetType, string> = {
+  normal: "Normal",
+  warmup: "Warm-up",
+  drop: "Drop set",
+  failure: "To failure",
+};
+
+export function isSetType(v: unknown): v is SetType {
+  return typeof v === "string" && (SET_TYPES as readonly string[]).includes(v);
+}
+
+/**
+ * The badge for each set, in order: warm-ups show "W", drop sets "D", and working sets
+ * (normal or to failure) are numbered 1, 2, 3… Unknown types count as normal.
+ */
+export function setBadges(types: (string | null | undefined)[]) {
+  let n = 0;
+  return types.map((t) => (t === "warmup" ? "W" : t === "drop" ? "D" : String(++n)));
+}

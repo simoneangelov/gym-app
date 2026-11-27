@@ -6,6 +6,7 @@ import {
   MAX_SETS_PER_ADD,
   normalizeExerciseName,
   parseSetInput,
+  setBadges,
 } from "./sets";
 
 const base = { exercise: "Bench Press", reps: "5", weight: "135", count: "3" };
@@ -89,5 +90,22 @@ describe("parseSetInput maxWeight", () => {
   });
   it("rejects weights over a custom limit (e.g. kg)", () => {
     expect(parseSetInput(fields, { maxWeight: 4500 })).toEqual({ ok: false, error: "Weight looks off." });
+  });
+});
+
+describe("setBadges", () => {
+  it("numbers working sets and marks warm-ups and drop sets", () => {
+    expect(setBadges(["warmup", "normal", "normal", "drop", "drop", "failure"])).toEqual([
+      "W",
+      "1",
+      "2",
+      "D",
+      "D",
+      "3",
+    ]);
+  });
+
+  it("treats a missing type as a normal set", () => {
+    expect(setBadges([undefined, null, "normal"])).toEqual(["1", "2", "3"]);
   });
 });
