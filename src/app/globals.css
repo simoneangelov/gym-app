@@ -161,7 +161,7 @@ summary::-webkit-details-marker {
 }
 
 @utility animate-live-sheen {
-  animation: live-sheen 3.2s ease-in-out infinite;
+  animation: live-sheen 3.2s ease-in-out 3;
 }
 
 @media (prefers-reduced-motion: reduce) {
