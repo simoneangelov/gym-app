@@ -79,7 +79,7 @@ export function SplitEditor({ types }: { types: WorkoutType[] }) {
             name="type_name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Add a workout, e.g. Lower body"
+            placeholder="e.g. Lower body"
             maxLength={40}
             autoComplete="off"
             autoCapitalize="words"

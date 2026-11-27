@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { createWorkout, leaveVisitorMode } from "@/app/actions";
@@ -72,7 +71,7 @@ function DateField() {
  * Starts a workout. With a split set up in Settings, pick one of its workout types, or
  * "Other" to type a name.
  */
-function StartWorkoutForm({ types, onDone }: { types: WorkoutType[]; onDone: () => void }) {
+function StartWorkoutForm({ types }: { types: WorkoutType[] }) {
   const [other, setOther] = useState(types.length === 0);
 
   return (
@@ -111,15 +110,6 @@ function StartWorkoutForm({ types, onDone }: { types: WorkoutType[]; onDone: () 
         </div>
       )}
 
-      {types.length === 0 && (
-        <p className="text-center text-xs text-zinc-500">
-          Tip: set up your split in{" "}
-          <Link href="/settings" onClick={onDone} className="font-medium text-accent">
-            Settings
-          </Link>{" "}
-          to pick workouts here instead of typing.
-        </p>
-      )}
     </form>
   );
 }
@@ -181,7 +171,7 @@ export function StartWorkoutDialog({
             </div>
           ) : (
             // Mounted only while open, so each open starts fresh with today's date.
-            <StartWorkoutForm types={types} onDone={onClose} />
+            <StartWorkoutForm types={types} />
           ))}
       </div>
     </dialog>
