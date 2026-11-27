@@ -63,6 +63,8 @@ type Profile = {
   theme: Theme;
   visibleToVisitors: boolean;
   displayName: string | null;
+  /** Emoji shown next to their name. */
+  emoji: string | null;
   /** Wants other members' workout days on their calendar. */
   showMembers: boolean;
 };
@@ -75,6 +77,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
       theme: DEFAULT_THEME,
       visibleToVisitors: false,
       displayName: null,
+      emoji: null,
       showMembers: false,
     };
   }
@@ -84,6 +87,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
     theme: isTheme(data?.theme) ? data.theme : DEFAULT_THEME,
     visibleToVisitors: data?.visible_to_visitors === true,
     displayName: typeof data?.display_name === "string" && data.display_name.trim() ? data.display_name.trim() : null,
+    emoji: typeof data?.emoji === "string" && data.emoji.trim() ? data.emoji.trim() : null,
     showMembers: data?.show_members === true,
   };
 });
@@ -105,7 +109,7 @@ export const getWorkoutTypes = cache(async (): Promise<WorkoutType[]> => {
   return data ?? [];
 });
 
-export type MemberWorkout = { member_name: string; performed_on: string; label: string };
+export type MemberWorkout = { member_name: string; member_emoji: string | null; performed_on: string; label: string };
 
 /**
  * Other members' workout days (name, date, label only) between two dates, for the calendar.
@@ -120,16 +124,20 @@ export async function getMemberActivity(since: string, until: string): Promise<M
 }
 
 /**
- * The name for the header: the signed-in user's own name, or for a visitor the name of the
+ * The name and emoji for the header: the signed-in user's own, or for a visitor those of the
  * account they are viewing (when exactly one account is shared).
  */
-export const getHeaderName = cache(async (): Promise<string | null> => {
+export const getHeaderIdentity = cache(async (): Promise<{ name: string | null; emoji: string | null }> => {
   const { supabase, userId, isVisitor } = await getViewer();
-  if (userId) return (await getProfile()).displayName;
-  if (!isVisitor) return null;
+  if (userId) {
+    const { displayName, emoji } = await getProfile();
+    return { name: displayName, emoji };
+  }
+  if (!isVisitor) return { name: null, emoji: null };
   const { data } = await supabase.from("profiles").select("*").limit(2);
-  const names = (data ?? []).map((p) => (typeof p.display_name === "string" ? p.display_name.trim() : ""));
-  return names.length === 1 && names[0] ? names[0] : null;
+  if (data?.length !== 1) return { name: null, emoji: null };
+  const clean = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  return { name: clean(data[0].display_name), emoji: clean(data[0].emoji) };
 });
 
 /** The signed-in user's preferred weight unit ("lb" by default). */

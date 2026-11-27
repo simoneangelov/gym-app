@@ -66,7 +66,11 @@ export function SetRow({ id, workoutId, index, reps, weight, unit, readOnly = fa
         <form action={deleteSet}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="workout_id" value={workoutId} />
-          <SubmitButton className="btn w-full text-red-400 active:bg-red-950/40" pendingText="Deleting…">
+          <SubmitButton
+            className="btn w-full text-red-400 active:bg-red-950/40"
+            pendingText="Deleting…"
+            confirmText="Delete this set?"
+          >
             Delete set
           </SubmitButton>
         </form>

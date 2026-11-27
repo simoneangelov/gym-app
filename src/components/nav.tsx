@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { leaveVisitorMode } from "@/app/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getHeaderName, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getHeaderIdentity, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 import { ThemeSync } from "./theme-picker";
 import { HeaderLinks, TabBarLinks } from "./nav-links";
 
@@ -18,10 +18,15 @@ export function Nav() {
   );
 }
 
-function Title({ text }: { text: string }) {
+function Title({ text, emoji }: { text: string; emoji?: string | null }) {
   return (
-    <Link href="/" className="min-w-0 truncate text-lg font-bold tracking-tight">
-      {text}
+    <Link href="/" className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
+      {emoji && (
+        <span aria-hidden className="shrink-0 text-2xl leading-none">
+          {emoji}
+        </span>
+      )}
+      <span className="truncate">{text}</span>
     </Link>
   );
 }
@@ -32,13 +37,13 @@ async function HeaderContent() {
   const { userId, isVisitor } = await getViewer();
   if (!userId && !isVisitor) return <Title text="Lift Log" />;
 
-  const name = await getHeaderName();
+  const { name, emoji } = await getHeaderIdentity();
   const title = name ? `${name}'s workouts` : isVisitor ? "Shared workouts" : "My workouts";
 
   if (isVisitor) {
     return (
       <>
-        <Title text={title} />
+        <Title text={title} emoji={emoji} />
         <HeaderLinks />
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
           <span className="rounded-full border border-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-400">
@@ -56,7 +61,7 @@ async function HeaderContent() {
   return (
     <>
       <ThemeSync theme={theme} />
-      <Title text={title} />
+      <Title text={title} emoji={emoji} />
       <HeaderLinks />
     </>
   );

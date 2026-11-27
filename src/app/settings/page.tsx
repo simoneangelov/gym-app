@@ -79,8 +79,8 @@ export default async function SettingsPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
 
-      <Section title="Your name">
-        <NameForm name={profile.displayName} />
+      <Section title="You">
+        <NameForm name={profile.displayName} emoji={profile.emoji} theme={profile.theme} />
       </Section>
 
       <section className="card p-4">

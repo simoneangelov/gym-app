@@ -140,7 +140,13 @@ function DayDetails({ day, workouts, others }: { day: string; workouts: Workout[
           {others.map((o, i) => (
             <li key={i} className="flex min-h-10 items-center justify-between gap-3 text-sm">
               <span className="flex min-w-0 items-center gap-2 font-medium">
-                <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-zinc-500" />
+                {o.member_emoji ? (
+                  <span aria-hidden className="w-4 shrink-0 text-center leading-none">
+                    {o.member_emoji}
+                  </span>
+                ) : (
+                  <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-zinc-500" />
+                )}
                 <span className="truncate">{o.member_name}</span>
               </span>
               <span className="truncate text-zinc-400">{o.label}</span>

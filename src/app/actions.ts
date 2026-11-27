@@ -274,6 +274,20 @@ export async function setDisplayName(_: FormState, formData: FormData): Promise<
   return { message: "Saved." };
 }
 
+/** The emoji shown next to your name. Empty clears it. */
+export async function setEmoji(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const emoji = str(formData, "emoji");
+  // An emoji (even with skin tone or ZWJ sequence) is a few code units; refuse anything long.
+  if (emoji.length > 16) return;
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({ user_id: userId, emoji: emoji || null, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
 // ---------- Split (workout types) ----------
 
 function perWeek(formData: FormData) {
