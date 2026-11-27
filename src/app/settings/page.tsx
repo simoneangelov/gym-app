@@ -5,6 +5,7 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 import { NameForm } from "./name-form";
 import { SplitEditor } from "./split-editor";
+import type { TemplateItem } from "./template-editor";
 
 // The signed-in user's own settings, read per request.
 export const instant = false;
@@ -73,7 +74,28 @@ export default async function SettingsPage() {
     );
   }
 
-  const [profile, types] = await Promise.all([getProfile(), getWorkoutTypes()]);
+  const { supabase } = await getViewer();
+  const [profile, types, { data: templateRows }, { data: exerciseRows }] = await Promise.all([
+    getProfile(),
+    getWorkoutTypes(),
+    // Templates: each split workout's starting exercises (empty until the table exists).
+    supabase
+      .from("workout_type_exercises")
+      .select("workout_type_id, exercise_id, position, exercises(name, equipment)")
+      .order("position")
+      .returns<
+        { workout_type_id: string; exercise_id: string; exercises: { name: string; equipment: string | null } | null }[]
+      >(),
+    supabase.from("exercises").select("id, name, equipment").order("name"),
+  ]);
+  const templates: Record<string, TemplateItem[]> = {};
+  for (const r of templateRows ?? []) {
+    (templates[r.workout_type_id] ??= []).push({
+      exerciseId: r.exercise_id,
+      name: r.exercises?.name ?? "Exercise",
+      equipment: r.exercises?.equipment ?? null,
+    });
+  }
 
   return (
     <div className="space-y-4">
@@ -84,7 +106,7 @@ export default async function SettingsPage() {
       </Section>
 
       <section className="card p-4">
-        <SplitEditor types={types} />
+        <SplitEditor types={types} templates={templates} exercises={exerciseRows ?? []} />
       </section>
 
       <Section title="Workouts">

@@ -108,10 +108,32 @@ export async function createWorkout(formData: FormData) {
     name = type.name;
   }
 
-  const { error } = await supabase
+  const { data: workout, error } = await supabase
     .from("workouts")
-    .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}) });
+    .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}) })
+    .select("id")
+    .single();
   if (error) throw new Error(error.message);
+
+  // Start from the type's template: its exercises as empty cards, in order (each a
+  // millisecond apart, since cards are ordered by when they were added).
+  if (typeId) {
+    const { data: template } = await supabase
+      .from("workout_type_exercises")
+      .select("exercise_id")
+      .eq("workout_type_id", typeId)
+      .order("position");
+    if (template?.length) {
+      const start = Date.now();
+      await supabase.from("workout_exercises").insert(
+        template.map((t, i) => ({
+          workout_id: workout.id,
+          exercise_id: t.exercise_id,
+          created_at: new Date(start + i).toISOString(),
+        })),
+      );
+    }
+  }
 
   revalidatePath("/");
   revalidatePath("/history");
@@ -656,4 +678,73 @@ export async function getExerciseTrend(
     byWorkout.set(r.workout_id, session);
   }
   return { unit, sessions: [...byWorkout.values()] };
+}
+
+// ---------- Workout templates (Settings → split) ----------
+
+/** Adds an exercise (existing, or new by name and equipment) to the end of a split workout's template. */
+export async function addTemplateExercise(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const typeId = str(formData, "workout_type_id");
+  let exerciseId = str(formData, "exercise_id");
+  if (!exerciseId) {
+    const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+    if (!name) return { error: "Type the exercise's name." };
+    const equipment = str(formData, "equipment");
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    if ("error" in found) return { error: found.error };
+    exerciseId = found.id;
+  }
+  const { data: last } = await supabase
+    .from("workout_type_exercises")
+    .select("position")
+    .eq("workout_type_id", typeId)
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { error } = await supabase
+    .from("workout_type_exercises")
+    .upsert(
+      { workout_type_id: typeId, exercise_id: exerciseId, position: (last?.position ?? -1) + 1 },
+      { onConflict: "workout_type_id,exercise_id", ignoreDuplicates: true },
+    );
+  if (error) return { error: error.message };
+  revalidatePath("/settings");
+  return undefined;
+}
+
+export async function removeTemplateExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  await supabase
+    .from("workout_type_exercises")
+    .delete()
+    .eq("workout_type_id", str(formData, "workout_type_id"))
+    .eq("exercise_id", str(formData, "exercise_id"));
+  revalidatePath("/settings");
+}
+
+/** Moves a template exercise one place up or down (`direction` "up" | "down"). */
+export async function moveTemplateExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  const typeId = str(formData, "workout_type_id");
+  const exerciseId = str(formData, "exercise_id");
+  const { data: rows } = await supabase
+    .from("workout_type_exercises")
+    .select("exercise_id")
+    .eq("workout_type_id", typeId)
+    .order("position");
+  const ids = (rows ?? []).map((r) => r.exercise_id);
+  const i = ids.indexOf(exerciseId);
+  const j = str(formData, "direction") === "up" ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  // Renumber everything, so positions stay 0, 1, 2… whatever they were before.
+  await Promise.all(
+    ids.map((id, position) =>
+      supabase.from("workout_type_exercises").update({ position }).eq("workout_type_id", typeId).eq("exercise_id", id),
+    ),
+  );
+  revalidatePath("/settings");
 }

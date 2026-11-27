@@ -64,6 +64,12 @@ export function TabBarLinks() {
       aria-label="Main"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-safe pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:hidden"
     >
+      {/* Cards scrolling under the bar fade into the page color, so the bar stands clear. A
+          gradient, not a backdrop blur, which is costly to repaint while scrolling. */}
+      <div
+        aria-hidden
+        className="absolute inset-x-0 -top-10 bottom-0 bg-gradient-to-t from-bg from-45% via-bg/80 to-transparent"
+      />
       <div className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-4 items-center rounded-[1.75rem] border border-zinc-800 bg-zinc-900 px-1 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.3)]">
         {LINKS.map((l) => (
           <TabLink key={l.href} {...l} active={l.match(path)} />

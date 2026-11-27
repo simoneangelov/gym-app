@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { addWorkoutType, deleteWorkoutType, updateWorkoutType } from "@/app/actions";
-import { PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { ChevronDownIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { Removable, RemoveForm } from "@/components/removable";
 import { SubmitButton } from "@/components/submit-button";
+import type { ExerciseChoice } from "@/components/exercise-picker";
 import type { WorkoutType } from "@/lib/supabase/server";
+import { TemplateEditor, type TemplateItem } from "./template-editor";
 
 const PER_WEEK = [1, 2, 3, 4, 5, 6, 7];
 
@@ -80,17 +82,40 @@ function SplitRowForm({
   );
 }
 
-/** One workout in the split: name and times per week, with Edit (pencil) and Delete (trash). */
-function SplitRow({ type }: { type: WorkoutType }) {
+/**
+ * One workout in the split: name and times per week, with Edit (pencil) and Delete (trash).
+ * Tapping the name opens its template, the exercises a workout of this type starts with.
+ */
+function SplitRow({
+  type,
+  template,
+  exercises,
+}: {
+  type: WorkoutType;
+  template: TemplateItem[];
+  exercises: ExerciseChoice[];
+}) {
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
   if (editing) return <SplitRowForm type={type} onDone={() => setEditing(false)} />;
 
   return (
-    <li className="flex min-h-14 items-center gap-1">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{type.name}</p>
-        <p className="text-xs text-zinc-500">{type.per_week}× / week</p>
-      </div>
+    <li>
+    <div className="flex min-h-14 items-center gap-1">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="-ml-1 flex min-w-0 flex-1 items-center gap-1.5 rounded-lg py-1 pl-1 text-left active:bg-zinc-800/40"
+      >
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{type.name}</span>
+          <span className="block text-xs text-zinc-500">
+            {type.per_week}× / week · {template.length} exercise{template.length === 1 ? "" : "s"}
+          </span>
+        </span>
+        <ChevronDownIcon className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`} />
+      </button>
       <button
         type="button"
         onClick={() => setEditing(true)}
@@ -109,15 +134,26 @@ function SplitRow({ type }: { type: WorkoutType }) {
           <TrashIcon className="h-[18px] w-[18px]" />
         </SubmitButton>
       </RemoveForm>
+    </div>
+    {open && <TemplateEditor typeId={type.id} typeName={type.name} items={template} exercises={exercises} />}
     </li>
   );
 }
 
 /**
  * The Settings card for the training split: header with the weekly total and a + button
- * that adds a blank row at the bottom, then one row per workout type.
+ * that adds a blank row at the bottom, then one row per workout type (each with a template).
  */
-export function SplitEditor({ types }: { types: WorkoutType[] }) {
+export function SplitEditor({
+  types,
+  templates = {},
+  exercises = [],
+}: {
+  types: WorkoutType[];
+  /** Each workout type's template exercises, in order. */
+  templates?: Record<string, TemplateItem[]>;
+  exercises?: ExerciseChoice[];
+}) {
   const [adding, setAdding] = useState(types.length === 0);
   const total = types.reduce((n, t) => n + t.per_week, 0);
 
@@ -145,7 +181,7 @@ export function SplitEditor({ types }: { types: WorkoutType[] }) {
         <ul className="mt-2 divide-y divide-zinc-800/80">
           {types.map((t) => (
             <Removable key={t.id}>
-              <SplitRow type={t} />
+              <SplitRow type={t} template={templates[t.id] ?? []} exercises={exercises} />
             </Removable>
           ))}
           {adding && <SplitRowForm onDone={() => setAdding(false)} />}
