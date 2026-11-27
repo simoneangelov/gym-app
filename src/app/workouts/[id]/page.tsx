@@ -442,9 +442,10 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         </ol>
         {/* Every exercise has a set in the latest round: start the next one with the first exercise. */}
         {!isVisitor && complete && (
-          <div className={`-mb-2 ${count ? "mt-1" : "mt-2"}`}>
+          <div className="mt-4">
             <AddSetButton
               key={count}
+              outlined
               workoutId={workout.id}
               unit={unit}
               exercise={per[0].block.name}

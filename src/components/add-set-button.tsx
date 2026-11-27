@@ -25,6 +25,7 @@ export function AddSetButton({
   trailing,
   tone = "text-accent",
   ghostBadge,
+  outlined = false,
 }: {
   workoutId: string;
   unit: WeightUnit;
@@ -43,6 +44,8 @@ export function AddSetButton({
   tone?: string;
   /** The new set's number badge, for the row shown while a one-tap add saves. */
   ghostBadge?: string;
+  /** A light dashed full-width box, matching a superset card's set strips. */
+  outlined?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +109,11 @@ export function AddSetButton({
       type="button"
       onClick={() => (canRepeat ? repeat() : setOpen(true))}
       aria-label={`Add a set of ${exercise}`}
-      className={`-mx-2 flex h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-sm font-semibold transition hover:bg-zinc-800/30 active:bg-zinc-800/50 ${tone}`}
+      className={
+        outlined
+          ? "flex h-11 w-full items-center gap-2 rounded-lg border border-dashed border-zinc-700/70 px-3 text-sm font-semibold text-zinc-500 transition hover:border-accent/50 hover:text-accent active:bg-zinc-800/30"
+          : `-mx-2 flex h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-sm font-semibold transition hover:bg-zinc-800/30 active:bg-zinc-800/50 ${tone}`
+      }
     >
       <PlusIcon className="h-4 w-4" strokeWidth={2.5} />
       {compact ? (label ?? "Add") : "Add set"}
