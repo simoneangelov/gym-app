@@ -272,7 +272,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         // A wash of the accent color down the page while the workout is live.
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[70vh] bg-[radial-gradient(ellipse_at_top,var(--color-accent),transparent_70%)] opacity-25"
+          className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[70vh] bg-[radial-gradient(ellipse_at_top,var(--color-accent),transparent_70%)] opacity-25"
         />
       )}
       {!live && (
