@@ -33,8 +33,10 @@ function TypeButton({ type }: { type: WorkoutType }) {
 }
 
 /**
- * The workout date as a small chip under the dialog title: "Today · Thu, Nov 26" so the
- * default is obvious, and tapping it opens the native date picker to choose another day.
+ * The workout date as a form row, the iOS "compact date picker" pattern: a "Date" label with
+ * the value on the right in the accent color ("Today, Thu, Nov 26"), so the default is
+ * obvious and it reads as a setting of the workout, not one of the choices. Tapping
+ * anywhere on the row opens the native date picker.
  */
 function DateField() {
   const [today] = useState(() => localISODate(new Date()));
@@ -50,12 +52,15 @@ function DateField() {
   });
 
   return (
-    <div className="relative inline-flex items-center gap-1.5 rounded-full bg-zinc-800/70 py-1.5 pr-2 pl-3 text-sm transition focus-within:ring-2 focus-within:ring-accent">
-      <CalendarIcon className="h-4 w-4 shrink-0 text-accent" />
-      <span className="font-semibold text-zinc-100">{label}</span>
-      {label !== full && <span className="text-zinc-400">· {full}</span>}
-      <ChevronDownIcon className="h-4 w-4 shrink-0 text-zinc-500" />
-      {/* Invisible native input over the whole chip, so a tap opens the system date picker. */}
+    <div className="relative flex min-h-12 items-center justify-between gap-3 border-y border-zinc-800 text-base transition focus-within:border-accent">
+      <span className="flex items-center gap-2 text-zinc-400">
+        <CalendarIcon className="h-5 w-5 shrink-0" /> Date
+      </span>
+      <span className="flex min-w-0 items-center gap-1 font-medium text-accent">
+        <span className="truncate">{label === full ? label : `${label}, ${full}`}</span>
+        <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90" />
+      </span>
+      {/* Invisible native input over the whole row, so a tap opens the system date picker. */}
       <input
         name="performed_on"
         type="date"
