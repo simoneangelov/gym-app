@@ -258,23 +258,18 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
   let createdAt: string | undefined;
   const afterId = str(formData, "after_set_id");
   if (afterId) {
-    const { data: after } = await supabase
+    // One query for the workout's sets in order, then the gap after that set.
+    const { data: ordered } = await supabase
       .from("workout_sets")
-      .select("created_at")
-      .eq("id", afterId)
+      .select("id, created_at")
       .eq("workout_id", workoutId)
-      .maybeSingle();
-    if (after) {
-      const { data: next } = await supabase
-        .from("workout_sets")
-        .select("created_at")
-        .eq("workout_id", workoutId)
-        .gt("created_at", after.created_at)
-        .order("created_at")
-        .limit(1)
-        .maybeSingle();
+      .order("created_at");
+    const at = ordered?.findIndex((r) => r.id === afterId) ?? -1;
+    const after = at >= 0 ? ordered![at] : null;
+    const next = at >= 0 ? ordered![at + 1] : null;
+    if (after && next) {
       const a = Date.parse(after.created_at);
-      const b = next ? Date.parse(next.created_at) : NaN;
+      const b = Date.parse(next.created_at);
       // Halfway between the two (they're normally seconds apart); with nothing after it, now.
       if (Number.isFinite(a) && Number.isFinite(b) && b - a >= 2) {
         createdAt = new Date(Math.floor((a + b) / 2)).toISOString();

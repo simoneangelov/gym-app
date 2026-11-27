@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import { addSet, deleteSet, updateSet } from "@/app/actions";
 import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
@@ -47,13 +47,23 @@ export function SetRow({
   readOnly = false,
 }: Props) {
   const type = isSetType(setType) ? setType : "normal";
-  const typeName = type === "normal" ? `Set ${label}` : type === "failure" ? `Set ${label} (to failure)` : SET_TYPE_LABELS[type];
+  const typeName =
+    type === "normal"
+      ? `Set ${label}`
+      : type === "failure"
+        ? `Set ${label} (to failure)`
+        : SET_TYPE_LABELS[type];
   const [editing, setEditing] = useState(false);
   // Changes save by themselves as you type (see useAutoSubmit); Done just closes the editor.
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
-  const [dropping, startDrop] = useTransition();
+  const [, startDrop] = useTransition();
+  // The drop set shows under this set right away while it saves (see addDropSet).
+  const [pendingDrop, showPendingDrop] = useOptimistic<{
+    weight: number;
+    reps: number;
+  } | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const autoSave = useAutoSubmit((data) =>
     start(async () => {
@@ -94,10 +104,14 @@ export function SetRow({
     fd.set("set_type", "drop");
     fd.set("weight", String(dropSetWeight(w, unit)));
     fd.set("reps", String(r));
+    setEditing(false);
     startDrop(async () => {
+      showPendingDrop({ weight: dropSetWeight(w, unit), reps: r });
       const result = await addSet(undefined, fd);
-      if (result?.error) setError(result.error);
-      else setEditing(false);
+      if (result?.error) {
+        setError(result.error);
+        setEditing(true);
+      }
     });
   };
 
@@ -118,11 +132,8 @@ export function SetRow({
           <button
             type="button"
             onClick={addDropSet}
-            disabled={dropping}
             aria-label="Add drop set after this set"
-            className={`grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-accent active:scale-95 ${
-              dropping ? "animate-pulse" : ""
-            }`}
+            className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-accent active:scale-95"
           >
             <DropSetIcon className="h-[18px] w-[18px]" />
           </button>
@@ -156,7 +167,12 @@ export function SetRow({
         >
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="workout_id" value={workoutId} />
-          <WeightTimesReps unit={unit} weight={Number(formatWeight(weight))} reps={reps} labels={false} />
+          <WeightTimesReps
+            unit={unit}
+            weight={Number(formatWeight(weight))}
+            reps={reps}
+            labels={false}
+          />
         </form>
         {error && <p className="text-sm text-amber-400">{error}</p>}
       </li>
@@ -183,16 +199,38 @@ export function SetRow({
   }
 
   return (
-    <li className={indent}>
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 text-left tabular-nums transition active:bg-zinc-800/70 hover:bg-zinc-800/40"
-        aria-label={`${typeName}: ${formatWeight(weight)} ${unit} for ${reps} reps. Tap to edit.`}
-      >
-        {badge}
-        {summary}
-      </button>
-    </li>
+    <>
+      <li className={indent}>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 text-left tabular-nums transition active:bg-zinc-800/70 hover:bg-zinc-800/40"
+          aria-label={`${typeName}: ${formatWeight(weight)} ${unit} for ${reps} reps. Tap to edit.`}
+        >
+          {badge}
+          {summary}
+        </button>
+      </li>
+      {pendingDrop && (
+        // The drop set being saved, shown in place until the real one arrives.
+        <li
+          aria-hidden
+          className="flex min-h-12 items-center gap-3 pl-6 tabular-nums opacity-60"
+        >
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-semibold text-accent">
+            D
+          </span>
+          <span className="flex-1 text-base">
+            <span className="font-semibold">
+              {formatWeight(pendingDrop.weight)}
+            </span>
+            <span className="text-zinc-500"> {unit}</span>
+            <span className="px-1.5 text-zinc-600">×</span>
+            <span className="font-semibold">{pendingDrop.reps}</span>
+            <span className="text-zinc-500"> reps</span>
+          </span>
+        </li>
+      )}
+    </>
   );
 }
