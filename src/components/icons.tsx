@@ -82,3 +82,10 @@ export const SettingsIcon = (p: P) => (
     <circle cx="12" cy="12" r="3" />
   </svg>
 );
+
+export const CalendarIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="3" y="4.5" width="18" height="16.5" rx="2.5" />
+    <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
+  </svg>
+);

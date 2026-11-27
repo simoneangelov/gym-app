@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
-import { leaveVisitorMode } from "@/app/actions";
+import { useState } from "react";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { BarChartIcon, DumbbellIcon, HomeIcon, PlusIcon, SettingsIcon } from "./icons";
-import { StartWorkoutForm } from "./start-workout";
+import { StartWorkoutDialog } from "./start-workout";
 
 const LINKS = [
   { href: "/", label: "Workouts", Icon: HomeIcon, match: (p: string) => p === "/" || p.startsWith("/workouts") },
@@ -55,20 +54,12 @@ function TabLink({ href, label, Icon, active }: (typeof LINKS)[number] & { activ
 
 /**
  * Floating bottom tab bar for phones, where the thumb already is. The raised circle in the
- * middle starts a workout from any screen via a bottom sheet. Visitors (readOnly) get a
+ * middle starts a workout from any screen in a centered dialog. Visitors (readOnly) get a
  * prompt to sign in there instead.
  */
 export function TabBarLinks({ readOnly = false, types = [] }: { readOnly?: boolean; types?: WorkoutType[] }) {
   const path = usePathname();
-  const sheet = useRef<HTMLDialogElement>(null);
-  // The form only mounts while open, so each open starts empty with today's date.
   const [open, setOpen] = useState(false);
-
-  const openSheet = () => {
-    setOpen(true);
-    sheet.current?.showModal();
-  };
-  const closeSheet = () => sheet.current?.close();
 
   const left = LINKS.slice(0, 2);
   const right = LINKS.slice(2);
@@ -86,7 +77,7 @@ export function TabBarLinks({ readOnly = false, types = [] }: { readOnly?: boole
           <div className="relative h-full">
             <button
               type="button"
-              onClick={openSheet}
+              onClick={() => setOpen(true)}
               aria-label="Start workout"
               aria-haspopup="dialog"
               aria-expanded={open}
@@ -101,35 +92,7 @@ export function TabBarLinks({ readOnly = false, types = [] }: { readOnly?: boole
         </div>
       </nav>
 
-      <dialog
-        ref={sheet}
-        aria-labelledby="start-workout-title"
-        onClose={() => setOpen(false)}
-        // Tapping the dimmed backdrop (the dialog element itself, outside the panel) closes it.
-        onClick={(e) => e.target === e.currentTarget && closeSheet()}
-        className="m-0 mt-auto max-h-[90dvh] w-full max-w-none bg-transparent p-0 text-zinc-100 backdrop:bg-black/40 backdrop:backdrop-blur-sm sm:hidden"
-      >
-        <div className="mx-auto max-w-xl rounded-t-3xl border border-b-0 border-zinc-800 bg-bg px-safe pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
-          <div aria-hidden className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-zinc-700" />
-          <h2 id="start-workout-title" className="mb-3 text-lg font-semibold">Start workout</h2>
-          {open &&
-            (readOnly ? (
-              <div className="space-y-3">
-                <p className="text-sm text-zinc-400">
-                  You&apos;re viewing as a visitor. Sign in to log your own workouts.
-                </p>
-                <div className="grid grid-cols-[auto_1fr] gap-2">
-                  <button type="button" onClick={closeSheet} className="btn-ghost h-12">Not now</button>
-                  <form action={leaveVisitorMode} className="grid">
-                    <button className="btn-primary h-12 text-base">Sign in</button>
-                  </form>
-                </div>
-              </div>
-            ) : (
-              <StartWorkoutForm onCancel={closeSheet} types={types} />
-            ))}
-        </div>
-      </dialog>
+      <StartWorkoutDialog open={open} onClose={() => setOpen(false)} types={types} readOnly={readOnly} />
     </>
   );
 }

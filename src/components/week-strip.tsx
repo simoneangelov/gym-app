@@ -10,6 +10,7 @@ import {
   recentMonths,
   weekDays,
 } from "@/lib/format";
+import type { MemberWorkout } from "@/lib/supabase/server";
 import { ChevronDownIcon } from "./icons";
 
 type Workout = { id: string; name: string; performed_on: string };
@@ -30,8 +31,27 @@ function parse(iso: string) {
   return new Date(y, m - 1, d);
 }
 
-function DayCell({ day, today, workouts }: { day: string | null; today: string | null; workouts?: Workout[] }) {
-  if (!day) return <li aria-hidden className="h-9" />;
+type Member = MemberWorkout;
+
+function DayCell({
+  day,
+  today,
+  workouts,
+  others,
+  social,
+  selected,
+  onSelect,
+}: {
+  day: string | null;
+  today: string | null;
+  workouts?: Workout[];
+  others?: Member[];
+  /** "Show other members" is on: days are selectable and list who trained below the grid. */
+  social: boolean;
+  selected: boolean;
+  onSelect: (day: string) => void;
+}) {
+  if (!day) return <li aria-hidden className={social ? "h-11" : "h-9"} />;
   const isToday = day === today;
   const isFuture = !!today && day > today;
 
@@ -45,14 +65,40 @@ function DayCell({ day, today, workouts }: { day: string | null; today: string |
             : isFuture
               ? "text-zinc-600"
               : "text-zinc-300"
-      } ${isToday ? "ring-2 ring-accent" : ""}`}
+      } ${isToday ? "ring-2 ring-accent" : selected ? "ring-2 ring-zinc-500" : ""}`}
     >
       {parse(day).getDate()}
     </span>
   );
+  const names = [
+    ...(workouts ?? []).map((w) => `you: ${w.name}`),
+    ...(others ?? []).map((o) => `${o.member_name}: ${o.label}`),
+  ];
   const label = `${parse(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}${
-    workouts ? `: ${workouts.map((w) => w.name).join(", ")}` : ""
-  }${isToday ? " (today)" : ""}`;
+    names.length ? ` (${names.join(", ")})` : ""
+  }${isToday ? ", today" : ""}`;
+
+  if (social) {
+    return (
+      <li className="flex justify-center">
+        <button
+          type="button"
+          onClick={() => onSelect(day)}
+          aria-label={label}
+          aria-pressed={selected}
+          className="flex h-11 flex-col items-center rounded-full active:scale-95"
+        >
+          {circle}
+          {/* One dot per other member who trained that day (up to three). */}
+          <span aria-hidden className="mt-0.5 flex h-1.5 gap-0.5">
+            {(others ?? []).slice(0, 3).map((_, i) => (
+              <span key={i} className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+            ))}
+          </span>
+        </button>
+      </li>
+    );
+  }
 
   return (
     <li className="flex justify-center">
@@ -67,14 +113,59 @@ function DayCell({ day, today, workouts }: { day: string | null; today: string |
   );
 }
 
+/** Who trained on the selected day: you (links to your workout) and other members (label only). */
+function DayDetails({ day, workouts, others }: { day: string; workouts: Workout[]; others: Member[] }) {
+  return (
+    <div className="mt-3 border-t border-zinc-800 px-1 pt-3" aria-live="polite">
+      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
+        {parse(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+      </p>
+      {workouts.length + others.length === 0 ? (
+        <p className="text-sm text-zinc-500">Nobody logged a workout.</p>
+      ) : (
+        <ul className="space-y-1">
+          {workouts.map((w) => (
+            <li key={w.id}>
+              <Link
+                href={`/workouts/${w.id}`}
+                className="-mx-2 flex min-h-10 items-center justify-between gap-3 rounded-lg px-2 text-sm active:bg-zinc-800/60"
+              >
+                <span className="flex items-center gap-2 font-semibold">
+                  <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-accent" /> You
+                </span>
+                <span className="truncate text-zinc-300">{w.name} ›</span>
+              </Link>
+            </li>
+          ))}
+          {others.map((o, i) => (
+            <li key={i} className="flex min-h-10 items-center justify-between gap-3 text-sm">
+              <span className="flex min-w-0 items-center gap-2 font-medium">
+                <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-zinc-500" />
+                <span className="truncate">{o.member_name}</span>
+              </span>
+              <span className="truncate text-zinc-400">{o.label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * This week, Sunday to Saturday. Tapping the month name in the header expands it into a
  * scrollable calendar of the past year and next month, opening on the current month, the
  * way phone calendar apps do. Days with a workout are filled in and link to it.
+ *
+ * With `others` (the "Show other members" setting is on), days other members trained get
+ * a dot, and tapping a day lists who trained and what they called it.
  */
-export function WeekStrip({ workouts }: { workouts: Workout[] }) {
+export function WeekStrip({ workouts, others }: { workouts: Workout[]; others?: Member[] }) {
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
+  const social = others !== undefined;
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = picked ?? today;
   const scroller = useRef<HTMLDivElement>(null);
 
   // Open the calendar on the current month (earlier months are above it, next month below).
@@ -85,6 +176,20 @@ export function WeekStrip({ workouts }: { workouts: Workout[] }) {
 
   const byDay = new Map<string, Workout[]>();
   for (const w of workouts) byDay.set(w.performed_on, [...(byDay.get(w.performed_on) ?? []), w]);
+  const othersByDay = new Map<string, Member[]>();
+  for (const o of others ?? []) othersByDay.set(o.performed_on, [...(othersByDay.get(o.performed_on) ?? []), o]);
+  const cell = (day: string | null, key: string) => (
+    <DayCell
+      key={key}
+      day={day}
+      today={today}
+      workouts={day ? byDay.get(day) : undefined}
+      others={day ? othersByDay.get(day) : undefined}
+      social={social}
+      selected={!!day && day === selected}
+      onSelect={setPicked}
+    />
+  );
 
   const week = today ? weekDays(today) : Array<null>(7).fill(null);
   const todayColumn = today ? parse(today).getDay() : -1;
@@ -136,24 +241,18 @@ export function WeekStrip({ workouts }: { workouts: Workout[] }) {
               <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">
                 {monthWeeks(month)
                   .flat()
-                  .map((day, j) => (
-                    <DayCell
-                      key={day ?? `blank-${j}`}
-                      day={day}
-                      today={today}
-                      workouts={day ? byDay.get(day) : undefined}
-                    />
-                  ))}
+                  .map((day, j) => cell(day, day ?? `blank-${j}`))}
               </ol>
             </section>
           ))}
         </div>
       ) : (
         <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">
-          {week.map((day, i) => (
-            <DayCell key={day ?? `blank-${i}`} day={day} today={today} workouts={day ? byDay.get(day) : undefined} />
-          ))}
+          {week.map((day, i) => cell(day, day ?? `blank-${i}`))}
         </ol>
+      )}
+      {social && selected && (
+        <DayDetails day={selected} workouts={byDay.get(selected) ?? []} others={othersByDay.get(selected) ?? []} />
       )}
     </section>
   );

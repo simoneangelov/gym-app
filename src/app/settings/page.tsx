@@ -1,4 +1,4 @@
-import { leaveVisitorMode, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
+import { leaveVisitorMode, setMemberSwitch, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
 import { SetupNotice } from "@/components/setup-notice";
 import { ThemePicker } from "@/components/theme-picker";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -15,6 +15,40 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** An on/off switch that saves through a server action (works before any JS loads). */
+function SwitchRow({
+  action,
+  fields,
+  on,
+  title,
+  help,
+}: {
+  action: (formData: FormData) => Promise<void>;
+  fields: Record<string, string>;
+  on: boolean;
+  title: string;
+  help: string;
+}) {
+  return (
+    <form action={action}>
+      {Object.entries(fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <button role="switch" aria-checked={on} className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm">
+        <span>
+          {title}
+          <span className="block text-xs text-zinc-500">{help}</span>
+        </span>
+        <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-zinc-700"}`}>
+          <span
+            className={`absolute top-1 h-5 w-5 rounded-full bg-zinc-950 shadow transition-all ${on ? "left-6" : "left-1"}`}
+          />
+        </span>
+      </button>
+    </form>
   );
 }
 
@@ -72,32 +106,33 @@ export default async function SettingsPage() {
         <ThemePicker theme={profile.theme} />
       </section>
 
+      <Section title="Other members">
+        <SwitchRow
+          action={setMemberSwitch}
+          fields={{ switch: "show_members", value: String(!profile.showMembers) }}
+          on={profile.showMembers}
+          title="Show other members on my calendar"
+          help="See the days other members worked out and what they called it, like Push day. Never their exercises."
+        />
+        <SwitchRow
+          action={setMemberSwitch}
+          fields={{ switch: "share_with_members", value: String(!profile.shareWithMembers) }}
+          on={profile.shareWithMembers}
+          title="Share my workouts with other members"
+          help={`Members who turn on the switch above see your workout days and labels as ${
+            profile.displayName ?? "“A member”"
+          }. Never your exercises.`}
+        />
+      </Section>
+
       <Section title="Visitors">
-        <form action={setVisibleToVisitors}>
-          <input type="hidden" name="visible" value={String(!profile.visibleToVisitors)} />
-          <button
-            role="switch"
-            aria-checked={profile.visibleToVisitors}
-            className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm"
-          >
-            <span>
-              Show my workouts to visitors
-              <span className="block text-xs text-zinc-500">
-                Anyone with the link can tap &ldquo;View as a visitor&rdquo; and read them. They can&apos;t edit anything.
-              </span>
-            </span>
-            <span
-              aria-hidden
-              className={`relative h-7 w-12 shrink-0 rounded-full transition ${profile.visibleToVisitors ? "bg-accent" : "bg-zinc-700"}`}
-            >
-              <span
-                className={`absolute top-1 h-5 w-5 rounded-full bg-zinc-950 shadow transition-all ${
-                  profile.visibleToVisitors ? "left-6" : "left-1"
-                }`}
-              />
-            </span>
-          </button>
-        </form>
+        <SwitchRow
+          action={setVisibleToVisitors}
+          fields={{ visible: String(!profile.visibleToVisitors) }}
+          on={profile.visibleToVisitors}
+          title="Show my workouts to visitors"
+          help="Anyone with the link can tap “View as a visitor” and read them. They can’t edit anything."
+        />
       </Section>
 
       <Section title="Account">

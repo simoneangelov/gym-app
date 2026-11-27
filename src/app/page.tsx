@@ -2,9 +2,9 @@ import Link from "next/link";
 import { SetupNotice } from "@/components/setup-notice";
 import { StartWorkout } from "@/components/start-workout";
 import { WeekStrip } from "@/components/week-strip";
-import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
+import { CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD, daysAgoISO, formatDate } from "@/lib/format";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getMemberActivity, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 
 type WorkoutRow = {
   id: string;
@@ -21,7 +21,9 @@ export default async function Home() {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
 
-  const [{ data, error }, { data: calendarData }, types] = await Promise.all([
+  const since = daysAgoISO(CALENDAR_MONTHS * 31 + 7);
+  const until = daysAgoISO(-(CALENDAR_MONTHS_AHEAD * 31 + 7));
+  const [{ data, error }, { data: calendarData }, types, profile, members] = await Promise.all([
     supabase
       .from("workouts")
       .select("id, name, performed_on, workout_sets(exercise_id, exercises(name))")
@@ -33,10 +35,13 @@ export default async function Home() {
     supabase
       .from("workouts")
       .select("id, name, performed_on")
-      .gte("performed_on", daysAgoISO(CALENDAR_MONTHS * 31 + 7))
+      .gte("performed_on", since)
       .order("performed_on")
       .order("created_at"),
     getWorkoutTypes(),
+    getProfile(),
+    // Empty unless "Show other members" is on (the database checks the setting too).
+    isVisitor ? Promise.resolve([]) : getMemberActivity(since, until),
   ]);
 
   const workouts = data ?? [];
@@ -49,7 +54,7 @@ export default async function Home() {
         </div>
       )}
 
-      <WeekStrip workouts={calendarData ?? []} />
+      <WeekStrip workouts={calendarData ?? []} others={profile.showMembers ? members : undefined} />
 
       {error && <p className="text-sm text-amber-400">{error.message}</p>}
 

@@ -58,17 +58,37 @@ export const getViewer = cache(async () => {
  * select("*") rather than naming columns that may not exist).
  * Cached per request so the nav and the page share one query.
  */
-type Profile = { weightUnit: WeightUnit; theme: Theme; visibleToVisitors: boolean; displayName: string | null };
+type Profile = {
+  weightUnit: WeightUnit;
+  theme: Theme;
+  visibleToVisitors: boolean;
+  displayName: string | null;
+  /** Wants other members' workout days on their calendar. */
+  showMembers: boolean;
+  /** Lets their workout days appear on other members' calendars (default on). */
+  shareWithMembers: boolean;
+};
 
 export const getProfile = cache(async (): Promise<Profile> => {
   const { supabase, userId } = await requireUser();
-  if (!userId) return { weightUnit: "lb", theme: DEFAULT_THEME, visibleToVisitors: false, displayName: null };
+  if (!userId) {
+    return {
+      weightUnit: "lb",
+      theme: DEFAULT_THEME,
+      visibleToVisitors: false,
+      displayName: null,
+      showMembers: false,
+      shareWithMembers: true,
+    };
+  }
   const { data } = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
   return {
     weightUnit: isWeightUnit(data?.weight_unit) ? data.weight_unit : "lb",
     theme: isTheme(data?.theme) ? data.theme : DEFAULT_THEME,
     visibleToVisitors: data?.visible_to_visitors === true,
     displayName: typeof data?.display_name === "string" && data.display_name.trim() ? data.display_name.trim() : null,
+    showMembers: data?.show_members === true,
+    shareWithMembers: data?.share_with_members !== false,
   };
 });
 
@@ -88,6 +108,20 @@ export const getWorkoutTypes = cache(async (): Promise<WorkoutType[]> => {
     .order("created_at");
   return data ?? [];
 });
+
+export type MemberWorkout = { member_name: string; performed_on: string; label: string };
+
+/**
+ * Other members' workout days (name, date, label only) between two dates, for the calendar.
+ * Empty unless the signed-in user turned "Show other members" on; the database function
+ * checks that and each member's own sharing switch.
+ */
+export async function getMemberActivity(since: string, until: string): Promise<MemberWorkout[]> {
+  const { supabase, userId } = await getViewer();
+  if (!userId) return [];
+  const { data } = await supabase.rpc("member_activity", { since, until });
+  return (data as MemberWorkout[] | null) ?? [];
+}
 
 /**
  * The name for the header: the signed-in user's own name, or for a visitor the name of the
