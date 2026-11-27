@@ -99,7 +99,7 @@ export function LiveHero({
   );
   return (
     // Bleeds out of the page's side and top padding to span the whole screen width.
-    <section className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden rounded-b-[2rem] bg-accent pt-2 pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]">
+    <section className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-2 pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]">
       <Glow />
       <div className="relative mx-auto max-w-xl px-safe">
         <div className="-mx-2 mb-3 flex items-center justify-between">
