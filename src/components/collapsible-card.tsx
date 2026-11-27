@@ -4,20 +4,17 @@ import { useState } from "react";
 import { ChevronDownIcon } from "./icons";
 
 /**
- * An exercise card whose title collapses it: tap the name to fold the sets away (showing a
- * one-line summary instead), tap again to open. Actions stay in the header either way.
+ * An exercise card whose title collapses it: tap the name to fold the sets away, tap again to
+ * open. Actions stay in the header either way.
  */
 export function CollapsibleCard({
   title,
   actions,
-  summary,
   className = "",
   children,
 }: {
   title: React.ReactNode;
   actions?: React.ReactNode;
-  /** Shown under the title while collapsed, e.g. "4 sets · best 120 lb × 5". */
-  summary: string;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -36,7 +33,6 @@ export function CollapsibleCard({
         >
           <span className="min-w-0">
             {title}
-            {!open && <span className="mt-0.5 block text-xs text-zinc-500">{summary}</span>}
           </span>
           <ChevronDownIcon
             aria-hidden

@@ -188,18 +188,10 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     const last = block.sets[block.sets.length - 1];
     const badges = setBadges(block.sets.map((x) => x.set_type));
     const prev = lastTime.get(exId);
-    const best = block.sets.reduce<SetRow | null>(
-      (b, x) => (!b || x.weight > b.weight || (x.weight === b.weight && x.reps > b.reps) ? x : b),
-      null,
-    );
-    const summary = block.sets.length
-      ? `${block.sets.length} set${block.sets.length === 1 ? "" : "s"} · best ${formatWeight(toUnit(best!.weight, unit))} ${unit} × ${best!.reps}`
-      : "No sets yet";
     return (
       <CollapsibleCard
         key={exId}
         className={`card p-4 ${live ? "border-l-4 border-l-accent shadow-[0_8px_30px_-12px_var(--color-accent)]" : ""}`}
-        summary={summary}
         title={
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold break-words">
             {block.name}
