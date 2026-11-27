@@ -22,7 +22,7 @@ export function CollapsibleCard({
 
   return (
     <section className={className}>
-      <div className="flex items-start gap-1">
+      <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 items-start">
           {/* The heading holds the toggle button (a heading can't go inside a button). */}
           <h2 className="min-w-0">
@@ -30,12 +30,12 @@ export function CollapsibleCard({
               type="button"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
-              className="-m-1 flex min-w-0 items-start gap-1 rounded-lg p-1 text-left active:bg-zinc-800/40"
+              className="-m-1 flex min-w-0 items-end gap-1.5 rounded-xl p-1 text-left active:bg-zinc-800/40"
             >
               <span className="min-w-0">{title}</span>
               <ChevronDownIcon
                 aria-hidden
-                className={`mt-1.5 h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`}
+                className={`mb-1 h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`}
               />
             </button>
           </h2>

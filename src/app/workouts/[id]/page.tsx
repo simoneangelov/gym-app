@@ -6,7 +6,6 @@ import { updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetButton } from "@/components/add-set-button";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { EquipmentTag } from "@/components/equipment";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon, LinkIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
@@ -16,7 +15,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
-import { groupSupersets, setBadges } from "@/lib/sets";
+import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges } from "@/lib/sets";
 import { toUnit } from "@/lib/units";
 
 type SetRow = {
@@ -190,11 +189,18 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     return (
       <Removable key={exId}>
       <CollapsibleCard
-        className={`card p-4 ${live ? "border-l-4 border-l-accent shadow-[0_8px_30px_-12px_var(--color-accent)]" : ""}`}
+        // Styled after the live banner: a small tracked label (the equipment) over a heavy name.
+        className={`rounded-3xl border border-zinc-800/80 bg-zinc-900 p-4 ${
+          live ? "shadow-[0_12px_32px_-16px_var(--color-accent)]" : ""
+        }`}
         title={
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold break-words">
-            {block.name}
-            <EquipmentTag equipment={block.equipment} />
+          <span className="block min-w-0">
+            {isEquipment(block.equipment) && (
+              <span className="block text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
+                {EQUIPMENT_LABELS[block.equipment]}
+              </span>
+            )}
+            <span className="block text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
           </span>
         }
         actions={
@@ -227,7 +233,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             </span>
           </p>
         )}
-        <ol className="mt-2 divide-y divide-zinc-800/80">
+        <ol className="mt-3 space-y-1.5">
           {block.sets.map((s, i) => (
             <Removable key={s.id}>
             <SetRow

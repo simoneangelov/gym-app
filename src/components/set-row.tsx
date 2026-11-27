@@ -76,12 +76,12 @@ export function SetRow({
 
   const badge = (
     <span
-      className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+      className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
         type === "warmup"
           ? "bg-amber-400/15 text-amber-400"
           : type === "drop"
-            ? "bg-accent/15 text-accent"
-            : "bg-zinc-800 text-zinc-400"
+            ? "border border-accent/50 text-accent"
+            : "bg-accent/15 text-accent"
       }`}
     >
       {label}
@@ -117,11 +117,11 @@ export function SetRow({
   };
 
   // Drop sets hang off the set before them.
-  const indent = type === "drop" ? "pl-6" : "";
+  const indent = type === "drop" ? "ml-6" : "";
 
   if (editing) {
     return (
-      <li className={`space-y-2 py-3 ${indent}`}>
+      <li className={`space-y-2 rounded-2xl bg-zinc-800/30 p-3 ${indent}`}>
         {/* Top row: which set, save status, then delete (trash) and done (check). */}
         <div className="flex items-center gap-2">
           {badge}
@@ -182,17 +182,17 @@ export function SetRow({
 
   const summary = (
     <span className="flex-1 text-base">
-      <span className="font-semibold">{formatWeight(weight)}</span>
+      <span className="font-bold">{formatWeight(weight)}</span>
       <span className="text-zinc-500"> {unit}</span>
       <span className="px-1.5 text-zinc-600">×</span>
-      <span className="font-semibold">{reps}</span>
+      <span className="font-bold">{reps}</span>
       <span className="text-zinc-500"> reps</span>
     </span>
   );
 
   if (readOnly) {
     return (
-      <li className={`flex min-h-12 items-center gap-3 tabular-nums ${indent}`}>
+      <li className={`flex min-h-12 items-center gap-3 rounded-2xl bg-zinc-800/30 px-3 tabular-nums ${indent}`}>
         {badge}
         {summary}
       </li>
@@ -205,7 +205,7 @@ export function SetRow({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 text-left tabular-nums transition active:bg-zinc-800/70 hover:bg-zinc-800/40"
+          className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-zinc-800/30 px-3 text-left tabular-nums transition hover:bg-zinc-800/50 active:bg-zinc-800/70"
           aria-label={`${typeName}: ${formatWeight(weight)} ${unit} for ${reps} reps. Tap to edit.`}
         >
           {badge}
@@ -216,18 +216,18 @@ export function SetRow({
         // The drop set being saved, shown in place until the real one arrives.
         <li
           aria-hidden
-          className="flex min-h-12 items-center gap-3 pl-6 tabular-nums opacity-60"
+          className="ml-6 flex min-h-12 items-center gap-3 rounded-2xl bg-zinc-800/30 px-3 tabular-nums opacity-60"
         >
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-semibold text-accent">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-accent/50 text-xs font-bold text-accent">
             D
           </span>
           <span className="flex-1 text-base">
-            <span className="font-semibold">
+            <span className="font-bold">
               {formatWeight(pendingDrop.weight)}
             </span>
             <span className="text-zinc-500"> {unit}</span>
             <span className="px-1.5 text-zinc-600">×</span>
-            <span className="font-semibold">{pendingDrop.reps}</span>
+            <span className="font-bold">{pendingDrop.reps}</span>
             <span className="text-zinc-500"> reps</span>
           </span>
         </li>
