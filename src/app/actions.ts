@@ -127,6 +127,18 @@ export async function updateWorkout(formData: FormData) {
   revalidatePath("/");
 }
 
+/** Ends a live workout: it stops glowing and moves to Recent. */
+export async function finishWorkout(formData: FormData) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase
+    .from("workouts")
+    .update({ finished_at: new Date().toISOString() })
+    .eq("id", str(formData, "id"));
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
 export async function deleteWorkout(formData: FormData) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("workouts").delete().eq("id", str(formData, "id"));

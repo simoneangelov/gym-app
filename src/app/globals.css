@@ -132,3 +132,43 @@ summary::-webkit-details-marker {
   padding-left: max(1rem, env(safe-area-inset-left));
   padding-right: max(1rem, env(safe-area-inset-right));
 }
+
+/* Live (ongoing) workout: a slow pulsing glow in the accent color, and a light sheen that
+   sweeps across the card. Both switch off for people who prefer reduced motion. */
+@keyframes live-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--color-accent) 50%, transparent),
+      0 12px 36px -12px var(--color-accent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px color-mix(in oklab, var(--color-accent) 35%, transparent),
+      0 16px 56px -8px var(--color-accent);
+  }
+}
+
+@keyframes live-sheen {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-20deg);
+  }
+}
+
+@utility animate-live-glow {
+  animation: live-glow 2.4s ease-in-out infinite;
+}
+
+@utility animate-live-sheen {
+  animation: live-sheen 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-live-glow,
+  .animate-live-sheen {
+    animation: none;
+  }
+}

@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { LiveBadge } from "@/components/live-badge";
+import { OngoingCard } from "@/components/live-cards";
 import { SetupNotice } from "@/components/setup-notice";
 import { StartWorkout } from "@/components/start-workout";
 import { WeekStrip } from "@/components/week-strip";
 import { CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD, daysAgoISO, formatDate } from "@/lib/format";
+import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getMemberActivity, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 
@@ -10,6 +13,8 @@ type WorkoutRow = {
   id: string;
   name: string;
   performed_on: string;
+  created_at: string;
+  finished_at?: string | null;
   workout_sets: { exercise_id: string; exercises: { name: string } | null }[];
 };
 
@@ -26,7 +31,8 @@ export default async function Home() {
   const [{ data, error }, { data: calendarData }, types, profile, members] = await Promise.all([
     supabase
       .from("workouts")
-      .select("id, name, performed_on, workout_sets(exercise_id, exercises(name))")
+      // "*" rather than named columns, so this still works before finished_at exists.
+      .select("*, workout_sets(exercise_id, exercises(name))")
       .order("performed_on", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(100)
@@ -44,7 +50,9 @@ export default async function Home() {
     isVisitor ? Promise.resolve([]) : getMemberActivity(since, until),
   ]);
 
-  const workouts = data ?? [];
+  // Live workouts get their own glowing card above the calendar; Recent lists the rest.
+  const ongoing = (data ?? []).filter((w) => isOngoing(w));
+  const workouts = (data ?? []).filter((w) => !isOngoing(w));
 
   return (
     <div className="space-y-6">
@@ -54,16 +62,37 @@ export default async function Home() {
         </div>
       )}
 
+      {ongoing.length > 0 && (
+        <section aria-label="Ongoing workout" className="space-y-2">
+          <h2 className="text-accent">
+            <LiveBadge label="Ongoing" />
+          </h2>
+          {ongoing.map((w) => (
+            <OngoingCard
+              key={w.id}
+              id={w.id}
+              name={w.name}
+              startedAt={w.created_at}
+              sets={w.workout_sets.length}
+              exercises={[...new Set(w.workout_sets.map((s) => s.exercises?.name).filter((n): n is string => !!n))]}
+            />
+          ))}
+        </section>
+      )}
+
       <WeekStrip workouts={calendarData ?? []} others={profile.showMembers ? members : undefined} />
 
       {error && <p className="text-sm text-amber-400">{error.message}</p>}
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">Recent</h2>
-        {workouts.length === 0 && isVisitor && (
+        {workouts.length === 0 && ongoing.length > 0 && (
+          <p className="card p-6 text-center text-zinc-400">Finished workouts show up here.</p>
+        )}
+        {workouts.length === 0 && ongoing.length === 0 && isVisitor && (
           <p className="card p-6 text-center text-zinc-400">No workouts to show yet.</p>
         )}
-        {workouts.length === 0 && !isVisitor && (
+        {workouts.length === 0 && ongoing.length === 0 && !isVisitor && (
           <p className="card p-6 text-center text-zinc-400">No workouts yet.{" "}
             <span className="sm:hidden">Tap + below to start your first one.</span>
             <span className="hidden sm:inline">Start your first one above.</span></p>

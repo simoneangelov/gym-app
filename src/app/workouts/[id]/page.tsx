@@ -2,11 +2,13 @@ import { SetupNotice } from "@/components/setup-notice";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteWorkout, updateWorkout } from "@/app/actions";
+import { deleteWorkout, finishWorkout, updateWorkout } from "@/app/actions";
 import { AddSetForm } from "@/components/add-set-form";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon } from "@/components/icons";
+import { LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
+import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { toUnit } from "@/lib/units";
@@ -38,7 +40,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
   const [unit, { data: workout }, { data: sets }, { data: allExercises }] = await Promise.all([
     getWeightUnit(),
-    supabase.from("workouts").select("id, name, performed_on, notes").eq("id", id).maybeSingle(),
+    // "*" rather than named columns, so the page still works before finished_at exists.
+    supabase.from("workouts").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("workout_sets")
       .select("id, reps, weight, exercise_id, exercises(name)")
@@ -86,6 +89,31 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
   const totalSets = sets?.length ?? 0;
   const volume = (sets ?? []).reduce((v, s) => v + toUnit(s.weight, unit) * s.reps, 0);
 
+  // Started and not finished yet: the page switches to its "live" look.
+  const live = isOngoing(workout);
+
+  const editForm = (
+    <form action={updateWorkout} className="card mt-3 space-y-2 p-4">
+      <input type="hidden" name="id" value={workout.id} />
+      <input name="workout_name" autoComplete="off" defaultValue={workout.name} maxLength={80} aria-label="Workout name" className="field" />
+      <input name="performed_on" type="date" defaultValue={workout.performed_on} aria-label="Date" className="field" />
+      <textarea name="notes" defaultValue={workout.notes ?? ""} placeholder="Notes" rows={2} className="field" />
+      <SubmitButton className="btn-primary w-full" pendingText="Saving…">Save</SubmitButton>
+    </form>
+  );
+
+  const liveHero = (
+    <LiveHero
+      name={workout.name}
+      date={workout.performed_on}
+      startedAt={workout.created_at}
+      sets={totalSets}
+      volume={volume}
+      unit={unit}
+      notes={workout.notes}
+    />
+  );
+
   const heading = (
     <div className="min-w-0">
       <h1 className="text-2xl font-bold tracking-tight break-words">{workout.name}</h1>
@@ -98,6 +126,13 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
   return (
     <div className="space-y-4">
+      {live && (
+        // A wash of the accent color down the page while the workout is live.
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[70vh] bg-[radial-gradient(ellipse_at_top,var(--color-accent),transparent_70%)] opacity-25"
+        />
+      )}
       <Link
         href="/"
         className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
@@ -105,7 +140,20 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         <ChevronLeftIcon className="h-5 w-5" /> All workouts
       </Link>
 
-      {isVisitor ? (
+      {live ? (
+        <>
+          {liveHero}
+          {!isVisitor && (
+            <details className="group">
+              <summary className="ml-auto w-fit cursor-pointer list-none text-sm font-medium text-zinc-400 hover:text-zinc-100">
+                <span className="group-open:hidden">Edit details</span>
+                <span className="hidden group-open:inline">Close</span>
+              </summary>
+              {editForm}
+            </details>
+          )}
+        </>
+      ) : isVisitor ? (
         heading
       ) : (
         <details className="group">
@@ -113,13 +161,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             {heading}
             <span className="btn-ghost shrink-0 px-4 group-open:hidden">Edit</span>
           </summary>
-          <form action={updateWorkout} className="card mt-3 space-y-2 p-4">
-            <input type="hidden" name="id" value={workout.id} />
-            <input name="workout_name" autoComplete="off" defaultValue={workout.name} maxLength={80} aria-label="Workout name" className="field" />
-            <input name="performed_on" type="date" defaultValue={workout.performed_on} aria-label="Date" className="field" />
-            <textarea name="notes" defaultValue={workout.notes ?? ""} placeholder="Notes" rows={2} className="field" />
-            <SubmitButton className="btn-primary w-full" pendingText="Saving…">Save</SubmitButton>
-          </form>
+          {editForm}
         </details>
       )}
 
@@ -131,7 +173,10 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         const last = block.sets[block.sets.length - 1];
         const prev = lastTime.get(exId);
         return (
-          <section key={exId} className="card p-4">
+          <section
+            key={exId}
+            className={`card p-4 ${live ? "border-l-4 border-l-accent shadow-[0_8px_30px_-12px_var(--color-accent)]" : ""}`}
+          >
             <h2 className="text-lg font-semibold">{block.name}</h2>
             {prev && (
               <p className="mt-0.5 text-xs text-zinc-500">
@@ -173,7 +218,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
       {!isVisitor && (
         <>
-          <section className="card border-dashed p-4">
+          <section className={`card border-dashed p-4 ${live ? "border-accent/60" : ""}`}>
             <h2 className="mb-3 text-sm font-medium uppercase tracking-wider text-zinc-500">Add exercise</h2>
             <AddSetForm
               key={`new-${totalSets}`}
@@ -182,6 +227,18 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               exerciseOptions={(allExercises ?? []).map((e) => e.name)}
             />
           </section>
+
+          {live && (
+            <form action={finishWorkout}>
+              <input type="hidden" name="id" value={workout.id} />
+              <SubmitButton
+                className="btn h-14 w-full rounded-2xl bg-accent text-lg font-bold text-zinc-950 animate-live-glow active:scale-[0.98]"
+                pendingText="Finishing…"
+              >
+                Finish workout
+              </SubmitButton>
+            </form>
+          )}
 
           <form action={deleteWorkout} className="pt-4 text-center">
             <input type="hidden" name="id" value={workout.id} />
