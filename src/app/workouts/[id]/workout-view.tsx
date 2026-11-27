@@ -403,7 +403,11 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
                     );
                   if (isVisitor || r !== p.rounds.length) return null;
                   return (
-                    <li key={`${p.id}-add`} className={`rounded-lg border border-dashed px-2 ${color.slot}`}>
+                    <li
+                      key={`${p.id}-add`}
+                      className={`rounded-lg border border-dashed px-2 ${color.slot}`}
+                      style={color.vars}
+                    >
                       <AddSetButton
                         key={p.block.sets.length}
                         compact

@@ -22,6 +22,12 @@
   color-scheme: dark;
   /* Space the floating bottom tab bar takes (bar + its gap below), not counting the home-indicator safe area. */
   --tabbar-h: 5rem;
+  /* Superset exercise colors, in order (components/superset-colors.ts): berry, lavender,
+     peach, teal. Themes can swap them (Christmas does). */
+  --ss-1: #a21caf;
+  --ss-2: #8b5cf6;
+  --ss-3: #fb923c;
+  --ss-4: #14b8a6;
 }
 
 /* Light: zinc scale flipped, accent darkened so it reads on white. */
@@ -83,6 +89,11 @@
   --color-zinc-200: #eaf1eb;
   --color-zinc-100: #fbf6ea;
   --color-zinc-50: #fffdf6;
+  /* Superset colors: holly red, gold, mint, silver. */
+  --ss-1: #ef4444;
+  --ss-2: #eab308;
+  --ss-3: #4ade80;
+  --ss-4: #cbd5e1;
 }
 
 html {
