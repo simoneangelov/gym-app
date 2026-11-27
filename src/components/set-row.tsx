@@ -6,7 +6,7 @@ import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
 import type { WeightUnit } from "@/lib/units";
 import { WeightTimesReps } from "./number-field";
-import { CheckIcon, TrashIcon } from "./icons";
+import { CheckIcon, PencilIcon, TrashIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 import { useAutoSubmit } from "./use-auto-submit";
 
@@ -143,7 +143,7 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
       >
         {badge}
         {summary}
-        <span className="text-xs text-zinc-600">Edit</span>
+        <PencilIcon aria-hidden className="h-4 w-4 shrink-0 text-zinc-600" />
       </button>
     </li>
   );
