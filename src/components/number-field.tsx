@@ -52,16 +52,31 @@ export function NumberField({
  *   WEIGHT          REPS
  *   [ 135 lb ]  ×  [ 8 reps ]
  */
-export function WeightTimesReps({ unit, weight, reps }: { unit: string; weight?: number; reps?: number }) {
+export function WeightTimesReps({
+  unit,
+  weight,
+  reps,
+  labels = true,
+}: {
+  unit: string;
+  weight?: number;
+  reps?: number;
+  /** The small WEIGHT / REPS labels above the boxes; the units inside always show. */
+  labels?: boolean;
+}) {
   return (
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 gap-y-1">
-      <span aria-hidden className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-        Weight
-      </span>
-      <span />
-      <span aria-hidden className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-        Reps
-      </span>
+      {labels && (
+        <>
+          <span aria-hidden className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+            Weight
+          </span>
+          <span />
+          <span aria-hidden className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+            Reps
+          </span>
+        </>
+      )}
       <NumberField name="weight" label="Weight" suffix={unit} defaultValue={weight} decimal />
       <span aria-hidden className="text-lg font-semibold text-zinc-500">
         ×

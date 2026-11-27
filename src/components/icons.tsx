@@ -117,3 +117,9 @@ export const DropSetIcon = (p: P) => (
     <path d="M16 17h6v-6" />
   </svg>
 );
+
+export const CheckIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);

@@ -6,6 +6,7 @@ import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
 import type { WeightUnit } from "@/lib/units";
 import { WeightTimesReps } from "./number-field";
+import { CheckIcon, TrashIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 import { useAutoSubmit } from "./use-auto-submit";
 
@@ -68,40 +69,45 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
 
   if (editing) {
     return (
-      <li className="space-y-3 py-3">
+      <li className={`space-y-2 py-3 ${indent}`}>
+        {/* Top row: which set, save status, then delete (trash) and done (check). */}
+        <div className="flex items-center gap-2">
+          {badge}
+          <span className="text-sm font-medium text-zinc-300">{typeName}</span>
+          <span className="text-xs text-zinc-500" aria-live="polite">
+            {pending ? "Saving…" : saved && !error ? "Saved" : ""}
+          </span>
+          <span className="flex-1" />
+          <form action={deleteSet}>
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="workout_id" value={workoutId} />
+            <SubmitButton
+              className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95"
+              confirmText="Delete this set?"
+              aria-label="Delete set"
+            >
+              <TrashIcon className="h-[18px] w-[18px]" />
+            </SubmitButton>
+          </form>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            aria-label="Done editing"
+            className="grid h-9 w-9 place-items-center rounded-full bg-accent text-zinc-950 transition active:scale-95"
+          >
+            <CheckIcon className="h-[18px] w-[18px]" />
+          </button>
+        </div>
         <form
           onInput={(e) => {
             setSaved(false);
             autoSave(e);
           }}
           onSubmit={(e) => e.preventDefault()}
-          className="space-y-3"
         >
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="workout_id" value={workoutId} />
-          <div className="flex items-center gap-2 text-sm text-zinc-400">
-            {badge} Edit {typeName.toLowerCase()}
-          </div>
-          <WeightTimesReps unit={unit} weight={Number(formatWeight(weight))} reps={reps} />
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-zinc-500" aria-live="polite">
-              {pending ? "Saving…" : error ? "" : saved ? "Saved ✓" : ""}
-            </p>
-            <button type="button" className="btn-primary px-6" onClick={() => setEditing(false)}>
-              Done
-            </button>
-          </div>
-        </form>
-        <form action={deleteSet}>
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="workout_id" value={workoutId} />
-          <SubmitButton
-            className="btn w-full text-red-400 active:bg-red-950/40"
-            pendingText="Deleting…"
-            confirmText="Delete this set?"
-          >
-            Delete set
-          </SubmitButton>
+          <WeightTimesReps unit={unit} weight={Number(formatWeight(weight))} reps={reps} labels={false} />
         </form>
         {error && <p className="text-sm text-amber-400">{error}</p>}
       </li>
