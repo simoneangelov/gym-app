@@ -91,3 +91,28 @@ export function setBadges(types: (string | null | undefined)[]) {
   let n = 0;
   return types.map((t) => (t === "warmup" ? "W" : t === "drop" ? "D" : String(++n)));
 }
+
+// ---------- Supersets ----------
+
+/**
+ * Orders a workout's exercise cards so each superset's exercises sit together, at the spot
+ * of its first exercise. `ids` is the exercises in logged order; `groupOf` maps an exercise
+ * to its superset. Returns runs: a superset (group id + its exercises) or a lone exercise.
+ */
+export function groupSupersets(ids: string[], groupOf: Map<string, string>) {
+  const runs: { group: string | null; ids: string[] }[] = [];
+  const seen = new Set<string>();
+  for (const id of ids) {
+    const group = groupOf.get(id) ?? null;
+    if (!group) {
+      runs.push({ group: null, ids: [id] });
+      continue;
+    }
+    if (seen.has(group)) continue;
+    seen.add(group);
+    const members = ids.filter((x) => groupOf.get(x) === group);
+    // A group with only one exercise left on the page shows as a normal card.
+    runs.push(members.length > 1 ? { group, ids: members } : { group: null, ids: members });
+  }
+  return runs;
+}

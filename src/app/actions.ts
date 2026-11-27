@@ -243,6 +243,61 @@ export async function deleteSet(formData: FormData) {
   revalidatePath("/");
 }
 
+// ---------- Supersets ----------
+
+/**
+ * Puts two exercises of a workout in the same superset. If either is already in one, the
+ * other joins that group; if they're in different groups, the groups merge.
+ */
+export async function linkSuperset(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const workoutId = str(formData, "workout_id");
+  const ids = [str(formData, "exercise_id"), str(formData, "other_exercise_id")].filter(Boolean);
+  if (ids.length !== 2 || ids[0] === ids[1]) return;
+
+  const { data: existing } = await supabase
+    .from("superset_members")
+    .select("exercise_id, superset_id")
+    .eq("workout_id", workoutId);
+  const groupOf = new Map((existing ?? []).map((r) => [r.exercise_id, r.superset_id]));
+  const target = groupOf.get(ids[0]) ?? groupOf.get(ids[1]) ?? crypto.randomUUID();
+  // Everyone already grouped with either exercise moves to the target group too.
+  const merging = new Set(ids.map((id) => groupOf.get(id)).filter(Boolean));
+  const members = new Set([
+    ...ids,
+    ...(existing ?? []).filter((r) => merging.has(r.superset_id)).map((r) => r.exercise_id),
+  ]);
+
+  const { error } = await supabase.from("superset_members").upsert(
+    [...members].map((exercise_id) => ({ workout_id: workoutId, exercise_id, superset_id: target })),
+    { onConflict: "workout_id,exercise_id" },
+  );
+  if (error) throw new Error(error.message);
+  revalidatePath(`/workouts/${workoutId}`);
+}
+
+/** Takes an exercise out of its superset; a group left with one exercise is dissolved. */
+export async function unlinkSuperset(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  const exerciseId = str(formData, "exercise_id");
+  const { data: row } = await supabase
+    .from("superset_members")
+    .select("superset_id")
+    .eq("workout_id", workoutId)
+    .eq("exercise_id", exerciseId)
+    .maybeSingle();
+  if (!row) return;
+  await supabase.from("superset_members").delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
+  const { data: rest } = await supabase
+    .from("superset_members")
+    .select("exercise_id")
+    .eq("superset_id", row.superset_id);
+  if ((rest ?? []).length < 2) await supabase.from("superset_members").delete().eq("superset_id", row.superset_id);
+  revalidatePath(`/workouts/${workoutId}`);
+}
+
 // The column holds up to 9999.99 lb.
 function maxWeightFor(unit: WeightUnit) {
   return unit === "kg" ? 4500 : 9999;

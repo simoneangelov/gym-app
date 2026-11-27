@@ -5,6 +5,7 @@ import {
   isUniqueViolation,
   MAX_SETS_PER_ADD,
   normalizeExerciseName,
+  groupSupersets,
   parseSetInput,
   setBadges,
 } from "./sets";
@@ -107,5 +108,26 @@ describe("setBadges", () => {
 
   it("treats a missing type as a normal set", () => {
     expect(setBadges([undefined, null, "normal"])).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("groupSupersets", () => {
+  it("keeps a superset's exercises together at the first one's position", () => {
+    const groups = new Map([
+      ["b", "g1"],
+      ["d", "g1"],
+    ]);
+    expect(groupSupersets(["a", "b", "c", "d"], groups)).toEqual([
+      { group: null, ids: ["a"] },
+      { group: "g1", ids: ["b", "d"] },
+      { group: null, ids: ["c"] },
+    ]);
+  });
+
+  it("shows a group with one exercise left as a normal card", () => {
+    expect(groupSupersets(["a", "b"], new Map([["a", "g1"]]))).toEqual([
+      { group: null, ids: ["a"] },
+      { group: null, ids: ["b"] },
+    ]);
   });
 });

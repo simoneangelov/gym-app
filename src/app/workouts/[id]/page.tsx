@@ -6,13 +6,14 @@ import { deleteWorkout, finishWorkout, updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetForm } from "@/components/add-set-form";
 import { SetRow } from "@/components/set-row";
-import { ChevronLeftIcon } from "@/components/icons";
+import { ChevronLeftIcon, LinkIcon } from "@/components/icons";
+import { SupersetButton } from "@/components/superset-button";
 import { LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
-import { setBadges } from "@/lib/sets";
+import { groupSupersets, setBadges } from "@/lib/sets";
 import { toUnit } from "@/lib/units";
 
 type SetRow = {
@@ -41,7 +42,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
 
-  const [unit, { data: workout }, { data: sets }, { data: allExercises }, { data: recentSets }] = await Promise.all([
+  const [unit, { data: workout }, { data: sets }, { data: allExercises }, { data: recentSets }, { data: supersetRows }] =
+    await Promise.all([
     getWeightUnit(),
     // "*" rather than named columns, so the page still works before finished_at exists.
     supabase.from("workouts").select("*").eq("id", id).maybeSingle(),
@@ -60,8 +62,12 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       .order("created_at", { ascending: false })
       .limit(300)
       .returns<{ exercises: { name: string } | null }[]>(),
+    supabase.from("superset_members").select("exercise_id, superset_id").eq("workout_id", id),
   ]);
   if (!workout) notFound();
+
+  // Which superset (if any) each exercise of this workout is in.
+  const supersetOf = new Map((supersetRows ?? []).map((r) => [r.exercise_id as string, r.superset_id as string]));
 
   // Exercises for the picker, most recently used first, then the rest alphabetically.
   const exerciseChoices = [
@@ -147,6 +153,73 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     </div>
   );
 
+  const renderCard = (exId: string) => {
+    const block = blocks.get(exId)!;
+    const last = block.sets[block.sets.length - 1];
+    const badges = setBadges(block.sets.map((x) => x.set_type));
+    const prev = lastTime.get(exId);
+    return (
+      <section
+        key={exId}
+        className={`card p-4 ${live ? "border-l-4 border-l-accent shadow-[0_8px_30px_-12px_var(--color-accent)]" : ""}`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="min-w-0 text-lg font-semibold break-words">{block.name}</h2>
+          {!isVisitor && (
+            <SupersetButton
+              workoutId={workout.id}
+              exerciseId={exId}
+              exerciseName={block.name}
+              inSuperset={supersetOf.has(exId)}
+              others={[...blocks]
+                .filter(([id]) => id !== exId)
+                .map(([id, b]) => ({
+                  id,
+                  name: b.name,
+                  sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
+                }))}
+            />
+          )}
+        </div>
+        {prev && (
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Last time ({formatDate(prev.date)}):{" "}
+            <span className="tabular-nums text-zinc-400">
+              {prev.sets.map((s) => `${formatWeight(toUnit(s.weight, unit))}×${s.reps}`).join(", ")}
+            </span>
+          </p>
+        )}
+        <ol className="mt-2 divide-y divide-zinc-800/80">
+          {block.sets.map((s, i) => (
+            <SetRow
+              key={s.id}
+              id={s.id}
+              workoutId={workout.id}
+              badge={badges[i]}
+              setType={s.set_type}
+              reps={s.reps}
+              weight={toUnit(s.weight, unit)}
+              unit={unit}
+              readOnly={isVisitor}
+            />
+          ))}
+        </ol>
+        {!isVisitor && (
+          <div className="mt-3 border-t border-zinc-800/80 pt-3">
+            <AddSetForm
+              key={block.sets.length}
+              workoutId={workout.id}
+              unit={unit}
+              exercise={block.name}
+              defaultReps={last?.reps}
+              defaultWeight={last ? Number(formatWeight(toUnit(last.weight, unit))) : undefined}
+            />
+          </div>
+        )}
+      </section>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {live && (
@@ -183,54 +256,19 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         <p className="card p-6 text-center text-zinc-400">No sets logged in this workout.</p>
       )}
 
-      {[...blocks].map(([exId, block]) => {
-        const last = block.sets[block.sets.length - 1];
-        const badges = setBadges(block.sets.map((x) => x.set_type));
-        const prev = lastTime.get(exId);
-        return (
-          <section
-            key={exId}
-            className={`card p-4 ${live ? "border-l-4 border-l-accent shadow-[0_8px_30px_-12px_var(--color-accent)]" : ""}`}
-          >
-            <h2 className="text-lg font-semibold">{block.name}</h2>
-            {prev && (
-              <p className="mt-0.5 text-xs text-zinc-500">
-                Last time ({formatDate(prev.date)}):{" "}
-                <span className="tabular-nums text-zinc-400">
-                  {prev.sets.map((s) => `${formatWeight(toUnit(s.weight, unit))}×${s.reps}`).join(", ")}
-                </span>
-              </p>
-            )}
-            <ol className="mt-2 divide-y divide-zinc-800/80">
-              {block.sets.map((s, i) => (
-                <SetRow
-                  key={s.id}
-                  id={s.id}
-                  workoutId={workout.id}
-                  badge={badges[i]}
-                  setType={s.set_type}
-                  reps={s.reps}
-                  weight={toUnit(s.weight, unit)}
-                  unit={unit}
-                  readOnly={isVisitor}
-                />
-              ))}
-            </ol>
-            {!isVisitor && (
-              <div className="mt-3 border-t border-zinc-800/80 pt-3">
-                <AddSetForm
-                  key={block.sets.length}
-                  workoutId={workout.id}
-                  unit={unit}
-                  exercise={block.name}
-                  defaultReps={last?.reps}
-                  defaultWeight={last ? Number(formatWeight(toUnit(last.weight, unit))) : undefined}
-                />
-              </div>
-            )}
-          </section>
-        );
-      })}
+      {groupSupersets([...blocks.keys()], supersetOf).map((run) =>
+        run.group ? (
+          // A superset: its exercises sit together under one accent bracket.
+          <div key={run.group} className="relative rounded-[1.75rem] border-2 border-accent/50 p-2 pt-9">
+            <span className="absolute top-2.5 left-4 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.18em] text-accent">
+              <LinkIcon className="h-3.5 w-3.5" /> Superset · alternate sets
+            </span>
+            <div className="space-y-2">{run.ids.map(renderCard)}</div>
+          </div>
+        ) : (
+          renderCard(run.ids[0])
+        ),
+      )}
 
       {!isVisitor && (
         <>
