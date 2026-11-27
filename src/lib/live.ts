@@ -1,7 +1,5 @@
-// A workout is "live" (ongoing) from when it was started until "Finish workout", but never
-// for more than LIVE_HOURS, so a workout someone forgot to finish stops glowing on its own.
-
-export const LIVE_HOURS = 12;
+// A workout is "live" (ongoing) from when it was started until someone taps "Finish workout".
+// There is no time limit: leaving the app or signing out doesn't end it.
 
 export function isOngoing(
   w: { created_at?: string | null; finished_at?: string | null },
@@ -9,7 +7,7 @@ export function isOngoing(
 ) {
   if (w.finished_at || !w.created_at) return false;
   const started = Date.parse(w.created_at);
-  return Number.isFinite(started) && now - started < LIVE_HOURS * 3600_000 && now >= started - 60_000;
+  return Number.isFinite(started) && now >= started - 60_000;
 }
 
 /** Elapsed time as m:ss, or h:mm:ss after an hour. */

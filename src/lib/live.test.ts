@@ -10,8 +10,8 @@ describe("isOngoing", () => {
   it("stops once finished", () => {
     expect(isOngoing({ created_at: "2026-11-27T01:30:00Z", finished_at: "2026-11-27T01:55:00Z" }, now)).toBe(false);
   });
-  it("stops on its own after 12 hours", () => {
-    expect(isOngoing({ created_at: "2026-11-26T13:00:00Z", finished_at: null }, now)).toBe(false);
+  it("stays live until finished, however long ago it started", () => {
+    expect(isOngoing({ created_at: "2026-11-20T13:00:00Z", finished_at: null }, now)).toBe(true);
   });
   it("is not live without a start time (e.g. before the column existed)", () => {
     expect(isOngoing({}, now)).toBe(false);
