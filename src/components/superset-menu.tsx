@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { breakUpSuperset, removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
 import type { ExerciseChoice } from "./exercise-picker";
-import { DotsIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon } from "./icons";
+import { ChartIcon, DotsIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon } from "./icons";
 import { supersetColor } from "./superset-colors";
 import { SupersetDialog } from "./superset-button";
+import { TrendsDialog } from "./trends-dialog";
 
 type Member = {
   id: string;
@@ -35,6 +36,7 @@ export function SupersetMenu({
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
+  const [trends, setTrends] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const wrap = useRef<HTMLDivElement>(null);
@@ -110,6 +112,10 @@ export function SupersetMenu({
                 <span aria-hidden className={`h-3 w-3 shrink-0 rounded-sm ${supersetColor(i).swatch}`} />
                 <span className="truncate">{m.name}</span>
               </p>
+              <button type="button" role="menuitem" className={item} onClick={pick(() => setTrends(i))}>
+                <ChartIcon className="h-[18px] w-[18px] text-zinc-400" />
+                See trends
+              </button>
               <button type="button" role="menuitem" className={item} onClick={pick(() => setEditing(i))}>
                 <PencilIcon className="h-[18px] w-[18px] text-zinc-400" />
                 Edit
@@ -139,6 +145,16 @@ export function SupersetMenu({
         library={library}
         inSuperset={false}
       />
+      {members.map((m, i) => (
+        <TrendsDialog
+          key={`trends-${m.id}`}
+          open={trends === i}
+          onClose={() => setTrends(null)}
+          exerciseId={m.id}
+          exerciseName={m.name}
+          workoutId={workoutId}
+        />
+      ))}
       {members.map((m, i) => (
         <EditExerciseDialog
           key={m.id}

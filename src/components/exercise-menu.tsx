@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
-import { DotsIcon, LinkIcon, PencilIcon, TrashIcon } from "./icons";
+import { TrendsDialog } from "./trends-dialog";
+import { ChartIcon, DotsIcon, LinkIcon, PencilIcon, TrashIcon } from "./icons";
 import { RemoveForm } from "./removable";
 import { SupersetDialog, type SupersetProps } from "./superset-button";
 
 /**
- * The ⋯ menu on an exercise card: Edit exercise, Superset with…, and Remove from workout
+ * The ⋯ menu on an exercise card: See trends, Edit exercise, Superset with…, and Remove from workout
  * (which asks first). Drop sets are added from a set's editor instead.
  */
 export function ExerciseMenu({
@@ -27,6 +28,7 @@ export function ExerciseMenu({
   const [menu, setMenu] = useState(false);
   const [supersetOpen, setSupersetOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [trendsOpen, setTrendsOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
 
@@ -71,6 +73,18 @@ export function ExerciseMenu({
             className={item}
             onClick={() => {
               setMenu(false);
+              setTrendsOpen(true);
+            }}
+          >
+            <ChartIcon className="h-[18px] w-[18px] text-zinc-400" />
+            See trends
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setMenu(false);
               setEditOpen(true);
             }}
           >
@@ -104,6 +118,13 @@ export function ExerciseMenu({
         </div>
       )}
 
+      <TrendsDialog
+        open={trendsOpen}
+        onClose={() => setTrendsOpen(false)}
+        exerciseId={exerciseId}
+        exerciseName={exerciseName}
+        workoutId={workoutId}
+      />
       <EditExerciseDialog
         open={editOpen}
         onClose={() => setEditOpen(false)}

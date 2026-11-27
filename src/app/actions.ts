@@ -14,7 +14,8 @@ import {
   parseSetInput,
 } from "@/lib/sets";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
-import { fromUnit, isWeightUnit, type WeightUnit } from "@/lib/units";
+import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
+import type { TrendSession } from "@/lib/trends";
 import { VISITOR_COOKIE } from "@/lib/visitor";
 
 export type FormState = { error?: string; message?: string } | undefined;
@@ -625,4 +626,34 @@ export async function deleteExercise(formData: FormData) {
   revalidatePath("/history/exercises");
   revalidatePath("/");
   revalidatePath("/history");
+}
+
+/**
+ * Past sessions of one exercise for "See trends": each workout's sets (weights in the user's
+ * unit), leaving out `excludeWorkoutId` (the workout you're in). Read-only.
+ */
+export async function getExerciseTrend(
+  exerciseId: string,
+  excludeWorkoutId?: string,
+): Promise<{ unit: WeightUnit; sessions: TrendSession[] }> {
+  const { supabase } = await requireUser();
+  const unit = await getWeightUnit();
+  let query = supabase
+    .from("workout_sets")
+    .select("workout_id, reps, weight, set_type, created_at, workouts!inner(performed_on)")
+    .eq("exercise_id", exerciseId)
+    .order("created_at")
+    .limit(2000);
+  if (excludeWorkoutId) query = query.neq("workout_id", excludeWorkoutId);
+  const { data } = await query.returns<
+    { workout_id: string; reps: number; weight: number; set_type: string | null; workouts: { performed_on: string } }[]
+  >();
+
+  const byWorkout = new Map<string, TrendSession>();
+  for (const r of data ?? []) {
+    const session = byWorkout.get(r.workout_id) ?? { date: r.workouts.performed_on, workoutId: r.workout_id, sets: [] };
+    session.sets.push({ weight: Math.round(toUnit(r.weight, unit) * 100) / 100, reps: r.reps, set_type: r.set_type });
+    byWorkout.set(r.workout_id, session);
+  }
+  return { unit, sessions: [...byWorkout.values()] };
 }
