@@ -19,6 +19,7 @@ export function AddSetButton({
   hintWeight,
   compact = false,
   label,
+  tone = "text-accent",
 }: {
   workoutId: string;
   unit: WeightUnit;
@@ -27,10 +28,12 @@ export function AddSetButton({
   hintReps?: number;
   /** In the user's unit. */
   hintWeight?: number;
-  /** A small "＋ Add" (a superset card's empty slot) instead of the full-width "＋ Add set". */
+  /** "＋ <label>" (a superset card's empty slot) instead of "＋ Add set". */
   compact?: boolean;
   /** The button's text when compact (default "Add"). */
   label?: string;
+  /** Text color class, e.g. a superset exercise's color. */
+  tone?: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -52,9 +55,7 @@ export function AddSetButton({
       type="button"
       onClick={() => setOpen(true)}
       aria-label={`Add a set of ${exercise}`}
-      className={`flex items-center gap-2 rounded-lg text-sm font-semibold text-accent transition hover:bg-accent/10 active:bg-accent/15 ${
-        compact ? "-ml-2 h-11 px-2" : "-mx-2 h-11 w-[calc(100%+1rem)] px-2"
-      }`}
+      className={`-mx-2 flex h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-sm font-semibold transition hover:bg-zinc-800/30 active:bg-zinc-800/50 ${tone}`}
     >
       <PlusIcon className="h-4 w-4" strokeWidth={2.5} />
       {compact ? (label ?? "Add") : "Add set"}

@@ -9,8 +9,8 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
-import { LetterTag } from "@/components/letter-tag";
 import { Removable } from "@/components/removable";
+import { supersetColor } from "@/components/superset-colors";
 import { SupersetMenu } from "@/components/superset-menu";
 import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
@@ -310,10 +310,10 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
   };
 
   /**
-   * A superset (2), triset (3) or giant set (4+) as one card. Its exercises are listed at the
-   * top with letter tags (A, B…) as the key, then each set is a tinted block with one row per
-   * exercise, in the same order and with the same letter, so the pairs read at a glance.
-   * An exercise that's behind gets a "＋ Add" slot in the round its next set will fill.
+   * A superset (2), triset (3) or giant set (4+) as one card. Each exercise has a color: a
+   * swatch next to its name in the key at the top, and a tinted strip behind each of its sets.
+   * Each set lists one strip per exercise, always in key order. An exercise that's behind gets
+   * an "＋ Add" slot (dashed, in its color) in the round its next set will fill.
    */
   const renderSuperset = (run: { group: string; ids: string[] }) => {
     const per = run.ids.map((id) => ({ id, block: blocks.get(id)!, rounds: setRounds(blocks.get(id)!.sets) }));
@@ -321,7 +321,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     const complete = per.every((p) => p.rounds.length === count);
     const isCurrent = current.has(run.ids[0]);
     const label = run.ids.length === 2 ? "Superset" : run.ids.length === 3 ? "Triset" : `Giant set · ${run.ids.length}`;
-    const tag = (i: number) => <LetterTag index={i} />;
 
     return (
       <CollapsibleCard
@@ -356,7 +355,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             {per.map((p, i) => (
               <Removable key={p.id}>
                 <li className="flex min-h-9 items-center gap-2">
-                  {tag(i)}
+                  <span aria-hidden className={`h-3 w-3 shrink-0 rounded-sm ${supersetColor(i).swatch}`} />
                   {equipmentPill(p.block.equipment)}
                   <span className="min-w-0 flex-1 truncate text-lg leading-tight font-black tracking-tight">
                     {p.block.name}
@@ -368,53 +367,58 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         }
         current={live ? isCurrent : undefined}
       >
-        {/* Each set is its own tinted block, so the A/B rows that go together read as a pair. */}
-        <ol className="mt-3 space-y-2">
+        <ol className="mt-4 space-y-4">
           {Array.from({ length: count }, (_, r) => (
-            <li key={r} className="rounded-xl bg-zinc-800/25 px-3 pt-2.5 pb-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">Set {r + 1}</p>
-              <ol>
+            <li key={r}>
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">Set {r + 1}</p>
+              <ul className="space-y-1">
                 {per.map((p, i) => {
                   const round = p.rounds[r];
+                  const color = supersetColor(i);
                   if (round)
-                    return round.map(({ set, badge }) => (
-                      <Removable key={set.id}>
-                        <SetRow
-                          id={set.id}
-                          workoutId={workout.id}
-                          exercise={p.block.name}
-                          exerciseId={p.id}
-                          badge={badge}
-                          setType={set.set_type}
-                          reps={set.reps}
-                          weight={toUnit(set.weight, unit)}
-                          unit={unit}
-                          readOnly={isVisitor}
-                          tag={set.set_type === "drop" ? undefined : tag(i)}
-                        />
-                      </Removable>
-                    ));
-                  // An exercise that's behind gets one "＋ Add" slot, in the round its next set fills.
+                    return (
+                      // This exercise's set (and any drop sets after it) on its color.
+                      <li key={p.id} className={`rounded-lg border-l-[3px] px-2 ${color.row}`} aria-label={p.block.name}>
+                        <ul>
+                          {round.map(({ set, badge }) => (
+                            <Removable key={set.id}>
+                              <SetRow
+                                id={set.id}
+                                workoutId={workout.id}
+                                exercise={p.block.name}
+                                exerciseId={p.id}
+                                badge={badge}
+                                setType={set.set_type}
+                                reps={set.reps}
+                                weight={toUnit(set.weight, unit)}
+                                unit={unit}
+                                readOnly={isVisitor}
+                                // The set number is the round; only drop sets keep their "D".
+                                tag={set.set_type === "drop" ? undefined : null}
+                              />
+                            </Removable>
+                          ))}
+                        </ul>
+                      </li>
+                    );
                   if (isVisitor || r !== p.rounds.length) return null;
                   return (
-                    <li key={`${p.id}-add`} className="flex min-h-11 items-center gap-3">
-                      <LetterTag index={i} empty />
-                      <div className="min-w-0 flex-1">
-                        <AddSetButton
-                          key={p.block.sets.length}
-                          compact
-                          workoutId={workout.id}
-                          unit={unit}
-                          exercise={p.block.name}
-                          exerciseId={p.id}
-                          {...hintsFor(p.id)}
-                          label={`Add ${p.block.name}`}
-                        />
-                      </div>
+                    <li key={`${p.id}-add`} className={`rounded-lg border border-dashed px-2 ${color.slot}`}>
+                      <AddSetButton
+                        key={p.block.sets.length}
+                        compact
+                        workoutId={workout.id}
+                        unit={unit}
+                        exercise={p.block.name}
+                        exerciseId={p.id}
+                        {...hintsFor(p.id)}
+                        label={`Add ${p.block.name}`}
+                        tone="text-current"
+                      />
                     </li>
                   );
                 })}
-              </ol>
+              </ul>
             </li>
           ))}
         </ol>

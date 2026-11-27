@@ -5,7 +5,7 @@ import { breakUpSuperset, removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
 import type { ExerciseChoice } from "./exercise-picker";
 import { DotsIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon } from "./icons";
-import { LetterTag } from "./letter-tag";
+import { supersetColor } from "./superset-colors";
 import { SupersetDialog } from "./superset-button";
 
 type Member = {
@@ -107,7 +107,7 @@ export function SupersetMenu({
           {members.map((m, i) => (
             <div key={m.id} className="mt-1 border-t border-zinc-800 pt-1">
               <p className="flex items-center gap-2 px-3 pt-1.5 pb-1 text-xs font-semibold text-zinc-500">
-                <LetterTag index={i} />
+                <span aria-hidden className={`h-3 w-3 shrink-0 rounded-sm ${supersetColor(i).swatch}`} />
                 <span className="truncate">{m.name}</span>
               </p>
               <button type="button" role="menuitem" className={item} onClick={pick(() => setEditing(i))}>
