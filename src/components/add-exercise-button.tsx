@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { addExerciseToWorkout } from "@/app/actions";
-import { normalizeExerciseName } from "@/lib/sets";
+import { exerciseMatches, normalizeExerciseName, sameExerciseName } from "@/lib/sets";
 import { PlusIcon, XIcon } from "./icons";
 
 /**
@@ -24,8 +24,10 @@ export function AddExerciseButton({
   const [pending, start] = useTransition();
 
   const typed = normalizeExerciseName(query);
-  const matches = exercises.filter((e) => e.toLowerCase().includes(typed.toLowerCase()));
-  const exact = exercises.some((e) => e.toLowerCase() === typed.toLowerCase());
+  // Smart matching: "squats" also finds "BB squats" and "Front squat" (see exerciseMatches).
+  const matches = exercises.filter((e) => exerciseMatches(e, typed));
+  // Typing a name you already have (in any spelling) picks it instead of making a duplicate.
+  const exact = matches.find((e) => sameExerciseName(e, typed));
 
   const open = () => {
     setQuery("");
@@ -98,7 +100,7 @@ export function AddExerciseButton({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && typed) {
                     e.preventDefault();
-                    add(matches.find((m) => m.toLowerCase() === typed.toLowerCase()) ?? typed);
+                    add(exact ?? typed);
                   }
                 }}
               />

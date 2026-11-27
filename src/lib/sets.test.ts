@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildSetRows,
   escapeLike,
+  exerciseMatches,
+  exerciseWords,
+  sameExerciseName,
   isUniqueViolation,
   MAX_SETS_PER_ADD,
   normalizeExerciseName,
@@ -129,5 +132,45 @@ describe("groupSupersets", () => {
       { group: null, ids: ["a"] },
       { group: null, ids: ["b"] },
     ]);
+  });
+});
+
+describe("exercise search", () => {
+  it("normalizes words: case, plurals and shorthand", () => {
+    expect(exerciseWords("BB Squats")).toEqual(["barbell", "squat"]);
+    expect(exerciseWords("DB bench presses")).toEqual(["dumbbell", "bench", "press"]);
+    expect(exerciseWords("RDL")).toEqual(["romanian", "deadlift"]);
+    expect(exerciseWords("Glutes")).toEqual(["glute"]);
+  });
+
+  it("finds every squat variation from 'squats'", () => {
+    const names = ["Squat", "BB squats", "Front squat", "Barbell back squat", "Leg press"];
+    expect(names.filter((n) => exerciseMatches(n, "squats"))).toEqual([
+      "Squat",
+      "BB squats",
+      "Front squat",
+      "Barbell back squat",
+    ]);
+  });
+
+  it("matches shorthand both ways and partial words", () => {
+    expect(exerciseMatches("BB squats", "barbell squat")).toBe(true);
+    expect(exerciseMatches("Barbell back squat", "bb squat")).toBe(true);
+    expect(exerciseMatches("Dumbbell bench press", "db pre")).toBe(true);
+    expect(exerciseMatches("Romanian deadlift", "rdl")).toBe(true);
+    expect(exerciseMatches("Leg press", "squat")).toBe(false);
+  });
+
+  it("keeps words that end in ss or us", () => {
+    expect(exerciseWords("Press")).toEqual(["press"]);
+    expect(exerciseWords("Gluteus")).toEqual(["gluteus"]);
+  });
+});
+
+describe("sameExerciseName", () => {
+  it("treats spelling variants as the same exercise", () => {
+    expect(sameExerciseName("BB squats", "Barbell squat")).toBe(true);
+    expect(sameExerciseName("Squats", "squat")).toBe(true);
+    expect(sameExerciseName("Squat", "Front squat")).toBe(false);
   });
 });

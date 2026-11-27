@@ -116,3 +116,52 @@ export function groupSupersets(ids: string[], groupOf: Map<string, string>) {
   }
   return runs;
 }
+
+// ---------- Exercise search ----------
+
+/** Common gym shorthand, expanded on both sides so "BB squat" and "barbell squats" meet. */
+const ABBREVIATIONS: Record<string, string> = {
+  bb: "barbell",
+  db: "dumbbell",
+  kb: "kettlebell",
+  bw: "bodyweight",
+  ohp: "overhead press",
+  rdl: "romanian deadlift",
+  sldl: "stiff leg deadlift",
+  sl: "single leg",
+  ghr: "glute ham raise",
+};
+
+/** Lowercase words with shorthand expanded and plurals made singular: "BB Squats" → ["barbell", "squat"]. */
+export function exerciseWords(text: string) {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .flatMap((w) => (ABBREVIATIONS[w] ?? w).split(" "))
+    .map(singular);
+}
+
+/** "squats" → "squat", "presses" → "press"; leaves "press", "gluteus" and short words alone. */
+function singular(w: string) {
+  if (w.length <= 3 || /(ss|us)$/.test(w)) return w;
+  if (/(sh|ch|x|ss)es$/.test(w)) return w.slice(0, -2);
+  return w.endsWith("s") ? w.slice(0, -1) : w;
+}
+
+/** Same exercise once case, plurals and shorthand are ignored ("BB squats" = "barbell squat"). */
+export function sameExerciseName(a: string, b: string) {
+  return exerciseWords(a).join(" ") === exerciseWords(b).join(" ");
+}
+
+/**
+ * Does this exercise name match what's typed? Every typed word must start some word of the
+ * name, ignoring case, plurals and shorthand: "squats" finds "Squat", "BB squats" and
+ * "Front squat"; "db press" finds "Dumbbell bench press".
+ */
+export function exerciseMatches(name: string, query: string) {
+  const want = exerciseWords(query);
+  if (!want.length) return true;
+  const have = exerciseWords(name);
+  return want.every((q) => have.some((h) => h.startsWith(q)));
+}
