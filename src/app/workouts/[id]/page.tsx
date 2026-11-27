@@ -8,7 +8,7 @@ import { AddSetForm } from "@/components/add-set-form";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon, LinkIcon } from "@/components/icons";
 import { SupersetButton } from "@/components/superset-button";
-import { LiveHero } from "@/components/live-cards";
+import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
@@ -267,8 +267,9 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         ),
       )}
 
-      {/* Finishing happens from the banner; deleting from the workout's card in Recent. */}
       {!isVisitor && <AddExerciseButton workoutId={workout.id} unit={unit} exercises={exerciseChoices} />}
+      {/* Finishing is the quiet bar pinned at the bottom; deleting is on the workout's card in Recent. */}
+      {live && !isVisitor && <FinishBar id={workout.id} />}
     </div>
   );
 }

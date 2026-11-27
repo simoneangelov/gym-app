@@ -18,6 +18,32 @@ function Glow() {
   );
 }
 
+/**
+ * "Finish workout", pinned to the bottom of the screen just above the tab bar (and the +
+ * that rises out of it). Deliberately quiet: muted text on a translucent bar, with the page
+ * fading out behind it, so it's always reachable but never competes with logging sets.
+ */
+export function FinishBar({ id }: { id: string }) {
+  return (
+    <>
+      {/* Room at the end of the page so the last card can scroll clear of the bar. */}
+      <div aria-hidden className="h-16" />
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+6.5rem)] z-10 px-safe sm:bottom-4">
+        <div aria-hidden className="absolute inset-x-0 -top-6 bottom-0 bg-gradient-to-t from-bg via-bg/80 to-transparent" />
+        <form action={finishWorkout} className="pointer-events-auto relative mx-auto max-w-xl">
+          <input type="hidden" name="id" value={id} />
+          <SubmitButton
+            className="btn h-11 w-full rounded-full border border-zinc-800 bg-zinc-900/70 text-sm font-medium text-zinc-500 backdrop-blur hover:text-zinc-300 active:scale-[0.98]"
+            pendingText="Finishing…"
+          >
+            Finish workout
+          </SubmitButton>
+        </form>
+      </div>
+    </>
+  );
+}
+
 /** The glowing "Ongoing" card on the Workouts page, linking back into the live workout. */
 export function OngoingCard({
   id,
@@ -66,7 +92,7 @@ export function OngoingCard({
 
 /**
  * Full-width banner at the top of a live workout: back link and edit (pencil) button, LIVE
- * badge, big name and date (plus a running timer if turned on in Settings), and Finish workout.
+ * badge, and big name and date (plus a running timer if turned on in Settings).
  */
 export function LiveHero({
   id,
@@ -121,18 +147,6 @@ export function LiveHero({
           )}
         </p>
         {notes && <p className="mt-3 whitespace-pre-wrap text-sm opacity-90">{notes}</p>}
-        {editable && (
-          <form action={finishWorkout} className="mt-4">
-            <input type="hidden" name="id" value={id} />
-            {/* Inverted colors so it stands out on the accent banner. */}
-            <SubmitButton
-              className="btn h-13 w-full rounded-2xl bg-zinc-950 text-base font-bold text-accent shadow-lg shadow-black/20 active:scale-[0.98]"
-              pendingText="Finishing…"
-            >
-              Finish workout
-            </SubmitButton>
-          </form>
-        )}
       </div>
     </section>
   );
