@@ -311,32 +311,56 @@ export async function deleteSet(formData: FormData) {
  * Puts two exercises of a workout in the same superset. If either is already in one, the
  * other joins that group; if they're in different groups, the groups merge.
  */
-export async function linkSuperset(formData: FormData) {
-  const { supabase, userId } = await requireUser();
-  if (!userId) redirect("/login");
-  const workoutId = str(formData, "workout_id");
-  const ids = [str(formData, "exercise_id"), str(formData, "other_exercise_id")].filter(Boolean);
-  if (ids.length !== 2 || ids[0] === ids[1]) return;
-
+async function linkExercises(supabase: Supabase, workoutId: string, a: string, b: string) {
+  if (!a || !b || a === b) return null;
   const { data: existing } = await supabase
     .from("superset_members")
     .select("exercise_id, superset_id")
     .eq("workout_id", workoutId);
   const groupOf = new Map((existing ?? []).map((r) => [r.exercise_id, r.superset_id]));
-  const target = groupOf.get(ids[0]) ?? groupOf.get(ids[1]) ?? crypto.randomUUID();
+  const target = groupOf.get(a) ?? groupOf.get(b) ?? crypto.randomUUID();
   // Everyone already grouped with either exercise moves to the target group too.
-  const merging = new Set(ids.map((id) => groupOf.get(id)).filter(Boolean));
+  const merging = new Set([groupOf.get(a), groupOf.get(b)].filter(Boolean));
   const members = new Set([
-    ...ids,
+    a,
+    b,
     ...(existing ?? []).filter((r) => merging.has(r.superset_id)).map((r) => r.exercise_id),
   ]);
-
   const { error } = await supabase.from("superset_members").upsert(
     [...members].map((exercise_id) => ({ workout_id: workoutId, exercise_id, superset_id: target })),
     { onConflict: "workout_id,exercise_id" },
   );
-  if (error) throw new Error(error.message);
+  return error;
+}
+
+/**
+ * Supersets an exercise of the workout with another: one already in the workout, any of
+ * yours (`other_exercise_id`), or a new one (name and equipment). Adds it to the workout too.
+ */
+export async function supersetWith(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const workoutId = str(formData, "workout_id");
+  const anchor = str(formData, "exercise_id");
+  let other = str(formData, "other_exercise_id");
+  if (!other) {
+    const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+    if (!name) return { error: "Type the exercise's name." };
+    const equipment = str(formData, "equipment");
+    const found = await findOrCreateExercise(supabase, name, isEquipment(equipment) ? equipment : null);
+    if ("error" in found) return { error: found.error };
+    other = found.id;
+  }
+  if (other === anchor) return { error: "Pick a different exercise." };
+  const { error: addError } = await supabase
+    .from("workout_exercises")
+    .upsert({ workout_id: workoutId, exercise_id: other }, { onConflict: "workout_id,exercise_id", ignoreDuplicates: true });
+  if (addError) return { error: addError.message };
+  const linkError = await linkExercises(supabase, workoutId, anchor, other);
+  if (linkError) return { error: linkError.message };
   revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/exercises");
+  return undefined;
 }
 
 /** Takes an exercise out of its superset; a group left with one exercise is dissolved. */

@@ -200,13 +200,15 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               exerciseId={exId}
               exerciseName={block.name}
               inSuperset={supersetOf.has(exId)}
-              others={[...blocks]
+              inWorkout={[...blocks]
                 .filter(([id]) => id !== exId)
                 .map(([id, b]) => ({
                   id,
                   name: b.name,
+                  equipment: b.equipment,
                   sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
                 }))}
+              library={exerciseChoices}
             />
             <form action={removeExerciseFromWorkout}>
               <input type="hidden" name="workout_id" value={workout.id} />
