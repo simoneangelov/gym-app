@@ -268,15 +268,15 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         {!isVisitor && (
           <div className={block.sets.length ? "mt-2" : "mt-3"}>
             <AddSetButton
-              // A fresh button after each new set, so its "copy" values update.
+              // A fresh button after each new set, so its hints update and it starts closed.
               key={block.sets.length}
               workoutId={workout.id}
               unit={unit}
               exercise={block.name}
               exerciseId={exId}
-              // Copies the last set here, or for a new card the last set from last time.
-              defaultReps={(last ?? prev?.sets.at(-1))?.reps}
-              defaultWeight={
+              // Hints: the last set here, or for a new card the last set from last time.
+              hintReps={(last ?? prev?.sets.at(-1))?.reps}
+              hintWeight={
                 (last ?? prev?.sets.at(-1))
                   ? Number(formatWeight(toUnit((last ?? prev!.sets.at(-1)!).weight, unit)))
                   : undefined

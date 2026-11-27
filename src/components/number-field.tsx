@@ -11,8 +11,10 @@ export function NumberField({
   label,
   suffix,
   defaultValue,
+  hint,
   decimal,
   required,
+  autoFocus,
 }: {
   name: string;
   /** Read out to screen readers, e.g. "Weight"; the visible label sits above the box. */
@@ -20,9 +22,12 @@ export function NumberField({
   /** Unit inside the box, after the number, e.g. "lb" or "reps". */
   suffix: string;
   defaultValue?: number;
+  /** Faded number shown while the box is empty, e.g. the previous set's weight. */
+  hint?: number;
   /** Allow decimals (weights). Reps are whole numbers. */
   decimal?: boolean;
   required?: boolean;
+  autoFocus?: boolean;
 }) {
   return (
     <label className="flex h-13 min-w-0 items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 focus-within:border-accent">
@@ -36,7 +41,8 @@ export function NumberField({
         defaultValue={defaultValue === undefined ? undefined : formatWeight(defaultValue)}
         onFocus={(e) => e.target.select()}
         required={required}
-        placeholder="0"
+        placeholder={hint === undefined ? "0" : formatWeight(hint)}
+        autoFocus={autoFocus}
         aria-label={`${label} (${suffix})`}
         className="h-full w-full min-w-0 bg-transparent text-right text-lg font-semibold tabular-nums text-zinc-50 outline-none placeholder:text-zinc-600"
       />
@@ -56,11 +62,19 @@ export function WeightTimesReps({
   unit,
   weight,
   reps,
+  hintWeight,
+  hintReps,
+  autoFocus,
   labels = true,
 }: {
   unit: string;
   weight?: number;
   reps?: number;
+  /** Faded hints for empty boxes, e.g. the previous set. */
+  hintWeight?: number;
+  hintReps?: number;
+  /** Put the cursor in the weight box straight away. */
+  autoFocus?: boolean;
   /** The small WEIGHT / REPS labels above the boxes; the units inside always show. */
   labels?: boolean;
 }) {
@@ -77,11 +91,19 @@ export function WeightTimesReps({
           </span>
         </>
       )}
-      <NumberField name="weight" label="Weight" suffix={unit} defaultValue={weight} decimal />
+      <NumberField
+        name="weight"
+        label="Weight"
+        suffix={unit}
+        defaultValue={weight}
+        hint={hintWeight}
+        decimal
+        autoFocus={autoFocus}
+      />
       <span aria-hidden className="text-lg font-semibold text-zinc-500">
         ×
       </span>
-      <NumberField name="reps" label="Reps" suffix="reps" defaultValue={reps} required />
+      <NumberField name="reps" label="Reps" suffix="reps" defaultValue={reps} hint={hintReps} required />
     </div>
   );
 }

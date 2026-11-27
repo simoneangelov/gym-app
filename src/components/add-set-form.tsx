@@ -12,16 +12,16 @@ type Props = {
   /** The exercise this card logs sets for. */
   exercise: string;
   exerciseId: string;
-  defaultReps?: number;
-  /** In the user's unit. */
-  defaultWeight?: number;
+  /** Faded hints in the empty boxes (the previous set's numbers); weight in the user's unit. */
+  hintReps?: number;
+  hintWeight?: number;
 };
 
 /**
- * The first set of an exercise: weight × reps that saves by itself once both are filled in
- * (no Log set button). After it saves, the card shows the set and "＋ Add set".
+ * A new set: an empty weight × reps row that saves by itself once both are filled in (no Log
+ * set button). After it saves, the card shows the set and "＋ Add set" again.
  */
-export function AddSetForm({ workoutId, unit, exercise, exerciseId, defaultReps, defaultWeight }: Props) {
+export function AddSetForm({ workoutId, unit, exercise, exerciseId, hintReps, hintWeight }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const autoSave = useAutoSubmit((data) =>
@@ -36,7 +36,7 @@ export function AddSetForm({ workoutId, unit, exercise, exerciseId, defaultReps,
       <input type="hidden" name="workout_id" value={workoutId} />
       <input type="hidden" name="exercise" value={exercise} />
       <input type="hidden" name="exercise_id" value={exerciseId} />
-      <WeightTimesReps unit={unit} weight={defaultWeight} reps={defaultReps} />
+      <WeightTimesReps unit={unit} hintWeight={hintWeight} hintReps={hintReps} autoFocus />
       {(pending || error) && (
         <p className={`text-xs ${error && !pending ? "text-amber-400" : "text-zinc-500"}`} aria-live="polite">
           {pending ? "Saving…" : error}
