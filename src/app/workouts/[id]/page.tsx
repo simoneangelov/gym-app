@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { removeExerciseFromWorkout, updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
-import { AddSetForm } from "@/components/add-set-form";
+import { AddSetButton } from "@/components/add-set-button";
 import { EquipmentTag } from "@/components/equipment";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon, LinkIcon, TrashIcon } from "@/components/icons";
@@ -235,7 +235,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             </span>
           </p>
         )}
-        {block.sets.length === 0 && <p className="mt-1 text-sm text-zinc-500">No sets yet. Log your first one below.</p>}
         <ol className="mt-2 divide-y divide-zinc-800/80">
           {block.sets.map((s, i) => (
             <SetRow
@@ -252,14 +251,15 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
           ))}
         </ol>
         {!isVisitor && (
-          <div className="mt-3 border-t border-zinc-800/80 pt-3">
-            <AddSetForm
+          <div className={block.sets.length ? "mt-2" : "mt-3"}>
+            <AddSetButton
+              // A fresh button after each new set, so its "copy" values update.
               key={block.sets.length}
               workoutId={workout.id}
               unit={unit}
               exercise={block.name}
               exerciseId={exId}
-              // Prefilled from the last set here, or for a new card from last time.
+              // Copies the last set here, or for a new card the last set from last time.
               defaultReps={(last ?? prev?.sets.at(-1))?.reps}
               defaultWeight={
                 (last ?? prev?.sets.at(-1))
