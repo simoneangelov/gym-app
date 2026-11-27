@@ -66,6 +66,25 @@
   --color-red-950: #fecaca;
 }
 
+/* Christmas: deep pine page, candy-cane red accent, cream text, and snow (see .snow). */
+:root[data-theme="christmas"] {
+  color-scheme: dark;
+  --color-bg: #0b2016;
+  --color-accent: #ef4444;
+  /* zinc-950 is only used on the accent (text, the round + on the banner): cream on red. */
+  --color-zinc-950: #fff8ec;
+  --color-zinc-900: #11301f;
+  --color-zinc-800: #1e4631;
+  --color-zinc-700: #2d5c44;
+  --color-zinc-600: #4d7a62;
+  --color-zinc-500: #80a28d;
+  --color-zinc-400: #aac4b2;
+  --color-zinc-300: #d2e2d6;
+  --color-zinc-200: #eaf1eb;
+  --color-zinc-100: #fbf6ea;
+  --color-zinc-50: #fffdf6;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -176,4 +195,38 @@ summary::-webkit-details-marker {
    only a banner that is actually showing counts. */
 body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
   display: none;
+}
+
+/* Christmas theme extras: falling snow (components/snow.tsx) and festive touches marked
+   .christmas-only. Snow only moves (transform), so it stays cheap to animate. */
+.snow,
+.christmas-only {
+  display: none;
+}
+:root[data-theme="christmas"] .snow {
+  display: block;
+}
+:root[data-theme="christmas"] .christmas-only {
+  display: inline;
+}
+.snowflake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: #fff;
+  animation: snowfall linear infinite;
+  will-change: transform;
+}
+@keyframes snowfall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(var(--drift, 0), calc(100vh + 24px), 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none !important;
+  }
 }

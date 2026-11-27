@@ -28,6 +28,10 @@ function Title({ text, emoji }: { text: string; emoji?: string | null }) {
         </span>
       )}
       <span className="truncate">{text}</span>
+      {/* A little tree in the Christmas theme (hidden otherwise, see globals.css). */}
+      <span aria-hidden className="christmas-only shrink-0 text-xl leading-none">
+        🎄
+      </span>
     </Link>
   );
 }

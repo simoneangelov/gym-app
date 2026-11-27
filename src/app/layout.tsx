@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, TabBar } from "@/components/nav";
+import { Snow } from "@/components/snow";
 import { DEFAULT_THEME, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
         <TabBar />
+        <Snow />
       </body>
     </html>
   );
