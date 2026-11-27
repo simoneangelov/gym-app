@@ -2,7 +2,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteWorkout, finishWorkout, updateWorkout } from "@/app/actions";
+import { updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetForm } from "@/components/add-set-form";
 import { SetRow } from "@/components/set-row";
@@ -270,34 +270,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         ),
       )}
 
-      {!isVisitor && (
-        <>
-          <AddExerciseButton workoutId={workout.id} unit={unit} exercises={exerciseChoices} />
-
-          {live && (
-            <form action={finishWorkout}>
-              <input type="hidden" name="id" value={workout.id} />
-              <SubmitButton
-                className="btn h-14 w-full rounded-2xl bg-accent text-lg font-bold text-zinc-950 animate-live-glow active:scale-[0.98]"
-                pendingText="Finishing…"
-              >
-                Finish workout
-              </SubmitButton>
-            </form>
-          )}
-
-          <form action={deleteWorkout} className="pt-4 text-center">
-            <input type="hidden" name="id" value={workout.id} />
-            <SubmitButton
-              className="btn text-zinc-500 hover:text-red-400 active:text-red-400"
-              pendingText="Deleting…"
-              confirmText="Delete this workout and all its sets?"
-            >
-              Delete workout
-            </SubmitButton>
-          </form>
-        </>
-      )}
+      {/* Finishing happens from the banner; deleting from the workout's card in Recent. */}
+      {!isVisitor && <AddExerciseButton workoutId={workout.id} unit={unit} exercises={exerciseChoices} />}
     </div>
   );
 }

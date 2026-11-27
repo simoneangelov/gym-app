@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { formatDate, formatWeight } from "@/lib/format";
+import { finishWorkout } from "@/app/actions";
 import { EditWorkoutDialog } from "./edit-workout-dialog";
 import { ChevronLeftIcon } from "./icons";
 import { LiveBadge } from "./live-badge";
+import { SubmitButton } from "./submit-button";
 import { LiveTimer } from "./live-timer";
 
 /** Decorative light: a soft blob and a sheen that sweeps across, on an accent-colored card. */
@@ -128,6 +130,18 @@ export function LiveHero({
           {stat(formatWeight(Math.round(volume)), `${unit} volume`)}
         </dl>
         {notes && <p className="mt-3 whitespace-pre-wrap text-sm opacity-90">{notes}</p>}
+        {editable && (
+          <form action={finishWorkout} className="mt-4">
+            <input type="hidden" name="id" value={id} />
+            {/* Inverted colors so it stands out on the accent banner. */}
+            <SubmitButton
+              className="btn h-13 w-full rounded-2xl bg-zinc-950 text-base font-bold text-accent shadow-lg shadow-black/20 active:scale-[0.98]"
+              pendingText="Finishing…"
+            >
+              Finish workout
+            </SubmitButton>
+          </form>
+        )}
       </div>
     </section>
   );

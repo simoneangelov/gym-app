@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { deleteWorkout } from "@/app/actions";
+import { TrashIcon } from "@/components/icons";
+import { SubmitButton } from "@/components/submit-button";
 import { OngoingCard } from "@/components/live-cards";
 import { SetupNotice } from "@/components/setup-notice";
 import { StartWorkout } from "@/components/start-workout";
@@ -97,19 +100,33 @@ export default async function Home() {
         {workouts.map((w) => {
           const names = [...new Set(w.workout_sets.map((s) => s.exercises?.name).filter(Boolean))];
           return (
-            <Link key={w.id} href={`/workouts/${w.id}`} className="card block p-4 transition hover:border-zinc-700 active:scale-[0.99] active:bg-zinc-900">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate font-semibold">{w.name}</span>
-                <span className="shrink-0 text-sm text-zinc-500">{formatDate(w.performed_on)}</span>
-              </div>
-              <p className="mt-1 truncate text-sm text-zinc-400">
-                {names.length ? names.join(" · ") : "No sets yet"}
-              </p>
-              <p className="mt-2 text-xs text-zinc-500">
-                {names.length} exercise{names.length === 1 ? "" : "s"} · {w.workout_sets.length} set
-                {w.workout_sets.length === 1 ? "" : "s"}
-              </p>
-            </Link>
+            <div key={w.id} className="card relative transition hover:border-zinc-700">
+              <Link href={`/workouts/${w.id}`} className="block rounded-2xl p-4 pr-14 active:bg-zinc-900">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate font-semibold">{w.name}</span>
+                  <span className="shrink-0 text-sm text-zinc-500">{formatDate(w.performed_on)}</span>
+                </div>
+                <p className="mt-1 truncate text-sm text-zinc-400">
+                  {names.length ? names.join(" · ") : "No sets yet"}
+                </p>
+                <p className="mt-2 text-xs text-zinc-500">
+                  {names.length} exercise{names.length === 1 ? "" : "s"} · {w.workout_sets.length} set
+                  {w.workout_sets.length === 1 ? "" : "s"}
+                </p>
+              </Link>
+              {!isVisitor && (
+                <form action={deleteWorkout} className="absolute top-1/2 right-2 -translate-y-1/2">
+                  <input type="hidden" name="id" value={w.id} />
+                  <SubmitButton
+                    className="grid h-10 w-10 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95 active:bg-zinc-800"
+                    confirmText={`Delete ${w.name} and all its sets?`}
+                    aria-label={`Delete ${w.name}`}
+                  >
+                    <TrashIcon className="h-[18px] w-[18px]" />
+                  </SubmitButton>
+                </form>
+              )}
+            </div>
           );
         })}
       </section>
