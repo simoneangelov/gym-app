@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { leaveVisitorMode } from "@/app/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getHeaderIdentity, getProfile, getViewer } from "@/lib/supabase/server";
+import { Monogram } from "./monogram";
 import { ThemeSync } from "./theme-picker";
 import { HeaderLinks, TabBarLinks } from "./nav-links";
 
@@ -28,8 +29,8 @@ function Title({ text, emoji }: { text: string; emoji?: string | null }) {
         </span>
       )}
       {/* Barbie theme: a hot-pink script monogram of the name's first letter instead of the emoji. */}
-      <span aria-hidden className="barbie-only monogram-sticker shrink-0 px-0.5 font-script text-[2rem] leading-none font-normal">
-        {text.trim().charAt(0).toUpperCase() || "S"}
+      <span className="barbie-only">
+        <Monogram letter={text.trim().charAt(0).toUpperCase() || "S"} size={30} />
       </span>
       <span className="truncate">{text}</span>
     </Link>

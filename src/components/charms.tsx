@@ -1,5 +1,7 @@
+import { Monogram } from "./monogram";
+
 /**
- * Floating charms for the Barbie theme: hearts, sparkles and script "S" monograms drifting
+ * Floating charms for the Barbie theme: hearts, sparkles and "S" monogram stickers drifting
  * up the screen. Hidden by CSS unless data-theme="pink" (and for reduced motion); it never
  * takes taps and only animates transform, like the Christmas snow.
  */
@@ -59,9 +61,7 @@ export function Charms({ initial = "S" }: { initial?: string }) {
           ) : c.kind === "sparkle" ? (
             <Sparkle size={c.size} />
           ) : (
-            <span className="monogram-sticker font-script leading-none" style={{ fontSize: c.size * 1.4 }}>
-              {initial}
-            </span>
+            <Monogram letter={initial} size={c.size * 1.3} sparkle={false} />
           )}
         </span>
       ))}
