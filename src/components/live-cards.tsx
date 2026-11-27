@@ -33,11 +33,12 @@ function Glow() {
 /**
  * "Finish workout" at the very end of a live workout's page: part of the page (it scrolls
  * with the cards), never floating over them. Deliberately quiet so it doesn't compete with
- * logging sets. `mt-auto` keeps it at the bottom of the screen when there are only a few cards.
+ * logging sets. `mt-auto` keeps it at the bottom of the screen when there are only a few cards;
+ * `mb-10` keeps it clear of the + that rises out of the tab bar.
  */
 export function FinishBar({ id }: { id: string }) {
   return (
-    <form action={finishWorkout} className="mt-auto pt-6">
+    <form action={finishWorkout} className="mt-auto mb-10 pt-6 sm:mb-0">
       <input type="hidden" name="id" value={id} />
       <SubmitButton
         className="btn h-11 w-full rounded-full border border-zinc-800 bg-transparent text-sm font-medium text-zinc-500 hover:text-zinc-300 active:scale-[0.98]"
