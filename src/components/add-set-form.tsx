@@ -15,14 +15,16 @@ type Props = {
   /** Faded hints in the empty boxes (the previous set's numbers); weight in the user's unit. */
   hintReps?: number;
   hintWeight?: number;
+  /** An error from a one-tap add that didn't save. */
+  error?: string | null;
 };
 
 /**
  * A new set: an empty weight × reps row that saves by itself once both are filled in (no Log
  * set button). After it saves, the card shows the set and "＋ Add set" again.
  */
-export function AddSetForm({ workoutId, unit, exercise, exerciseId, hintReps, hintWeight }: Props) {
-  const [error, setError] = useState<string | null>(null);
+export function AddSetForm({ workoutId, unit, exercise, exerciseId, hintReps, hintWeight, error: initialError = null }: Props) {
+  const [error, setError] = useState<string | null>(initialError);
   const [pending, start] = useTransition();
   const autoSave = useAutoSubmit((data) =>
     start(async () => {

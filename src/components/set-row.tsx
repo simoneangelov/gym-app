@@ -60,7 +60,9 @@ export function SetRow({
       : type === "failure"
         ? `Set ${label} (to failure)`
         : SET_TYPE_LABELS[type];
-  const [editing, setEditing] = useState(false);
+  // Open the editor: "weight"/"reps" when that number was tapped (that box opens empty and
+  // focused), "row" for the rest of the row.
+  const [editing, setEditing] = useState<false | "weight" | "reps" | "row">(false);
   // Changes save by themselves as you type (see useAutoSubmit); Done just closes the editor.
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -124,7 +126,7 @@ export function SetRow({
       const result = await addSet(undefined, fd);
       if (result?.error) {
         setError(result.error);
-        setEditing(true);
+        setEditing("row");
       }
     });
   };
@@ -186,6 +188,7 @@ export function SetRow({
             weight={Number(formatWeight(weight))}
             reps={reps}
             labels={false}
+            focus={editing === "row" ? undefined : editing}
           />
         </form>
         {error && <p className="text-sm text-amber-400">{error}</p>}
@@ -193,13 +196,18 @@ export function SetRow({
     );
   }
 
+  // Weight and reps are separate tap targets (see data-field), so a tap edits that number.
   const summary = (
-    <span className="flex-1 text-base">
-      <span className="font-bold">{formatWeight(weight)}</span>
-      <span className="text-zinc-500"> {unit}</span>
-      <span className="px-1.5 text-zinc-600">×</span>
-      <span className="font-bold">{reps}</span>
-      <span className="text-zinc-500"> reps</span>
+    <span className="flex flex-1 items-center self-stretch text-base">
+      <span data-field="weight" className="flex items-center self-stretch">
+        <span className="font-bold">{formatWeight(weight)}</span>
+        <span className="text-zinc-500">&nbsp;{unit}</span>
+        <span className="px-1.5 text-zinc-600">×</span>
+      </span>
+      <span data-field="reps" className="flex flex-1 items-center self-stretch">
+        <span className="font-bold">{reps}</span>
+        <span className="text-zinc-500">&nbsp;reps</span>
+      </span>
     </span>
   );
 
@@ -218,7 +226,10 @@ export function SetRow({
       <li className={indent}>
         <button
           type="button"
-          onClick={() => setEditing(true)}
+          onClick={(e) => {
+            const field = (e.target as HTMLElement).closest("[data-field]")?.getAttribute("data-field");
+            setEditing(field === "weight" || field === "reps" ? field : "row");
+          }}
           className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left tabular-nums transition hover:bg-zinc-800/30 active:bg-zinc-800/50"
           aria-label={`${typeName}: ${formatWeight(weight)} ${unit} for ${reps} reps. Tap to edit.`}
         >

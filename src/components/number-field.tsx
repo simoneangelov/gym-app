@@ -65,6 +65,7 @@ export function WeightTimesReps({
   hintWeight,
   hintReps,
   autoFocus,
+  focus,
   labels = true,
 }: {
   unit: string;
@@ -75,6 +76,11 @@ export function WeightTimesReps({
   hintReps?: number;
   /** Put the cursor in the weight box straight away. */
   autoFocus?: boolean;
+  /**
+   * Editing a logged set by tapping its weight or reps: that box opens empty and focused,
+   * ready to type, with the old number faded in it (left empty, nothing changes).
+   */
+  focus?: "weight" | "reps";
   /** The small WEIGHT / REPS labels above the boxes; the units inside always show. */
   labels?: boolean;
 }) {
@@ -95,15 +101,23 @@ export function WeightTimesReps({
         name="weight"
         label="Weight"
         suffix={unit}
-        defaultValue={weight}
-        hint={hintWeight}
+        defaultValue={focus === "weight" ? undefined : weight}
+        hint={focus === "weight" ? weight : hintWeight}
         decimal
-        autoFocus={autoFocus}
+        autoFocus={autoFocus || focus === "weight"}
       />
       <span aria-hidden className="text-lg font-semibold text-zinc-500">
         ×
       </span>
-      <NumberField name="reps" label="Reps" suffix="reps" defaultValue={reps} hint={hintReps} required />
+      <NumberField
+        name="reps"
+        label="Reps"
+        suffix="reps"
+        defaultValue={focus === "reps" ? undefined : reps}
+        hint={focus === "reps" ? reps : hintReps}
+        autoFocus={focus === "reps"}
+        required
+      />
     </div>
   );
 }

@@ -301,6 +301,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               exercise={block.name}
               exerciseId={exId}
               {...hintsFor(exId)}
+              ghostBadge={String(badges.filter((b) => /^\d+$/.test(b)).length + 1)}
             />
           </div>
         )}
