@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, useTransition } from "react";
 import { deleteSet, updateSet } from "@/app/actions";
 import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
 import type { WeightUnit } from "@/lib/units";
 import { WeightTimesReps } from "./number-field";
 import { SubmitButton } from "./submit-button";
+import { useAutoSubmit } from "./use-auto-submit";
 
 type Props = {
   id: string;
@@ -32,12 +33,17 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
   const type = isSetType(setType) ? setType : "normal";
   const typeName = type === "normal" ? `Set ${label}` : type === "failure" ? `Set ${label} (to failure)` : SET_TYPE_LABELS[type];
   const [editing, setEditing] = useState(false);
-  // Close the editor once a save finishes without an error.
-  const [state, action, pending] = useActionState(async (prev: Awaited<ReturnType<typeof updateSet>>, fd: FormData) => {
-    const result = await updateSet(prev, fd);
-    if (!result?.error) setEditing(false);
-    return result;
-  }, undefined);
+  // Changes save by themselves as you type (see useAutoSubmit); Done just closes the editor.
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, start] = useTransition();
+  const autoSave = useAutoSubmit((data) =>
+    start(async () => {
+      const result = await updateSet(undefined, data);
+      setError(result?.error ?? null);
+      setSaved(!result?.error);
+    }),
+  );
 
   const badge = (
     <span
@@ -63,19 +69,26 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
   if (editing) {
     return (
       <li className="space-y-3 py-3">
-        <form action={action} className="space-y-3">
+        <form
+          onInput={(e) => {
+            setSaved(false);
+            autoSave(e);
+          }}
+          onSubmit={(e) => e.preventDefault()}
+          className="space-y-3"
+        >
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="workout_id" value={workoutId} />
           <div className="flex items-center gap-2 text-sm text-zinc-400">
             {badge} Edit {typeName.toLowerCase()}
           </div>
           <WeightTimesReps unit={unit} weight={Number(formatWeight(weight))} reps={reps} />
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" className="btn-ghost" onClick={() => setEditing(false)} disabled={pending}>
-              Cancel
-            </button>
-            <button className="btn-primary" disabled={pending}>
-              {pending ? "Saving…" : "Save"}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-zinc-500" aria-live="polite">
+              {pending ? "Saving…" : error ? "" : saved ? "Saved ✓" : "Saves automatically"}
+            </p>
+            <button type="button" className="btn-primary px-6" onClick={() => setEditing(false)}>
+              Done
             </button>
           </div>
         </form>
@@ -90,7 +103,7 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
             Delete set
           </SubmitButton>
         </form>
-        {state?.error && <p className="text-sm text-amber-400">{state.error}</p>}
+        {error && <p className="text-sm text-amber-400">{error}</p>}
       </li>
     );
   }

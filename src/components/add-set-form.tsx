@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useTransition } from "react";
 import { addSet } from "@/app/actions";
 import type { WeightUnit } from "@/lib/units";
 import { WeightTimesReps } from "./number-field";
+import { useAutoSubmit } from "./use-auto-submit";
 
 type Props = {
   workoutId: string;
@@ -16,21 +17,29 @@ type Props = {
   defaultWeight?: number;
 };
 
-/** "Log set" form at the bottom of an exercise card, prefilled from the previous set. */
+/**
+ * The first set of an exercise: weight × reps that saves by itself once both are filled in
+ * (no Log set button). After it saves, the card shows the set and "＋ Add set".
+ */
 export function AddSetForm({ workoutId, unit, exercise, exerciseId, defaultReps, defaultWeight }: Props) {
-  const [state, action, pending] = useActionState(addSet, undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const autoSave = useAutoSubmit((data) =>
+    start(async () => {
+      const result = await addSet(undefined, data);
+      setError(result?.error ?? null);
+    }),
+  );
 
   return (
-    <form action={action} className="space-y-3">
+    <form onInput={autoSave} onSubmit={(e) => e.preventDefault()} className="space-y-2">
       <input type="hidden" name="workout_id" value={workoutId} />
       <input type="hidden" name="exercise" value={exercise} />
       <input type="hidden" name="exercise_id" value={exerciseId} />
       <WeightTimesReps unit={unit} weight={defaultWeight} reps={defaultReps} />
-
-      <button className="btn-primary h-13 w-full text-base" disabled={pending}>
-        {pending ? "Logging…" : "Log set"}
-      </button>
-      {state?.error && <p className="text-sm text-amber-400">{state.error}</p>}
+      <p className="h-4 text-xs text-zinc-500" aria-live="polite">
+        {pending ? "Saving…" : error ? <span className="text-amber-400">{error}</span> : "Saves automatically"}
+      </p>
     </form>
   );
 }
