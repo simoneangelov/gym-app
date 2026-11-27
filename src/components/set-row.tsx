@@ -102,7 +102,7 @@ export function SetRow({
   );
   const mark = tag === undefined ? badge : tag;
   const noteEl = note && (
-    <span className="flex max-w-[55%] min-w-0 shrink-0 items-center justify-end gap-1.5 text-xs text-zinc-500">
+    <span className="flex max-w-[55%] min-w-0 shrink-0 items-center justify-end gap-1.5 text-xs text-(--set-muted,var(--color-zinc-500))">
       {note}
     </span>
   );
@@ -197,16 +197,17 @@ export function SetRow({
   }
 
   // Weight and reps are separate tap targets (see data-field), so a tap edits that number.
+  // A superset strip can tint the text to its color through --set-ink / --set-muted.
   const summary = (
-    <span className="flex flex-1 items-center self-stretch text-base">
+    <span className="flex flex-1 items-center self-stretch text-base text-(--set-ink,inherit)">
       <span data-field="weight" className="flex items-center self-stretch">
         <span className="font-bold">{formatWeight(weight)}</span>
-        <span className="text-zinc-500">&nbsp;{unit}</span>
-        <span className="px-1.5 text-zinc-600">×</span>
+        <span className="text-(--set-muted,var(--color-zinc-500))">&nbsp;{unit}</span>
+        <span className="px-1.5 text-(--set-muted,var(--color-zinc-600))">×</span>
       </span>
       <span data-field="reps" className="flex flex-1 items-center self-stretch">
         <span className="font-bold">{reps}</span>
-        <span className="text-zinc-500">&nbsp;reps</span>
+        <span className="text-(--set-muted,var(--color-zinc-500))">&nbsp;reps</span>
       </span>
     </span>
   );

@@ -370,7 +370,12 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                   if (round)
                     return (
                       // This exercise's set (and any drop sets after it) on its color.
-                      <li key={p.id} className={`rounded-lg border-l-[3px] px-2 ${color.row}`} aria-label={p.block.name}>
+                      <li
+                        key={p.id}
+                        className={`rounded-lg border-l-[3px] px-2 ${color.row}`}
+                        style={color.vars}
+                        aria-label={p.block.name}
+                      >
                         <ul>
                           {round.map(({ set, badge }) => (
                             <Removable key={set.id}>
@@ -390,7 +395,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                                 note={
                                   <>
                                     {isEquipment(p.block.equipment) && (
-                                      <span className="shrink-0 rounded-full bg-zinc-800/60 px-1.5 py-0.5 text-[9px] leading-none font-bold uppercase tracking-[0.12em] text-zinc-500">
+                                      <span className="shrink-0 rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] leading-none font-bold uppercase tracking-[0.12em]">
                                         {EQUIPMENT_LABELS[p.block.equipment]}
                                       </span>
                                     )}
