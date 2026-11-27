@@ -6,7 +6,7 @@ import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
 import { dropSetWeight, type WeightUnit } from "@/lib/units";
 import { WeightTimesReps } from "./number-field";
-import { CheckIcon, DropSetIcon, PencilIcon, TrashIcon } from "./icons";
+import { CheckIcon, DropSetIcon, TrashIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 import { useAutoSubmit } from "./use-auto-submit";
 
@@ -192,7 +192,6 @@ export function SetRow({
       >
         {badge}
         {summary}
-        <PencilIcon aria-hidden className="h-4 w-4 shrink-0 text-zinc-600" />
       </button>
     </li>
   );
