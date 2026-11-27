@@ -7,7 +7,8 @@ export function HistoryTabs({ active }: { active: "workouts" | "exercises" }) {
       href={href}
       aria-current={active === key ? "page" : undefined}
       className={`flex-1 rounded-lg py-2 text-center text-sm font-semibold transition ${
-        active === key ? "bg-zinc-900 text-zinc-100 shadow-sm" : "text-zinc-500 hover:text-zinc-300"
+        // Selected: filled with the accent, so it's obvious in every theme.
+        active === key ? "bg-accent text-zinc-950 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
       }`}
     >
       {label}

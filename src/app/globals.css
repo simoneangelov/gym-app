@@ -29,6 +29,9 @@
   --ss-2: #8b5cf6;
   --ss-3: #fb923c;
   --ss-4: #14b8a6;
+  /* Equipment pills (Barbell, Dumbbell…): accent text on a light accent tint. */
+  --pill-fg: var(--color-accent);
+  --pill-bg: color-mix(in oklab, var(--color-accent) 12%, transparent);
 }
 
 /* Light: zinc scale flipped, accent darkened so it reads on white. */
@@ -90,6 +93,9 @@
   --color-zinc-200: #eaf1eb;
   --color-zinc-100: #fbf6ea;
   --color-zinc-50: #fffdf6;
+  /* Equipment pills in gold, which reads better on pine than red does. */
+  --pill-fg: #f2c14e;
+  --pill-bg: color-mix(in oklab, #f2c14e 15%, transparent);
   /* Superset colors: holly red, gold, mint, silver. */
   --ss-1: #ef4444;
   --ss-2: #eab308;

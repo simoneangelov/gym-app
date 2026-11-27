@@ -198,7 +198,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
 
   const equipmentPill = (equipment: string | null) =>
     isEquipment(equipment) && (
-      <span className="shrink-0 rounded-full bg-accent/12 px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-accent">
+      <span className="shrink-0 rounded-full bg-(--pill-bg) px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)">
         {EQUIPMENT_LABELS[equipment]}
       </span>
     );

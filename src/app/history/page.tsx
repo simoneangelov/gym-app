@@ -26,7 +26,7 @@ export const instant = false;
 
 /**
  * History → Workouts: the calendar (scrolls back a year; other members' days if turned on) and
- * every workout, newest first. A workout still in progress is marked and opens on Today.
+ * Recent: every workout, newest first. A workout still in progress is marked and opens on Today.
  */
 export default async function HistoryPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
@@ -69,7 +69,8 @@ export default async function HistoryPage() {
       {error && <p className="text-sm text-amber-400">{error.message}</p>}
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">All workouts</h2>
+        {/* Newest first (by date, then by when it was started). */}
+        <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">Recent</h2>
         {workouts.length === 0 && (
           <p className="card p-6 text-center text-zinc-400">
             {isVisitor ? "No workouts to show yet." : "No workouts yet. Start one from Today."}
