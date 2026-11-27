@@ -3,7 +3,6 @@
 import { useActionState } from "react";
 import { addSet } from "@/app/actions";
 import type { WeightUnit } from "@/lib/units";
-import { SetTypePicker } from "./set-type-picker";
 import { NumberField } from "./number-field";
 
 type Props = {
@@ -36,7 +35,6 @@ export function AddSetForm({ workoutId, unit, exercise, exerciseId, defaultReps,
         />
         <NumberField name="reps" label="Reps" defaultValue={defaultReps} required />
       </div>
-      <SetTypePicker />
 
       <button className="btn-primary h-13 w-full text-base" disabled={pending}>
         {pending ? "Logging…" : "Log set"}

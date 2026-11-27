@@ -5,7 +5,6 @@ import { deleteSet, updateSet } from "@/app/actions";
 import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
 import type { WeightUnit } from "@/lib/units";
-import { SetTypePicker } from "./set-type-picker";
 import { NumberField } from "./number-field";
 import { SubmitButton } from "./submit-button";
 
@@ -79,7 +78,6 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
             />
             <NumberField name="reps" label="Reps" defaultValue={reps} required />
           </div>
-          <SetTypePicker defaultValue={type} />
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className="btn-ghost" onClick={() => setEditing(false)} disabled={pending}>
               Cancel

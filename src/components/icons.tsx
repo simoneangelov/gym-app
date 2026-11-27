@@ -109,3 +109,11 @@ export const LinkIcon = (p: P) => (
     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
   </svg>
 );
+
+/** Stepping down: a drop set (lighter weight straight after a set). */
+export const DropSetIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="m22 17-8.5-8.5-5 5L2 7" />
+    <path d="M16 17h6v-6" />
+  </svg>
+);
