@@ -10,6 +10,7 @@ import { ChevronDownIcon } from "./icons";
 export function CollapsibleCard({
   title,
   subtitle,
+  current,
   actions,
   className = "",
   children,
@@ -17,11 +18,23 @@ export function CollapsibleCard({
   title: React.ReactNode;
   /** Under the header row, e.g. the exercise's description; shown even when collapsed. */
   subtitle?: React.ReactNode;
+  /**
+   * Live workouts: whether this is the exercise you're on now (the bottom one). Earlier
+   * exercises start folded, and the current one folds itself when a newer exercise is added.
+   */
+  current?: boolean;
   actions?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(current ?? true);
+  // When this stops (or starts) being the current exercise, fold (or unfold) it. Adjusting
+  // state while rendering, React's pattern for responding to a changed prop.
+  const [wasCurrent, setWasCurrent] = useState(current);
+  if (current !== wasCurrent) {
+    setWasCurrent(current);
+    if (current !== undefined) setOpen(current);
+  }
 
   return (
     <section className={className}>

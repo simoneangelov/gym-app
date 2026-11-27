@@ -200,7 +200,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       <Removable key={exId}>
       <CollapsibleCard
         // Styled after the live banner: heavy name, small tracked equipment label.
-        className={`rounded-2xl border px-4 pt-4 pb-2 transition-colors ${
+        className={`rounded-2xl border p-4 transition-colors ${
           current.has(exId)
             ? "border-accent bg-zinc-900 shadow-[0_14px_34px_-14px_var(--color-accent)]"
             : live
@@ -219,6 +219,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
           </span>
         }
         subtitle={block.description && <p className="mt-1 text-sm text-zinc-500">{block.description}</p>}
+        current={live ? current.has(exId) : undefined}
         actions={
           !isVisitor && (
             <ExerciseMenu
@@ -269,7 +270,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
           ))}
         </ol>
         {!isVisitor && (
-          <div className={block.sets.length ? "mt-1" : "mt-2"}>
+          <div className={`-mb-2 ${block.sets.length ? "mt-1" : "mt-2"}`}>
             <AddSetButton
               // A fresh button after each new set, so its hints update and it starts closed.
               key={block.sets.length}
