@@ -10,7 +10,7 @@ import { LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
-import { getViewer, getWeightUnit } from "@/lib/supabase/server";
+import { getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { toUnit } from "@/lib/units";
 
 type SetRow = {
@@ -91,6 +91,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
   // Started and not finished yet: the page switches to its "live" look.
   const live = isOngoing(workout);
+  const { showTimer } = await getProfile();
 
   const editForm = (
     <form action={updateWorkout} className="card mt-3 space-y-2 p-4">
@@ -111,6 +112,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       volume={volume}
       unit={unit}
       notes={workout.notes}
+      showTimer={showTimer}
     />
   );
 

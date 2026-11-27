@@ -21,12 +21,15 @@ export function OngoingCard({
   startedAt,
   sets,
   exercises,
+  showTimer,
 }: {
   id: string;
   name: string;
   startedAt: string;
   sets: number;
   exercises: string[];
+  /** Settings → Workout timer. */
+  showTimer: boolean;
 }) {
   return (
     <Link
@@ -43,10 +46,12 @@ export function OngoingCard({
             {exercises.length ? ` · ${exercises.join(" · ")}` : ""}
           </p>
         </div>
-        <div className="shrink-0 text-right">
-          <LiveTimer since={startedAt} className="text-2xl font-black" />
-          <p className="text-[11px] font-semibold uppercase tracking-wider opacity-80">elapsed</p>
-        </div>
+        {showTimer && (
+          <div className="shrink-0 text-right">
+            <LiveTimer since={startedAt} className="text-2xl font-black" />
+            <p className="text-[11px] font-semibold uppercase tracking-wider opacity-80">elapsed</p>
+          </div>
+        )}
       </div>
       <span className="relative mt-4 inline-flex items-center gap-1 rounded-full bg-zinc-950/15 px-4 py-2 text-sm font-bold">
         Continue workout →
@@ -64,6 +69,7 @@ export function LiveHero({
   volume,
   unit,
   notes,
+  showTimer,
 }: {
   name: string;
   date: string;
@@ -72,6 +78,8 @@ export function LiveHero({
   volume: number;
   unit: string;
   notes?: string | null;
+  /** Settings → Workout timer. */
+  showTimer: boolean;
 }) {
   const stat = (value: React.ReactNode, label: string) => (
     <div className="rounded-2xl bg-zinc-950/15 px-2 py-2.5">
@@ -86,8 +94,8 @@ export function LiveHero({
         <LiveBadge label="Live workout" />
         <h1 className="mt-2 text-3xl leading-tight font-black tracking-tight break-words">{name}</h1>
         <p className="text-sm font-medium opacity-80">{formatDate(date)}</p>
-        <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-          {stat(<LiveTimer since={startedAt} />, "Time")}
+        <dl className={`mt-4 grid gap-2 text-center ${showTimer ? "grid-cols-3" : "grid-cols-2"}`}>
+          {showTimer && stat(<LiveTimer since={startedAt} />, "Time")}
           {stat(sets, "Sets")}
           {stat(formatWeight(Math.round(volume)), `${unit} volume`)}
         </dl>

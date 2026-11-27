@@ -354,6 +354,19 @@ export async function setShowMembers(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** "Workout timer" in Settings: a running timer on live workouts. */
+export async function setShowTimer(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: userId,
+    show_timer: str(formData, "value") === "true",
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
 /** Lets people without an account read (never edit) this account's workouts. */
 export async function setVisibleToVisitors(formData: FormData) {
   const { supabase, userId } = await requireUser();

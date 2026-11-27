@@ -4,3 +4,7 @@
 
 alter table public.workouts
   add column finished_at timestamptz;
+
+-- Whether live workouts show a running timer (Settings → Workout timer). Off by default.
+alter table public.profiles
+  add column show_timer boolean not null default false;

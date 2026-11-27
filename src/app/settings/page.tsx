@@ -1,4 +1,4 @@
-import { leaveVisitorMode, setShowMembers, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
+import { leaveVisitorMode, setShowMembers, setShowTimer, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
 import { SetupNotice } from "@/components/setup-notice";
 import { ThemePicker } from "@/components/theme-picker";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -86,6 +86,16 @@ export default async function SettingsPage() {
       <section className="card p-4">
         <SplitEditor types={types} />
       </section>
+
+      <Section title="Workouts">
+        <SwitchRow
+          action={setShowTimer}
+          fields={{ value: String(!profile.showTimer) }}
+          on={profile.showTimer}
+          title="Workout timer"
+          help="Show a running timer while a workout is live."
+        />
+      </Section>
 
       <Section title="Weights">
         <form action={setWeightUnit} className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 p-1" aria-label="Weight unit">

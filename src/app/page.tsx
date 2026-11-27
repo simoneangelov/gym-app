@@ -75,6 +75,7 @@ export default async function Home() {
               startedAt={w.created_at}
               sets={w.workout_sets.length}
               exercises={[...new Set(w.workout_sets.map((s) => s.exercises?.name).filter((n): n is string => !!n))]}
+              showTimer={profile.showTimer}
             />
           ))}
         </section>

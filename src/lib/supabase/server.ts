@@ -67,6 +67,8 @@ type Profile = {
   emoji: string | null;
   /** Wants other members' workout days on their calendar. */
   showMembers: boolean;
+  /** Shows a running timer on live workouts (off by default). */
+  showTimer: boolean;
 };
 
 export const getProfile = cache(async (): Promise<Profile> => {
@@ -79,6 +81,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
       displayName: null,
       emoji: null,
       showMembers: false,
+      showTimer: false,
     };
   }
   const { data } = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
@@ -89,6 +92,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
     displayName: typeof data?.display_name === "string" && data.display_name.trim() ? data.display_name.trim() : null,
     emoji: typeof data?.emoji === "string" && data.emoji.trim() ? data.emoji.trim() : null,
     showMembers: data?.show_members === true,
+    showTimer: data?.show_timer === true,
   };
 });
 
