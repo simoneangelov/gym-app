@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { addExerciseToWorkout } from "@/app/actions";
-import { exerciseMatches, normalizeExerciseName, sameExerciseName } from "@/lib/sets";
+import { exerciseMatches, exerciseRank, normalizeExerciseName, sameExerciseName } from "@/lib/sets";
 import { PlusIcon, XIcon } from "./icons";
 
 /**
@@ -25,7 +25,10 @@ export function AddExerciseButton({
 
   const typed = normalizeExerciseName(query);
   // Smart matching: "squats" also finds "BB squats" and "Front squat" (see exerciseMatches).
-  const matches = exercises.filter((e) => exerciseMatches(e, typed));
+  const matches = exercises
+    .filter((e) => exerciseMatches(e, typed))
+    // Best fit first; ties keep the most-recent-first order (sort is stable).
+    .sort((a, b) => (typed ? exerciseRank(b, typed) - exerciseRank(a, typed) : 0));
   // Typing a name you already have (in any spelling) picks it instead of making a duplicate.
   const exact = matches.find((e) => sameExerciseName(e, typed));
 
@@ -100,7 +103,8 @@ export function AddExerciseButton({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && typed) {
                     e.preventDefault();
-                    add(exact ?? typed);
+                    // Enter picks your closest existing exercise; tap “New exercise” to make a separate one.
+                    add(exact ?? matches[0] ?? typed);
                   }
                 }}
               />

@@ -3,6 +3,7 @@ import {
   buildSetRows,
   escapeLike,
   exerciseMatches,
+  exerciseRank,
   exerciseWords,
   sameExerciseName,
   isUniqueViolation,
@@ -172,5 +173,20 @@ describe("sameExerciseName", () => {
     expect(sameExerciseName("BB squats", "Barbell squat")).toBe(true);
     expect(sameExerciseName("Squats", "squat")).toBe(true);
     expect(sameExerciseName("Squat", "Front squat")).toBe(false);
+  });
+});
+
+describe("equipment is a preference, not a requirement", () => {
+  it("'bb squa' still finds plain Squats, ranking barbell versions first", () => {
+    const names = ["Squats", "BB squats", "Leg press", "Front squat"];
+    const found = names.filter((n) => exerciseMatches(n, "bb squa"));
+    expect(found).toEqual(["Squats", "BB squats", "Front squat"]);
+    const ranked = [...found].sort((a, b) => exerciseRank(b, "bb squa") - exerciseRank(a, "bb squa"));
+    expect(ranked[0]).toBe("BB squats");
+  });
+
+  it("typing only an equipment word lists that equipment", () => {
+    expect(exerciseMatches("Dumbbell row", "db")).toBe(true);
+    expect(exerciseMatches("Squats", "db")).toBe(false);
   });
 });

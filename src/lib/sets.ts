@@ -154,14 +154,34 @@ export function sameExerciseName(a: string, b: string) {
   return exerciseWords(a).join(" ") === exerciseWords(b).join(" ");
 }
 
+/** Equipment words: a preference when searching, not a requirement ("BB squat" still finds "Squats"). */
+const EQUIPMENT = new Set(["barbell", "dumbbell", "kettlebell", "bodyweight", "machine", "cable", "smith", "band", "ez", "trap"]);
+
 /**
  * Does this exercise name match what's typed? Every typed word must start some word of the
- * name, ignoring case, plurals and shorthand: "squats" finds "Squat", "BB squats" and
- * "Front squat"; "db press" finds "Dumbbell bench press".
+ * name, ignoring case, plurals and shorthand, except equipment words (BB, DB, cable…), which
+ * only rank results. So "squats" finds "Squat", "BB squats" and "Front squat", and
+ * "bb squa" still finds plain "Squats".
  */
 export function exerciseMatches(name: string, query: string) {
   const want = exerciseWords(query);
-  if (!want.length) return true;
+  const core = want.filter((w) => !EQUIPMENT.has(w));
+  const required = core.length ? core : want;
+  if (!required.length) return true;
   const have = exerciseWords(name);
-  return want.every((q) => have.some((h) => h.startsWith(q)));
+  return required.every((q) => have.some((h) => h.startsWith(q)));
+}
+
+/**
+ * How well a matching name fits what's typed, for ordering results: the same exercise
+ * first, then names with the typed equipment, then names that start with the typed text.
+ */
+export function exerciseRank(name: string, query: string) {
+  const want = exerciseWords(query);
+  const have = exerciseWords(name);
+  let score = 0;
+  if (want.join(" ") === have.join(" ")) score += 100;
+  for (const w of want) if (EQUIPMENT.has(w) && have.includes(w)) score += 10;
+  if (want.length && have[0]?.startsWith(want[0])) score += 1;
+  return score;
 }
