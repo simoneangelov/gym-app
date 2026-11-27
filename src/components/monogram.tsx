@@ -1,7 +1,8 @@
 /**
  * The Barbie theme's monogram: the name's first letter in Lobster as a glossy sticker. A pink
- * outer ring, a white outline, the hot-pink letter, a shine across its top half, a slight
- * tilt and a little sparkle. Original artwork (a standard script font, not a brand logo).
+ * outer ring, a white outline, the hot-pink letter, a shine across its top half, a curly
+ * flourish off its tail, a slight tilt and a little sparkle. Original artwork (a standard
+ * script font and our own swirl, not a brand logo).
  * Layers are stacked in one grid cell so they line up exactly.
  */
 export function Monogram({ letter, size = 32, sparkle = true }: { letter: string; size?: number; sparkle?: boolean }) {
@@ -24,6 +25,26 @@ export function Monogram({ letter, size = 32, sparkle = true }: { letter: string
       >
         {letter}
       </span>
+      {/* A curly flourish off the bottom of the letter, in the same ring / outline / pink layers. */}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        strokeLinecap="round"
+        className="pointer-events-none absolute bottom-[0.02em] left-[-0.16em] h-[0.5em] w-[0.5em]"
+      >
+        {[
+          ["var(--color-accent)", 7.5],
+          ["#fff", 4.5],
+          ["var(--color-accent)", 2],
+        ].map(([color, width], i) => (
+          <path
+            key={i}
+            d="M21 9.5C15 7 7.5 8.5 5 13.5c-2 4 1.5 7.5 5 6.5 3-.9 3.2-4.6.8-5.4-1.8-.6-3.2 1-2.3 2.4"
+            stroke={color as string}
+            strokeWidth={width as number}
+          />
+        ))}
+      </svg>
       {sparkle && (
         <svg
           viewBox="0 0 24 24"
