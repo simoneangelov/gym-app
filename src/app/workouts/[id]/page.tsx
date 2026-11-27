@@ -316,10 +316,11 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
       {groupSupersets([...blocks.keys()], supersetOf).map((run) =>
         run.group ? (
-          // A superset: its exercises sit together under one accent bracket.
+          // A superset (2), triset (3) or giant set (4+): its exercises sit together under one accent bracket.
           <div key={run.group} className="relative rounded-[1.75rem] border-2 border-accent/50 p-2 pt-9">
             <span className="absolute top-2.5 left-4 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.18em] text-accent">
-              <LinkIcon className="h-3.5 w-3.5" /> Superset · alternate sets
+              <LinkIcon className="h-3.5 w-3.5" />
+              {run.ids.length === 2 ? "Superset" : run.ids.length === 3 ? "Triset" : `Giant set · ${run.ids.length}`} · alternate sets
             </span>
             <div className="space-y-2">{run.ids.map(renderCard)}</div>
           </div>
