@@ -37,9 +37,11 @@ export function AddSetForm({ workoutId, unit, exercise, exerciseId, defaultReps,
       <input type="hidden" name="exercise" value={exercise} />
       <input type="hidden" name="exercise_id" value={exerciseId} />
       <WeightTimesReps unit={unit} weight={defaultWeight} reps={defaultReps} />
-      <p className="h-4 text-xs text-zinc-500" aria-live="polite">
-        {pending ? "Saving…" : error ? <span className="text-amber-400">{error}</span> : "Saves automatically"}
-      </p>
+      {(pending || error) && (
+        <p className={`text-xs ${error && !pending ? "text-amber-400" : "text-zinc-500"}`} aria-live="polite">
+          {pending ? "Saving…" : error}
+        </p>
+      )}
     </form>
   );
 }

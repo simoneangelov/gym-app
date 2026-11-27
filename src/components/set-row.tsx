@@ -85,7 +85,7 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
           <WeightTimesReps unit={unit} weight={Number(formatWeight(weight))} reps={reps} />
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-zinc-500" aria-live="polite">
-              {pending ? "Saving…" : error ? "" : saved ? "Saved ✓" : "Saves automatically"}
+              {pending ? "Saving…" : error ? "" : saved ? "Saved ✓" : ""}
             </p>
             <button type="button" className="btn-primary px-6" onClick={() => setEditing(false)}>
               Done
