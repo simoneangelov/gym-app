@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { addSet } from "@/app/actions";
 import type { WeightUnit } from "@/lib/units";
 import { SetTypePicker } from "./set-type-picker";
-import { StepperField, weightIncrement } from "./stepper-field";
+import { NumberField } from "./number-field";
 
 type Props = {
   workoutId: string;
@@ -28,14 +28,13 @@ export function AddSetForm({ workoutId, unit, exercise, exerciseId, defaultReps,
       <input type="hidden" name="exercise_id" value={exerciseId} />
 
       <div className="grid grid-cols-2 gap-2">
-        <StepperField
+        <NumberField
           name="weight"
           label={`Weight (${unit})`}
           defaultValue={defaultWeight}
-          increment={weightIncrement(unit)}
           decimal
         />
-        <StepperField name="reps" label="Reps" defaultValue={defaultReps} increment={1} required />
+        <NumberField name="reps" label="Reps" defaultValue={defaultReps} required />
       </div>
       <SetTypePicker />
 

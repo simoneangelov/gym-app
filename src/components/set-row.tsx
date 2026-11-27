@@ -6,7 +6,7 @@ import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
 import type { WeightUnit } from "@/lib/units";
 import { SetTypePicker } from "./set-type-picker";
-import { StepperField, weightIncrement } from "./stepper-field";
+import { NumberField } from "./number-field";
 import { SubmitButton } from "./submit-button";
 
 type Props = {
@@ -71,14 +71,13 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
             {badge} Edit {typeName.toLowerCase()}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <StepperField
+            <NumberField
               name="weight"
               label={`Weight (${unit})`}
               defaultValue={Number(formatWeight(weight))}
-              increment={weightIncrement(unit)}
               decimal
             />
-            <StepperField name="reps" label="Reps" defaultValue={reps} increment={1} required />
+            <NumberField name="reps" label="Reps" defaultValue={reps} required />
           </div>
           <SetTypePicker defaultValue={type} />
           <div className="grid grid-cols-2 gap-2">
