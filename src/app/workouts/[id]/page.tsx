@@ -181,6 +181,12 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     </div>
   );
 
+  // Cards in order, with supersets kept together. During a live workout the bottom one (the
+  // exercise you're on now, or the whole superset you're alternating) stands out and the
+  // earlier ones step back.
+  const runs = groupSupersets([...blocks.keys()], supersetOf);
+  const current = new Set(live ? (runs.at(-1)?.ids ?? []) : []);
+
   const renderCard = (exId: string) => {
     const block = blocks.get(exId)!;
     const last = block.sets[block.sets.length - 1];
@@ -190,8 +196,12 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       <Removable key={exId}>
       <CollapsibleCard
         // Styled after the live banner: a small tracked label (the equipment) over a heavy name.
-        className={`rounded-2xl border border-zinc-800/80 bg-zinc-900 px-4 pt-4 pb-2 ${
-          live ? "shadow-[0_8px_24px_-18px_var(--color-accent)]" : ""
+        className={`rounded-2xl border px-4 pt-4 pb-2 transition-colors ${
+          current.has(exId)
+            ? "border-accent bg-zinc-900 shadow-[0_14px_34px_-14px_var(--color-accent)]"
+            : live
+              ? "border-zinc-800/60 bg-zinc-900/40 opacity-75"
+              : "border-zinc-800/80 bg-zinc-900"
         }`}
         title={
           <span className="block min-w-0">
@@ -319,7 +329,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         <p className="card p-6 text-center text-zinc-400">No sets logged in this workout.</p>
       )}
 
-      {groupSupersets([...blocks.keys()], supersetOf).map((run) =>
+      {runs.map((run) =>
         run.group ? (
           // A superset (2), triset (3) or giant set (4+): its exercises sit together under one accent bracket.
           <div key={run.group} className="relative rounded-[1.75rem] border-2 border-accent/50 p-2 pt-9">
