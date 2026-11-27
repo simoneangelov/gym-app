@@ -46,9 +46,9 @@ export function AddSetButton({
       type="button"
       onClick={() => setOpen(true)}
       aria-label={`Add a set of ${exercise}`}
-      className="flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-accent/10 text-sm font-bold text-accent transition hover:bg-accent/15 active:scale-[0.98]"
+      className="-mx-2 flex h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 active:bg-accent/15"
     >
-      <PlusIcon className="h-5 w-5" strokeWidth={2.5} />
+      <PlusIcon className="h-4 w-4" strokeWidth={2.5} />
       Add set
     </button>
   );

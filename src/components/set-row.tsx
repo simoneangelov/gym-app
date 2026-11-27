@@ -76,12 +76,12 @@ export function SetRow({
 
   const badge = (
     <span
-      className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
+      className={`relative grid h-6 w-6 shrink-0 place-items-center rounded-md text-xs font-bold ${
         type === "warmup"
           ? "bg-amber-400/15 text-amber-400"
           : type === "drop"
             ? "border border-accent/50 text-accent"
-            : "bg-accent/15 text-accent"
+            : "bg-accent/12 text-accent"
       }`}
     >
       {label}
@@ -121,7 +121,7 @@ export function SetRow({
 
   if (editing) {
     return (
-      <li className={`space-y-2 rounded-2xl bg-zinc-800/30 p-3 ${indent}`}>
+      <li className={`space-y-2 py-3 ${indent}`}>
         {/* Top row: which set, save status, then delete (trash) and done (check). */}
         <div className="flex items-center gap-2">
           {badge}
@@ -192,7 +192,7 @@ export function SetRow({
 
   if (readOnly) {
     return (
-      <li className={`flex min-h-12 items-center gap-3 rounded-2xl bg-zinc-800/30 px-3 tabular-nums ${indent}`}>
+      <li className={`flex min-h-11 items-center gap-3 tabular-nums ${indent}`}>
         {badge}
         {summary}
       </li>
@@ -205,7 +205,7 @@ export function SetRow({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-zinc-800/30 px-3 text-left tabular-nums transition hover:bg-zinc-800/50 active:bg-zinc-800/70"
+          className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left tabular-nums transition hover:bg-zinc-800/30 active:bg-zinc-800/50"
           aria-label={`${typeName}: ${formatWeight(weight)} ${unit} for ${reps} reps. Tap to edit.`}
         >
           {badge}
@@ -216,9 +216,9 @@ export function SetRow({
         // The drop set being saved, shown in place until the real one arrives.
         <li
           aria-hidden
-          className="ml-6 flex min-h-12 items-center gap-3 rounded-2xl bg-zinc-800/30 px-3 tabular-nums opacity-60"
+          className="ml-6 flex min-h-11 items-center gap-3 tabular-nums opacity-60"
         >
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-accent/50 text-xs font-bold text-accent">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-accent/50 text-xs font-bold text-accent">
             D
           </span>
           <span className="flex-1 text-base">
