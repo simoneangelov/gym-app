@@ -153,6 +153,7 @@ export function SupersetMenu({
           exerciseId={m.id}
           exerciseName={m.name}
           workoutId={workoutId}
+          bodyweight={m.equipment === "bodyweight"}
         />
       ))}
       {members.map((m, i) => (

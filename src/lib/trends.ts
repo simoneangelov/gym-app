@@ -6,6 +6,30 @@ import { plateStep, type WeightUnit } from "./units";
 export type TrendSet = { weight: number; reps: number; set_type?: string | null };
 export type TrendSession = { date: string; workoutId: string; sets: TrendSet[] };
 
+export type BodyWeight = { date: string; weight: number };
+
+/** Body weight on a date: the latest entry on or before it, else the earliest one (or null). */
+export function bodyWeightOn(date: string, log: BodyWeight[]) {
+  if (!log.length) return null;
+  const sorted = [...log].sort((a, b) => a.date.localeCompare(b.date));
+  let found = sorted[0].weight;
+  for (const e of sorted) if (e.date <= date) found = e.weight;
+  return found;
+}
+
+/**
+ * For a bodyweight exercise (pull-ups, dips…) the real load is body weight plus any added
+ * weight, so each set's weight becomes that sum on the session's date. Without a body-weight
+ * log the sets are left as they are.
+ */
+export function withBodyWeight(sessions: TrendSession[], log: BodyWeight[]): TrendSession[] {
+  if (!log.length) return sessions;
+  return sessions.map((s) => {
+    const bw = bodyWeightOn(s.date, log) ?? 0;
+    return { ...s, sets: s.sets.map((x) => ({ ...x, weight: Math.round((x.weight + bw) * 10) / 10 })) };
+  });
+}
+
 /** Estimated one-rep max (Epley). A single rep is its own max. */
 export const e1rm = (weight: number, reps: number) => (reps <= 1 ? weight : weight * (1 + reps / 30));
 

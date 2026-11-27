@@ -657,9 +657,12 @@ export async function deleteExercise(formData: FormData) {
 export async function getExerciseTrend(
   exerciseId: string,
   excludeWorkoutId?: string,
-): Promise<{ unit: WeightUnit; sessions: TrendSession[] }> {
+): Promise<{ unit: WeightUnit; sessions: TrendSession[]; bodyWeights: { date: string; weight: number }[] }> {
   const { supabase } = await requireUser();
   const unit = await getWeightUnit();
+  // Body-weight log, for relative strength and bodyweight exercises (empty if none yet).
+  const { data: bw } = await supabase.from("body_weights").select("measured_on, weight").order("measured_on");
+  const bodyWeights = (bw ?? []).map((r) => ({ date: r.measured_on as string, weight: Math.round(toUnit(r.weight, unit) * 10) / 10 }));
   let query = supabase
     .from("workout_sets")
     .select("workout_id, reps, weight, set_type, created_at, workouts!inner(performed_on)")
@@ -677,7 +680,7 @@ export async function getExerciseTrend(
     session.sets.push({ weight: Math.round(toUnit(r.weight, unit) * 100) / 100, reps: r.reps, set_type: r.set_type });
     byWorkout.set(r.workout_id, session);
   }
-  return { unit, sessions: [...byWorkout.values()] };
+  return { unit, sessions: [...byWorkout.values()], bodyWeights };
 }
 
 // ---------- Workout templates (Settings → split) ----------
@@ -747,4 +750,24 @@ export async function moveTemplateExercise(formData: FormData) {
     ),
   );
   revalidatePath("/settings");
+}
+
+// ---------- Body weight ----------
+
+/** Logs today's body weight (in the user's unit; one entry per day, a second save replaces it). */
+export async function logBodyWeight(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const unit = await getWeightUnit();
+  const value = Number(str(formData, "body_weight"));
+  if (!Number.isFinite(value) || value <= 0) return { error: "Type your body weight." };
+  const lb = fromUnit(value, unit);
+  if (lb >= 1500) return { error: "That's more than this app can store." };
+  const measured_on = str(formData, "measured_on") || undefined;
+  const { error } = await supabase
+    .from("body_weights")
+    .upsert({ user_id: userId, weight: lb, ...(measured_on ? { measured_on } : {}) }, { onConflict: "user_id,measured_on" });
+  if (error) return { error: error.message };
+  revalidatePath("/settings");
+  return { message: "Saved." };
 }

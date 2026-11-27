@@ -280,6 +280,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
               weight={toUnit(s.weight, unit)}
               unit={unit}
               readOnly={isVisitor}
+              bodyweight={block.equipment === "bodyweight"}
             />
             </Removable>
           ))}
@@ -386,6 +387,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
                                 readOnly={isVisitor}
                                 // The set number is the round; only drop sets keep their "D".
                                 tag={set.set_type === "drop" ? undefined : null}
+                                bodyweight={p.block.equipment === "bodyweight"}
                                 note={
                                   <>
                                     {isEquipment(p.block.equipment) && (

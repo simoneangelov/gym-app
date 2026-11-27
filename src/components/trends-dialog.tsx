@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { getExerciseTrend } from "@/app/actions";
 import { formatDate, formatWeight, localISODate } from "@/lib/format";
-import { analyzeTrend, type Trend } from "@/lib/trends";
+import { analyzeTrend, withBodyWeight, type Trend } from "@/lib/trends";
 import type { WeightUnit } from "@/lib/units";
 import { XIcon } from "./icons";
 import { ProgressChart } from "./progress-chart";
@@ -30,6 +30,7 @@ export function TrendsDialog({
   exerciseId,
   exerciseName,
   workoutId,
+  bodyweight = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -37,9 +38,11 @@ export function TrendsDialog({
   exerciseName: string;
   /** The workout you're in, left out of "last time". */
   workoutId: string;
+  /** A bodyweight exercise: loads include your logged body weight. */
+  bodyweight?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [data, setData] = useState<{ trend: Trend; unit: WeightUnit } | null>(null);
+  const [data, setData] = useState<{ trend: Trend; unit: WeightUnit; bw: number | null } | null>(null);
   const [loading, start] = useTransition();
 
   useEffect(() => {
@@ -48,15 +51,25 @@ export function TrendsDialog({
     if (open && !d.open) {
       d.showModal();
       start(async () => {
-        const { unit, sessions } = await getExerciseTrend(exerciseId, workoutId);
-        setData({ unit, trend: analyzeTrend(sessions, unit, localISODate(new Date())) });
+        const { unit, sessions, bodyWeights } = await getExerciseTrend(exerciseId, workoutId);
+        const bw = bodyWeights.at(-1)?.weight ?? null;
+        // Bodyweight exercises count your body weight as part of the load.
+        const counted = bodyweight ? withBodyWeight(sessions, bodyWeights) : sessions;
+        setData({ unit, bw, trend: analyzeTrend(counted, unit, localISODate(new Date())) });
       });
     }
     if (!open && d.open) d.close();
-  }, [open, exerciseId, workoutId]);
+  }, [open, exerciseId, workoutId, bodyweight]);
 
   const t = data?.trend;
   const unit = data?.unit ?? "lb";
+  const bw = data?.bw ?? null;
+  // A bodyweight exercise's load as "BW" or "BW + 10" (when body weight is known).
+  const load = (total: number) => {
+    if (!bodyweight || bw === null) return `${formatWeight(total)}`;
+    const added = Math.round((total - bw) * 10) / 10;
+    return added > 0 ? `BW + ${formatWeight(added)}` : "BW";
+  };
 
   return (
     <dialog
@@ -92,8 +105,11 @@ export function TrendsDialog({
               {t.suggestion.kind === "plateau" ? "Plateau" : "Try today"}
             </p>
             <p className="mt-1 text-2xl font-black tabular-nums">
-              {formatWeight(t.suggestion.weight)} <span className="text-base font-semibold text-zinc-400">{unit}</span> ×{" "}
-              {t.suggestion.reps}
+              {load(t.suggestion.weight)}{" "}
+              {!(bodyweight && bw !== null && load(t.suggestion.weight) === "BW") && (
+                <span className="text-base font-semibold text-zinc-400">{unit}</span>
+              )}{" "}
+              × {t.suggestion.reps}
             </p>
             <p className="mt-1 text-sm text-zinc-300">{t.suggestion.reason}</p>
           </section>
@@ -111,7 +127,12 @@ export function TrendsDialog({
         {t?.best && t.heaviest && (
           <section className="grid grid-cols-3 gap-2 text-center">
             {[
-              ["Best est. 1RM", `${formatWeight(Math.round(t.best.e1rm))}`, `${formatWeight(t.best.weight)} × ${t.best.reps}`],
+              [
+                "Best est. 1RM",
+                `${formatWeight(Math.round(t.best.e1rm))}`,
+                // Relative strength: how much of your body weight that is.
+                bw && !bodyweight ? `${(t.best.e1rm / bw).toFixed(2)}× body wt` : `${load(t.best.weight)} × ${t.best.reps}`,
+              ],
               ["Heaviest", `${formatWeight(t.heaviest.weight)}`, `× ${t.heaviest.reps} · ${formatDate(t.heaviest.date)}`],
               ["Sessions", String(t.sessions.length), t.sessionsSinceBest ? `${t.sessionsSinceBest} since best` : "last was best"],
             ].map(([label, value, sub]) => (
@@ -125,6 +146,14 @@ export function TrendsDialog({
         )}
 
         {t && t.points.length >= 2 && <ProgressChart title="Estimated 1RM" unit={unit} points={t.points} />}
+
+        {bodyweight && t?.last && (
+          <p className="text-xs text-zinc-500">
+            {bw === null
+              ? "Log your body weight in Settings to count it in these numbers."
+              : `Loads include your body weight (${formatWeight(bw)} ${unit}).`}
+          </p>
+        )}
       </div>
     </dialog>
   );

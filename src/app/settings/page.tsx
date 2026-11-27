@@ -4,6 +4,8 @@ import { ThemePicker } from "@/components/theme-picker";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 import { NameForm } from "./name-form";
+import { toUnit } from "@/lib/units";
+import { BodyWeightForm } from "./body-weight-form";
 import { SplitEditor } from "./split-editor";
 import type { TemplateItem } from "./template-editor";
 
@@ -75,7 +77,7 @@ export default async function SettingsPage() {
   }
 
   const { supabase } = await getViewer();
-  const [profile, types, { data: templateRows }, { data: exerciseRows }] = await Promise.all([
+  const [profile, types, { data: templateRows }, { data: exerciseRows }, { data: bodyWeightRows }] = await Promise.all([
     getProfile(),
     getWorkoutTypes(),
     // Templates: each split workout's starting exercises (empty until the table exists).
@@ -87,7 +89,13 @@ export default async function SettingsPage() {
         { workout_type_id: string; exercise_id: string; exercises: { name: string; equipment: string | null } | null }[]
       >(),
     supabase.from("exercises").select("id, name, equipment").order("name"),
+    // Body-weight log (empty until the table exists).
+    supabase.from("body_weights").select("measured_on, weight").order("measured_on"),
   ]);
+  const bodyWeights = (bodyWeightRows ?? []).map((r) => ({
+    date: r.measured_on as string,
+    weight: Math.round(toUnit(r.weight, profile.weightUnit) * 10) / 10,
+  }));
   const templates: Record<string, TemplateItem[]> = {};
   for (const r of templateRows ?? []) {
     (templates[r.workout_type_id] ??= []).push({
@@ -117,6 +125,10 @@ export default async function SettingsPage() {
           title="Workout timer"
           help="Show a running timer while a workout is live."
         />
+      </Section>
+
+      <Section title="Body weight">
+        <BodyWeightForm unit={profile.weightUnit} log={bodyWeights} />
       </Section>
 
       <Section title="Weights">

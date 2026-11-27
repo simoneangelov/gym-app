@@ -31,6 +31,8 @@ type Props = {
   tag?: React.ReactNode;
   /** In a superset card: the exercise (equipment and name), shown small at the end of the row. */
   note?: React.ReactNode;
+  /** A bodyweight exercise: the weight is what's added, shown as "BW" or "BW + 10 lb". */
+  bodyweight?: boolean;
 };
 
 /**
@@ -52,6 +54,7 @@ export function SetRow({
   readOnly = false,
   tag,
   note,
+  bodyweight = false,
 }: Props) {
   const type = isSetType(setType) ? setType : "normal";
   const typeName =
@@ -217,8 +220,22 @@ export function SetRow({
   const summary = (
     <span className="flex flex-1 items-center self-stretch text-base text-(--set-ink,inherit)">
       <span data-field="weight" className="flex items-center self-stretch">
-        <span className="font-bold">{formatWeight(weight)}</span>
-        <span className="text-(--set-muted,var(--color-zinc-500))">&nbsp;{unit}</span>
+        {bodyweight ? (
+          <>
+            <span className="font-bold">BW</span>
+            {weight > 0 && (
+              <>
+                <span className="font-bold">&nbsp;+ {formatWeight(weight)}</span>
+                <span className="text-(--set-muted,var(--color-zinc-500))">&nbsp;{unit}</span>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="font-bold">{formatWeight(weight)}</span>
+            <span className="text-(--set-muted,var(--color-zinc-500))">&nbsp;{unit}</span>
+          </>
+        )}
         <span className="px-1.5 text-(--set-muted,var(--color-zinc-600))">×</span>
       </span>
       <span data-field="reps" className="flex flex-1 items-center self-stretch">

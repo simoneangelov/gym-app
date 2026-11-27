@@ -124,6 +124,7 @@ export function ExerciseMenu({
         exerciseId={exerciseId}
         exerciseName={exerciseName}
         workoutId={workoutId}
+        bodyweight={equipment === "bodyweight"}
       />
       <EditExerciseDialog
         open={editOpen}

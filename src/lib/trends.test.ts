@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeTrend, nextWeight, topSet } from "./trends";
+import { analyzeTrend, bodyWeightOn, nextWeight, topSet, withBodyWeight } from "./trends";
 
 const s = (date: string, ...sets: [number, number, string?][]) => ({
   date,
@@ -47,5 +47,22 @@ describe("analyzeTrend", () => {
 
   it("has nothing to say without history", () => {
     expect(analyzeTrend([], "lb", "2026-11-27").suggestion).toBeNull();
+  });
+});
+
+describe("body weight", () => {
+  const log = [
+    { date: "2026-11-01", weight: 150 },
+    { date: "2026-11-15", weight: 148 },
+  ];
+  it("uses the latest entry on or before the date, else the earliest", () => {
+    expect(bodyWeightOn("2026-11-10", log)).toBe(150);
+    expect(bodyWeightOn("2026-11-20", log)).toBe(148);
+    expect(bodyWeightOn("2026-10-01", log)).toBe(150);
+    expect(bodyWeightOn("2026-11-20", [])).toBeNull();
+  });
+  it("adds body weight to bodyweight-exercise sets", () => {
+    const [s1] = withBodyWeight([s("2026-11-20", [0, 8], [10, 5])], log);
+    expect(s1.sets.map((x) => x.weight)).toEqual([148, 158]);
   });
 });
