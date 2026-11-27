@@ -43,7 +43,7 @@ export default async function Home() {
     // Just dates and names for the calendar, which scrolls back a year.
     supabase
       .from("workouts")
-      .select("id, name, performed_on")
+      .select("id, name, performed_on, created_at, finished_at")
       .gte("performed_on", since)
       .order("performed_on")
       .order("created_at"),
@@ -65,7 +65,10 @@ export default async function Home() {
         </div>
       )}
 
-      <WeekStrip workouts={calendarData ?? []} others={profile.showMembers ? members : undefined} />
+      <WeekStrip
+        workouts={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
+        others={profile.showMembers ? members : undefined}
+      />
 
       {ongoing.length > 0 && (
         <section aria-label="Ongoing workout" className="space-y-2">

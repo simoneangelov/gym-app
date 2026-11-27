@@ -197,17 +197,13 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
   display: none;
 }
 
-/* Christmas theme extras: falling snow (components/snow.tsx) and festive touches marked
-   .christmas-only. Snow only moves (transform), so it stays cheap to animate. */
-.snow,
-.christmas-only {
+/* Christmas theme: falling snow (components/snow.tsx). Snow only moves (transform), so it
+   stays cheap to animate. */
+.snow {
   display: none;
 }
 :root[data-theme="christmas"] .snow {
   display: block;
-}
-:root[data-theme="christmas"] .christmas-only {
-  display: inline;
 }
 .snowflake {
   position: absolute;

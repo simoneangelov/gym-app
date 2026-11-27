@@ -13,7 +13,8 @@ import {
 import type { MemberWorkout } from "@/lib/supabase/server";
 import { ChevronDownIcon } from "./icons";
 
-type Workout = { id: string; name: string; performed_on: string };
+/** `ongoing`: started and not finished yet (shown as "in progress", not as done). */
+type Workout = { id: string; name: string; performed_on: string; ongoing?: boolean };
 
 const LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -54,18 +55,23 @@ function DayCell({
   if (!day) return <li aria-hidden className={social ? "h-11" : "h-9"} />;
   const isToday = day === today;
   const isFuture = !!today && day > today;
+  // Only workouts still in progress that day: a dashed accent ring instead of the filled
+  // "done" circle.
+  const inProgress = !!workouts && workouts.every((w) => w.ongoing);
 
   const circle = (
     <span
       className={`grid h-9 w-9 place-items-center rounded-full text-sm tabular-nums ${
-        workouts
-          ? "bg-accent font-semibold text-zinc-950"
-          : isToday
-            ? "font-semibold text-accent"
-            : isFuture
-              ? "text-zinc-600"
-              : "text-zinc-300"
-      } ${isToday ? "ring-2 ring-accent" : selected ? "ring-2 ring-zinc-500" : ""}`}
+        inProgress
+          ? "border-2 border-dashed border-accent font-semibold text-accent"
+          : workouts
+            ? "bg-accent font-semibold text-zinc-950"
+            : isToday
+              ? "font-semibold text-accent"
+              : isFuture
+                ? "text-zinc-600"
+                : "text-zinc-300"
+      } ${inProgress ? "" : isToday ? "ring-2 ring-accent" : selected ? "ring-2 ring-zinc-500" : ""}`}
     >
       {parse(day).getDate()}
     </span>
@@ -76,7 +82,7 @@ function DayCell({
   ];
   const label = `${parse(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}${
     names.length ? ` (${names.join(", ")})` : ""
-  }${isToday ? ", today" : ""}`;
+  }${inProgress ? ", in progress" : ""}${isToday ? ", today" : ""}`;
 
   if (social) {
     return (
