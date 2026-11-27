@@ -1,44 +1,55 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { renameExercise } from "@/app/actions";
 import { isEquipment } from "@/lib/sets";
 import { EquipmentChips } from "./equipment";
-import { PencilIcon, XIcon } from "./icons";
+import { XIcon } from "./icons";
 
 /**
- * Pencil on an exercise card: change the exercise's name and equipment. This edits the
- * exercise itself, so it changes everywhere it's logged (like on the Exercises page).
+ * "Edit exercise" (from the exercise card's ⋯ menu): change the exercise's name and equipment.
+ * This edits the exercise itself, so it changes everywhere it's logged (like on the Exercises page).
  */
-export function EditExerciseButton({ id, name, equipment }: { id: string; name: string; equipment: string | null }) {
+export function EditExerciseDialog({
+  open,
+  onClose,
+  id,
+  name,
+  equipment,
+}: {
+  open: boolean;
+  onClose: () => void;
+  id: string;
+  name: string;
+  equipment: string | null;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [session, setSession] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const close = () => dialog.current?.close();
+  const close = onClose;
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) {
+      setError(null);
+      d.showModal();
+    }
+    if (!open && d.open) d.close();
+  }, [open]);
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          setSession((n) => n + 1);
-          setError(null);
-          dialog.current?.showModal();
-        }}
-        aria-label={`Edit ${name}`}
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-500 transition hover:text-zinc-100 active:scale-95"
-      >
-        <PencilIcon className="h-[17px] w-[17px]" />
-      </button>
       <dialog
         ref={dialog}
         aria-labelledby={`edit-exercise-${id}`}
+        onClose={onClose}
         onClick={(e) => e.target === e.currentTarget && close()}
         className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
+        {/* Mounted only while open, so each open starts from the saved name and equipment. */}
+        {open && (
         <form
-          key={session}
           action={(fd) =>
             start(async () => {
               const result = await renameExercise(undefined, fd);
@@ -84,6 +95,7 @@ export function EditExerciseButton({ id, name, equipment }: { id: string; name: 
           </button>
           {error && <p className="text-sm text-amber-400">{error}</p>}
         </form>
+        )}
       </dialog>
     </>
   );

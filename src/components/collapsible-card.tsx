@@ -5,18 +5,15 @@ import { ChevronDownIcon } from "./icons";
 
 /**
  * An exercise card whose title collapses it: tap the name to fold the sets away, tap again to
- * open. `titleExtra` (the edit pencil) sits right after the name and arrow; `actions` (the ⋯
- * menu) on the right. Both stay in the header either way.
+ * open. `actions` (the ⋯ menu) sit on the right and stay in the header either way.
  */
 export function CollapsibleCard({
   title,
-  titleExtra,
   actions,
   className = "",
   children,
 }: {
   title: React.ReactNode;
-  titleExtra?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
@@ -26,8 +23,7 @@ export function CollapsibleCard({
   return (
     <section className={className}>
       <div className="flex items-start gap-1">
-        {/* Name, collapse arrow and edit pencil together on the left. */}
-        <div className="flex min-w-0 flex-1 items-start gap-0.5">
+        <div className="flex min-w-0 flex-1 items-start">
           {/* The heading holds the toggle button (a heading can't go inside a button). */}
           <h2 className="min-w-0">
             <button
@@ -43,7 +39,6 @@ export function CollapsibleCard({
               />
             </button>
           </h2>
-          {titleExtra && <div className="-my-1 shrink-0">{titleExtra}</div>}
         </div>
         {actions && <div className="-my-1 -mr-2 shrink-0">{actions}</div>}
       </div>

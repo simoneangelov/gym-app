@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetButton } from "@/components/add-set-button";
-import { EditExerciseButton } from "@/components/edit-exercise-button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { EquipmentTag } from "@/components/equipment";
 import { SetRow } from "@/components/set-row";
@@ -197,13 +196,13 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             <EquipmentTag equipment={block.equipment} />
           </span>
         }
-        titleExtra={!isVisitor && <EditExerciseButton id={exId} name={block.name} equipment={block.equipment} />}
         actions={
           !isVisitor && (
             <ExerciseMenu
               workoutId={workout.id}
               exerciseId={exId}
               exerciseName={block.name}
+              equipment={block.equipment}
               unit={unit}
               last={last ? { weight: toUnit(last.weight, unit), reps: last.reps } : null}
               setCount={block.sets.length}
