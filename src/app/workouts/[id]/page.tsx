@@ -199,7 +199,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     return (
       <Removable key={exId}>
       <CollapsibleCard
-        // Styled after the live banner: a small tracked label (the equipment) over a heavy name.
+        // Styled after the live banner: heavy name, small tracked equipment label.
         className={`rounded-2xl border px-4 pt-4 pb-2 transition-colors ${
           current.has(exId)
             ? "border-accent bg-zinc-900 shadow-[0_14px_34px_-14px_var(--color-accent)]"
@@ -208,13 +208,14 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               : "border-zinc-800/80 bg-zinc-900"
         }`}
         title={
-          <span className="block min-w-0">
+          // Equipment pill first, then the name, on one row.
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {isEquipment(block.equipment) && (
-              <span className="block text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
+              <span className="shrink-0 rounded-full bg-accent/12 px-2.5 py-1 text-[10px] leading-none font-bold uppercase tracking-[0.14em] text-accent">
                 {EQUIPMENT_LABELS[block.equipment]}
               </span>
             )}
-            <span className="block text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
+            <span className="min-w-0 text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
           </span>
         }
         subtitle={block.description && <p className="mt-1 text-sm text-zinc-500">{block.description}</p>}

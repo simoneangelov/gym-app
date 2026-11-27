@@ -33,12 +33,12 @@ export function CollapsibleCard({
               type="button"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
-              className="-m-1 flex min-w-0 items-end gap-1.5 rounded-xl p-1 text-left active:bg-zinc-800/40"
+              className="-m-1 flex min-w-0 items-center gap-1.5 rounded-xl p-1 text-left active:bg-zinc-800/40"
             >
               <span className="min-w-0">{title}</span>
               <ChevronDownIcon
                 aria-hidden
-                className={`mb-1 h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`}
+                className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`}
               />
             </button>
           </h2>
