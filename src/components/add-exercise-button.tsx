@@ -104,7 +104,12 @@ export function AddExerciseButton({
                   }
                 }}
               />
-              <ul className="-mx-2 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {matches.length > 0 && (
+                <p className="mt-3 px-0.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
+                  {typed ? "Matching exercises" : "Your exercises · most recent first"}
+                </p>
+              )}
+              <ul className="-mx-2 mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {matches.map((name) => (
                   <li key={name}>
                     <button
