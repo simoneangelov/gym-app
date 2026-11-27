@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { LiveBadge } from "@/components/live-badge";
 import { OngoingCard } from "@/components/live-cards";
 import { SetupNotice } from "@/components/setup-notice";
 import { StartWorkout } from "@/components/start-workout";
@@ -66,9 +65,6 @@ export default async function Home() {
 
       {ongoing.length > 0 && (
         <section aria-label="Ongoing workout" className="space-y-2">
-          <h2 className="text-accent">
-            <LiveBadge label="Ongoing" />
-          </h2>
           {ongoing.map((w) => (
             <OngoingCard
               key={w.id}

@@ -39,7 +39,7 @@ export function OngoingCard({
       <Glow />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] opacity-80">Live now</p>
+          <LiveBadge label="Ongoing · Live now" />
           <p className="mt-1 truncate text-2xl leading-tight font-black tracking-tight">{name}</p>
           <p className="mt-1 truncate text-sm font-medium opacity-80">
             {sets} set{sets === 1 ? "" : "s"}
