@@ -544,8 +544,8 @@ export async function renameExercise(_: FormState, formData: FormData): Promise<
     return { error: `You already have "${name}" with that equipment. Pick another name or equipment, or delete one of them.` };
   }
   if (error) return { error: error.message };
-  revalidatePath("/exercises");
-  revalidatePath("/");
+  // The name shows on workouts, Exercises and Analytics, so refresh them all.
+  revalidatePath("/", "layout");
   return { message: "Renamed." };
 }
 

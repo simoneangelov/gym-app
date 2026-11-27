@@ -1,0 +1,90 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { renameExercise } from "@/app/actions";
+import { isEquipment } from "@/lib/sets";
+import { EquipmentChips } from "./equipment";
+import { PencilIcon, XIcon } from "./icons";
+
+/**
+ * Pencil on an exercise card: change the exercise's name and equipment. This edits the
+ * exercise itself, so it changes everywhere it's logged (like on the Exercises page).
+ */
+export function EditExerciseButton({ id, name, equipment }: { id: string; name: string; equipment: string | null }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [session, setSession] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const close = () => dialog.current?.close();
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setSession((n) => n + 1);
+          setError(null);
+          dialog.current?.showModal();
+        }}
+        aria-label={`Edit ${name}`}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-500 transition hover:text-zinc-100 active:scale-95"
+      >
+        <PencilIcon className="h-[17px] w-[17px]" />
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby={`edit-exercise-${id}`}
+        onClick={(e) => e.target === e.currentTarget && close()}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      >
+        <form
+          key={session}
+          action={(fd) =>
+            start(async () => {
+              const result = await renameExercise(undefined, fd);
+              if (result?.error) setError(result.error);
+              else close();
+            })
+          }
+          className="space-y-3 p-5"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 id={`edit-exercise-${id}`} className="text-xl font-bold tracking-tight">
+              Edit exercise
+            </h2>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              className="-mr-2 grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
+            >
+              <XIcon className="h-5 w-5" />
+            </button>
+          </div>
+          <input type="hidden" name="id" value={id} />
+          <label className="block space-y-1">
+            <span className="text-sm text-zinc-400">Name</span>
+            <input
+              name="exercise_name"
+              defaultValue={name}
+              required
+              maxLength={80}
+              autoComplete="off"
+              autoCapitalize="words"
+              className="field"
+            />
+          </label>
+          <div className="space-y-1.5">
+            <span className="text-sm text-zinc-400">Equipment</span>
+            <EquipmentChips defaultValue={isEquipment(equipment) ? equipment : null} />
+          </div>
+          <p className="text-xs text-zinc-500">Changes this exercise everywhere you&apos;ve logged it.</p>
+          <button className="btn-primary h-12 w-full text-base" disabled={pending}>
+            {pending ? "Saving…" : "Save"}
+          </button>
+          {error && <p className="text-sm text-amber-400">{error}</p>}
+        </form>
+      </dialog>
+    </>
+  );
+}

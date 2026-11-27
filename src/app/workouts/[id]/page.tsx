@@ -6,6 +6,7 @@ import { removeExerciseFromWorkout, updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetButton } from "@/components/add-set-button";
 import { DropSetButton } from "@/components/drop-set-button";
+import { EditExerciseButton } from "@/components/edit-exercise-button";
 import { EquipmentTag } from "@/components/equipment";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon, LinkIcon, TrashIcon } from "@/components/icons";
@@ -195,7 +196,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
           </h2>
           {!isVisitor && (
             // Icon actions grouped together at the right of the title.
-            <div className="-mr-1 flex shrink-0 items-center gap-1">
+            <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+            <EditExerciseButton id={exId} name={block.name} equipment={block.equipment} />
             <DropSetButton
               workoutId={workout.id}
               exercise={block.name}
