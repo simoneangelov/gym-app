@@ -5,7 +5,7 @@ import { deleteSet, updateSet } from "@/app/actions";
 import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
 import type { WeightUnit } from "@/lib/units";
-import { NumberField } from "./number-field";
+import { WeightTimesReps } from "./number-field";
 import { SubmitButton } from "./submit-button";
 
 type Props = {
@@ -69,15 +69,7 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
           <div className="flex items-center gap-2 text-sm text-zinc-400">
             {badge} Edit {typeName.toLowerCase()}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <NumberField
-              name="weight"
-              label={`Weight (${unit})`}
-              defaultValue={Number(formatWeight(weight))}
-              decimal
-            />
-            <NumberField name="reps" label="Reps" defaultValue={reps} required />
-          </div>
+          <WeightTimesReps unit={unit} weight={Number(formatWeight(weight))} reps={reps} />
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className="btn-ghost" onClick={() => setEditing(false)} disabled={pending}>
               Cancel

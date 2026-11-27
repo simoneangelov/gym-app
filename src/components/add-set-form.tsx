@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { addSet } from "@/app/actions";
 import type { WeightUnit } from "@/lib/units";
-import { NumberField } from "./number-field";
+import { WeightTimesReps } from "./number-field";
 
 type Props = {
   workoutId: string;
@@ -25,16 +25,7 @@ export function AddSetForm({ workoutId, unit, exercise, exerciseId, defaultReps,
       <input type="hidden" name="workout_id" value={workoutId} />
       <input type="hidden" name="exercise" value={exercise} />
       <input type="hidden" name="exercise_id" value={exerciseId} />
-
-      <div className="grid grid-cols-2 gap-2">
-        <NumberField
-          name="weight"
-          label={`Weight (${unit})`}
-          defaultValue={defaultWeight}
-          decimal
-        />
-        <NumberField name="reps" label="Reps" defaultValue={defaultReps} required />
-      </div>
+      <WeightTimesReps unit={unit} weight={defaultWeight} reps={defaultReps} />
 
       <button className="btn-primary h-13 w-full text-base" disabled={pending}>
         {pending ? "Logging…" : "Log set"}
