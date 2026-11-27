@@ -93,7 +93,7 @@ export function OngoingCard({
         <Glow />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <LiveBadge label="Ongoing · Live now" />
+            <LiveBadge label="Ongoing" />
             <p className="mt-1 truncate text-2xl leading-tight font-black tracking-tight">
               {name}
             </p>
