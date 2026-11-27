@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDate, formatWeight } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { finishWorkout } from "@/app/actions";
 import { EditWorkoutDialog } from "./edit-workout-dialog";
 import { ChevronLeftIcon } from "./icons";
@@ -66,7 +66,7 @@ export function OngoingCard({
 
 /**
  * Full-width banner at the top of a live workout: back link and edit (pencil) button, LIVE
- * badge, big name, and sets and volume (plus a running timer if turned on in Settings).
+ * badge, big name and date (plus a running timer if turned on in Settings), and Finish workout.
  */
 export function LiveHero({
   id,
@@ -74,9 +74,6 @@ export function LiveHero({
   name,
   date,
   startedAt,
-  sets,
-  volume,
-  unit,
   notes,
   showTimer,
 }: {
@@ -86,19 +83,10 @@ export function LiveHero({
   name: string;
   date: string;
   startedAt: string;
-  sets: number;
-  volume: number;
-  unit: string;
   notes?: string | null;
   /** Settings → Workout timer. */
   showTimer: boolean;
 }) {
-  const stat = (value: React.ReactNode, label: string) => (
-    <div className="rounded-2xl bg-zinc-950/15 px-2 py-2.5">
-      <dd className="text-xl font-black tabular-nums">{value}</dd>
-      <dt className="text-[11px] font-semibold uppercase tracking-wider opacity-80">{label}</dt>
-    </div>
-  );
   return (
     // Bleeds out of the page's side and top padding to span the whole screen width.
     <section className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-2 pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]">
@@ -123,12 +111,15 @@ export function LiveHero({
         </div>
         <LiveBadge label="Live workout" />
         <h1 className="mt-2 text-3xl leading-tight font-black tracking-tight break-words">{name}</h1>
-        <p className="text-sm font-medium opacity-80">{formatDate(date)}</p>
-        <dl className={`mt-4 grid gap-2 text-center ${showTimer ? "grid-cols-3" : "grid-cols-2"}`}>
-          {showTimer && stat(<LiveTimer since={startedAt} />, "Time")}
-          {stat(sets, "Sets")}
-          {stat(formatWeight(Math.round(volume)), `${unit} volume`)}
-        </dl>
+        <p className="text-sm font-medium opacity-80">
+          {formatDate(date)}
+          {showTimer && (
+            <>
+              {" · "}
+              <LiveTimer since={startedAt} />
+            </>
+          )}
+        </p>
         {notes && <p className="mt-3 whitespace-pre-wrap text-sm opacity-90">{notes}</p>}
         {editable && (
           <form action={finishWorkout} className="mt-4">

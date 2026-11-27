@@ -135,9 +135,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       name={workout.name}
       date={workout.performed_on}
       startedAt={workout.created_at}
-      sets={totalSets}
-      volume={volume}
-      unit={unit}
       notes={workout.notes}
       showTimer={showTimer}
     />
