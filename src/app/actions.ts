@@ -51,19 +51,6 @@ async function requestOrigin() {
   return h.get("origin") ?? (h.get("host") ? `https://${h.get("host")}` : "");
 }
 
-export async function signUp(_: FormState, formData: FormData): Promise<FormState> {
-  const supabase = await createClient();
-  const origin = await requestOrigin();
-  const { data, error } = await supabase.auth.signUp({
-    email: str(formData, "email"),
-    password: str(formData, "password"),
-    options: origin ? { emailRedirectTo: `${origin}/auth/confirm` } : undefined,
-  });
-  if (error) return { error: error.message };
-  if (!data.session) return { error: "Check your email to confirm your account, then sign in." };
-  redirect("/");
-}
-
 export async function requestPasswordReset(_: FormState, formData: FormData): Promise<FormState> {
   const email = str(formData, "email");
   if (!email) return { error: "Enter your email." };
