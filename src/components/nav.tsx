@@ -28,7 +28,7 @@ function Title({ text, emoji }: { text: string; emoji?: string | null }) {
         </span>
       )}
       {/* Barbie theme: a hot-pink script monogram of the name's first letter instead of the emoji. */}
-      <span aria-hidden className="barbie-only shrink-0 font-script text-[1.75rem] leading-none font-normal text-accent">
+      <span aria-hidden className="barbie-only monogram-sticker shrink-0 px-0.5 font-script text-[2rem] leading-none font-normal">
         {text.trim().charAt(0).toUpperCase() || "S"}
       </span>
       <span className="truncate">{text}</span>

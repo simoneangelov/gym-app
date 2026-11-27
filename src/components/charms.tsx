@@ -59,7 +59,7 @@ export function Charms({ initial = "S" }: { initial?: string }) {
           ) : c.kind === "sparkle" ? (
             <Sparkle size={c.size} />
           ) : (
-            <span className="font-script leading-none" style={{ fontSize: c.size * 1.4 }}>
+            <span className="monogram-sticker font-script leading-none" style={{ fontSize: c.size * 1.4 }}>
               {initial}
             </span>
           )}
