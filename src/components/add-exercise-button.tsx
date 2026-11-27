@@ -24,7 +24,8 @@ export function AddExerciseButton({
   className?: string;
   /** A round ＋ icon button instead of "＋ Add exercise" text. */
   round?: boolean;
-  /** A full-width dashed accent box with a solid + (under the last exercise card). */
+  /** A full-width box with a thin dashed accent outline and accent text (under the last card):
+   * easy-going, between Add set (bold) and Finish workout (quiet). */
   outlined?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -57,20 +58,13 @@ export function AddExerciseButton({
         title="Add exercise"
         className={
           outlined
-            ? "mt-4 flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-accent/40 bg-accent/8 text-base font-bold text-accent transition hover:bg-accent/12 active:scale-[0.99] active:bg-accent/15"
+            ? "mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-accent/35 text-sm font-semibold text-accent/85 transition hover:border-accent/60 hover:bg-accent/8 hover:text-accent active:scale-[0.99]"
             : `${
                 round ? "grid h-14 w-14 shrink-0 place-items-center" : "inline-flex h-11 items-center gap-1.5 px-4 text-sm font-bold"
               } rounded-full transition active:scale-95 ${className}`
         }
       >
-        {outlined ? (
-          // A small solid accent circle with the +, so adding an exercise feels like an invitation.
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-zinc-950 shadow-sm">
-            <PlusIcon className="h-4 w-4" strokeWidth={3} />
-          </span>
-        ) : (
-          <PlusIcon className={round ? "h-7 w-7" : "h-5 w-5"} strokeWidth={2.5} />
-        )}
+        <PlusIcon className={round ? "h-7 w-7" : outlined ? "h-4 w-4" : "h-5 w-5"} strokeWidth={2.5} />
         {!round && "Add exercise"}
       </button>
 
