@@ -70,7 +70,7 @@ export function TabBarLinks({ readOnly = false, types = [] }: { readOnly?: boole
         aria-label="Main"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-safe pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:hidden"
       >
-        <div className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-[1fr_1fr_4.75rem_1fr_1fr] items-center px-1 rounded-[1.75rem] border border-zinc-800 bg-zinc-900/85 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.3)] backdrop-blur-xl">
+        <div className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-[1fr_1fr_4.75rem_1fr_1fr] items-center px-1 rounded-[1.75rem] border border-zinc-800 bg-zinc-900 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.3)]">
           {left.map((l) => (
             <TabLink key={l.href} {...l} active={l.match(path)} />
           ))}

@@ -140,14 +140,10 @@ summary::-webkit-details-marker {
 @keyframes live-glow {
   0%,
   100% {
-    box-shadow:
-      0 0 0 1px color-mix(in oklab, var(--color-accent) 50%, transparent),
-      0 12px 36px -12px var(--color-accent);
+    opacity: 0.35;
   }
   50% {
-    box-shadow:
-      0 0 0 3px color-mix(in oklab, var(--color-accent) 35%, transparent),
-      0 16px 56px -8px var(--color-accent);
+    opacity: 1;
   }
 }
 
