@@ -9,10 +9,13 @@ import { SplitEditor } from "./split-editor";
 // The signed-in user's own settings, read per request.
 export const instant = false;
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <section className="card space-y-3 p-4">
-      <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">{title}</h2>
+      <div>
+        <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-sm text-zinc-400">{subtitle}</p>}
+      </div>
       {children}
     </section>
   );
@@ -71,6 +74,7 @@ export default async function SettingsPage() {
   }
 
   const [profile, types] = await Promise.all([getProfile(), getWorkoutTypes()]);
+  const splitTotal = types.reduce((n, t) => n + t.per_week, 0);
 
   return (
     <div className="space-y-4">
@@ -80,7 +84,14 @@ export default async function SettingsPage() {
         <NameForm name={profile.displayName} />
       </Section>
 
-      <Section title="Your split">
+      <Section
+        title="Your split"
+        subtitle={
+          types.length
+            ? `${splitTotal} workout${splitTotal === 1 ? "" : "s"} a week`
+            : "The workouts you do each week. The + button lets you pick one."
+        }
+      >
         <SplitEditor types={types} />
       </Section>
 

@@ -89,3 +89,16 @@ export const CalendarIcon = (p: P) => (
     <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
   </svg>
 );
+
+export const PencilIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M17 3a2.85 2.85 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+    <path d="m15 5 4 4" />
+  </svg>
+);
+
+export const TrashIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
+  </svg>
+);
