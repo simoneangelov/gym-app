@@ -152,7 +152,10 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     <AddExerciseButton
       workoutId={workout.id}
       exercises={exerciseChoices}
-      className={live ? "bg-zinc-950/15 text-zinc-950 hover:bg-zinc-950/25" : "bg-accent text-zinc-950"}
+      round={live}
+      className={
+        live ? "bg-zinc-950 text-accent shadow-lg shadow-black/20 hover:brightness-110" : "bg-accent text-zinc-950"
+      }
     />
   );
 

@@ -104,7 +104,7 @@ export function LiveHero({
   showTimer,
   action,
 }: {
-  /** Shown at the bottom of the banner, e.g. the Add exercise button. */
+  /** Shown at the right of the name, e.g. the round Add exercise button. */
   action?: React.ReactNode;
   id: string;
   /** False for visitors: no edit button. */
@@ -139,18 +139,23 @@ export function LiveHero({
           )}
         </div>
         <LiveBadge label="Live workout" />
-        <h1 className="mt-2 text-3xl leading-tight font-black tracking-tight break-words">{name}</h1>
-        <p className="text-sm font-medium opacity-80">
-          {formatDate(date)}
-          {showTimer && (
-            <>
-              {" · "}
-              <LiveTimer since={startedAt} />
-            </>
-          )}
-        </p>
+        {/* Name and date on the left, the action (Add exercise ＋) on the right of the same row. */}
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-3xl leading-tight font-black tracking-tight break-words">{name}</h1>
+            <p className="text-sm font-medium opacity-80">
+              {formatDate(date)}
+              {showTimer && (
+                <>
+                  {" · "}
+                  <LiveTimer since={startedAt} />
+                </>
+              )}
+            </p>
+          </div>
+          {action}
+        </div>
         {notes && <p className="mt-3 whitespace-pre-wrap text-sm opacity-90">{notes}</p>}
-        {action && <div className="mt-4">{action}</div>}
       </div>
     </section>
   );

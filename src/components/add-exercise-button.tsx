@@ -15,11 +15,14 @@ export function AddExerciseButton({
   workoutId,
   exercises,
   className = "",
+  round = false,
 }: {
   workoutId: string;
   exercises: ExerciseChoice[];
   /** Styles for the button itself. */
   className?: string;
+  /** A round ＋ icon button (in the live banner) instead of "＋ Add exercise" text. */
+  round?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // Bumped on each open so the picker starts fresh (empty search, list view).
@@ -47,9 +50,14 @@ export function AddExerciseButton({
           setError(null);
           dialog.current?.showModal();
         }}
-        className={`inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition active:scale-95 ${className}`}
+        aria-label="Add exercise"
+        title="Add exercise"
+        className={`${
+          round ? "grid h-14 w-14 shrink-0 place-items-center" : "inline-flex h-11 items-center gap-1.5 px-4 text-sm font-bold"
+        } rounded-full transition active:scale-95 ${className}`}
       >
-        <PlusIcon className="h-5 w-5" strokeWidth={2.5} /> Add exercise
+        <PlusIcon className={round ? "h-7 w-7" : "h-5 w-5"} strokeWidth={2.5} />
+        {!round && "Add exercise"}
       </button>
 
       <dialog
