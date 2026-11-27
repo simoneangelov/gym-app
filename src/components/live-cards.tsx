@@ -102,7 +102,10 @@ export function LiveHero({
   startedAt,
   notes,
   showTimer,
+  action,
 }: {
+  /** Shown at the bottom of the banner, e.g. the Add exercise button. */
+  action?: React.ReactNode;
   id: string;
   /** False for visitors: no edit button. */
   editable: boolean;
@@ -147,6 +150,7 @@ export function LiveHero({
           )}
         </p>
         {notes && <p className="mt-3 whitespace-pre-wrap text-sm opacity-90">{notes}</p>}
+        {action && <div className="mt-4">{action}</div>}
       </div>
     </section>
   );

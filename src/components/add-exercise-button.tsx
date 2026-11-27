@@ -23,11 +23,20 @@ const searchText = (e: ExerciseChoice) =>
   isEquipment(e.equipment) ? `${e.name} ${EQUIPMENT_LABELS[e.equipment]}` : e.name;
 
 /**
- * Round ＋ that adds one exercise to the workout: pick one of yours (most recently used first,
+ * "＋ Add exercise" button (in the workout's header) that adds one exercise to the workout: pick one of yours (most recently used first,
  * filterable by equipment), or create a new one with its equipment. It's added right away as
  * an empty card to log sets in.
  */
-export function AddExerciseButton({ workoutId, exercises }: { workoutId: string; exercises: ExerciseChoice[] }) {
+export function AddExerciseButton({
+  workoutId,
+  exercises,
+  className = "",
+}: {
+  workoutId: string;
+  exercises: ExerciseChoice[];
+  /** Styles for the "＋ Add exercise" button, which sits in the workout's header. */
+  className?: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Equipment | null>(null);
@@ -74,19 +83,13 @@ export function AddExerciseButton({ workoutId, exercises }: { workoutId: string;
 
   return (
     <>
-      <div className="flex flex-col items-center gap-1.5 py-2">
-        <button
-          type="button"
-          onClick={open}
-          aria-label="Add exercise"
-          className="grid h-16 w-16 place-items-center rounded-full bg-accent text-zinc-950 shadow-lg shadow-accent/40 transition active:scale-95"
-        >
-          <PlusIcon className="h-8 w-8" strokeWidth={2.5} />
-        </button>
-        <span aria-hidden className="text-sm font-medium text-zinc-400">
-          Add exercise
-        </span>
-      </div>
+      <button
+        type="button"
+        onClick={open}
+        className={`inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition active:scale-95 ${className}`}
+      >
+        <PlusIcon className="h-5 w-5" strokeWidth={2.5} /> Add exercise
+      </button>
 
       <dialog
         ref={dialog}

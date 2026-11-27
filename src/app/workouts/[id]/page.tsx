@@ -145,6 +145,15 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     </form>
   );
 
+  // "＋ Add exercise" lives in the header: on the live banner, or under a finished workout's title.
+  const addExercise = isVisitor ? null : (
+    <AddExerciseButton
+      workoutId={workout.id}
+      exercises={exerciseChoices}
+      className={live ? "bg-zinc-950/15 text-zinc-950 hover:bg-zinc-950/25" : "bg-accent text-zinc-950"}
+    />
+  );
+
   const liveHero = (
     <LiveHero
       id={workout.id}
@@ -154,6 +163,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       startedAt={workout.created_at}
       notes={workout.notes}
       showTimer={showTimer}
+      action={addExercise}
     />
   );
 
@@ -286,13 +296,16 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       ) : isVisitor ? (
         heading
       ) : (
-        <details className="group">
-          <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
-            {heading}
-            <span className="btn-ghost shrink-0 px-4 group-open:hidden">Edit</span>
-          </summary>
-          {editForm}
-        </details>
+        <div className="space-y-3">
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
+              {heading}
+              <span className="btn-ghost shrink-0 px-4 group-open:hidden">Edit</span>
+            </summary>
+            {editForm}
+          </details>
+          {addExercise}
+        </div>
       )}
 
       {isVisitor && blocks.size === 0 && (
@@ -313,7 +326,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         ),
       )}
 
-      {!isVisitor && <AddExerciseButton workoutId={workout.id} exercises={exerciseChoices} />}
       {/* Finishing is the quiet bar pinned at the bottom; deleting is on the workout's card in Recent. */}
       {live && !isVisitor && <FinishBar id={workout.id} />}
     </div>
