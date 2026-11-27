@@ -190,7 +190,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       <Removable key={exId}>
       <CollapsibleCard
         // Styled after the live banner: a small tracked label (the equipment) over a heavy name.
-        className={`rounded-2xl border border-zinc-800/80 bg-zinc-900 px-4 pt-3.5 pb-2 ${
+        className={`rounded-2xl border border-zinc-800/80 bg-zinc-900 px-4 pt-4 pb-2 ${
           live ? "shadow-[0_8px_24px_-18px_var(--color-accent)]" : ""
         }`}
         title={
@@ -233,7 +233,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             </span>
           </p>
         )}
-        <ol className="mt-2 divide-y divide-zinc-800/60 border-t border-zinc-800/60">
+        <ol className="mt-3 space-y-1">
           {block.sets.map((s, i) => (
             <Removable key={s.id}>
             <SetRow
@@ -252,7 +252,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
           ))}
         </ol>
         {!isVisitor && (
-          <div className={block.sets.length ? "border-t border-zinc-800/60 pt-1" : "pt-1"}>
+          <div className={block.sets.length ? "mt-1" : "mt-2"}>
             <AddSetButton
               // A fresh button after each new set, so its hints update and it starts closed.
               key={block.sets.length}
