@@ -152,16 +152,9 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     </form>
   );
 
-  // "＋ Add exercise" lives in the header: on the live banner, or under a finished workout's title.
+  // "＋ Add exercise": a dashed box under the last exercise card, like a superset's Add set.
   const addExercise = isVisitor ? null : (
-    <AddExerciseButton
-      workoutId={workout.id}
-      exercises={exerciseChoices}
-      round={live}
-      className={
-        live ? "bg-zinc-950 text-accent shadow-lg shadow-black/20 hover:brightness-110" : "bg-accent text-zinc-950"
-      }
-    />
+    <AddExerciseButton workoutId={workout.id} exercises={exerciseChoices} outlined />
   );
 
   const liveHero = (
@@ -173,7 +166,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       startedAt={workout.created_at}
       notes={workout.notes}
       showTimer={showTimer}
-      action={addExercise}
     />
   );
 
@@ -494,7 +486,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             </summary>
             {editForm}
           </details>
-          {addExercise}
         </div>
       )}
 
@@ -509,6 +500,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
           renderCard(run.ids[0])
         ),
       )}
+
+      {addExercise}
 
       {/* Finishing is the quiet button at the end of the page; deleting is on the workout's card in Recent. */}
       {live && !isVisitor && <FinishBar id={workout.id} />}

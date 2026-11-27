@@ -16,13 +16,16 @@ export function AddExerciseButton({
   exercises,
   className = "",
   round = false,
+  outlined = false,
 }: {
   workoutId: string;
   exercises: ExerciseChoice[];
   /** Styles for the button itself. */
   className?: string;
-  /** A round ＋ icon button (in the live banner) instead of "＋ Add exercise" text. */
+  /** A round ＋ icon button instead of "＋ Add exercise" text. */
   round?: boolean;
+  /** A light dashed full-width box (under the last exercise card), like a superset's Add set. */
+  outlined?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // Bumped on each open so the picker starts fresh (empty search, list view).
@@ -52,11 +55,15 @@ export function AddExerciseButton({
         }}
         aria-label="Add exercise"
         title="Add exercise"
-        className={`${
-          round ? "grid h-14 w-14 shrink-0 place-items-center" : "inline-flex h-11 items-center gap-1.5 px-4 text-sm font-bold"
-        } rounded-full transition active:scale-95 ${className}`}
+        className={
+          outlined
+            ? "flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-700/70 text-sm font-semibold text-zinc-500 transition hover:border-accent/50 hover:text-accent active:bg-zinc-800/30"
+            : `${
+                round ? "grid h-14 w-14 shrink-0 place-items-center" : "inline-flex h-11 items-center gap-1.5 px-4 text-sm font-bold"
+              } rounded-full transition active:scale-95 ${className}`
+        }
       >
-        <PlusIcon className={round ? "h-7 w-7" : "h-5 w-5"} strokeWidth={2.5} />
+        <PlusIcon className={round ? "h-7 w-7" : outlined ? "h-4 w-4" : "h-5 w-5"} strokeWidth={2.5} />
         {!round && "Add exercise"}
       </button>
 
