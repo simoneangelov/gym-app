@@ -413,14 +413,16 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                         exercise={p.block.name}
                         exerciseId={p.id}
                         {...hintsFor(p.id)}
-                        label={
+                        label="Add"
+                        // Equipment and name at the end, like the logged rows.
+                        trailing={
                           <>
-                            Add {p.block.name}
                             {isEquipment(p.block.equipment) && (
-                              <span className="rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] leading-none font-bold uppercase tracking-[0.12em]">
+                              <span className="shrink-0 rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] leading-none font-bold uppercase tracking-[0.12em]">
                                 {EQUIPMENT_LABELS[p.block.equipment]}
                               </span>
                             )}
+                            <span className="truncate">{p.block.name}</span>
                           </>
                         }
                         tone="text-current"

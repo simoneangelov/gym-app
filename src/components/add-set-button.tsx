@@ -19,6 +19,7 @@ export function AddSetButton({
   hintWeight,
   compact = false,
   label,
+  trailing,
   tone = "text-accent",
 }: {
   workoutId: string;
@@ -32,6 +33,8 @@ export function AddSetButton({
   compact?: boolean;
   /** The button's text when compact (default "Add"). */
   label?: React.ReactNode;
+  /** Shown at the end of the button, e.g. which superset exercise the slot is for. */
+  trailing?: React.ReactNode;
   /** Text color class, e.g. a superset exercise's color. */
   tone?: string;
 }) {
@@ -59,6 +62,7 @@ export function AddSetButton({
     >
       <PlusIcon className="h-4 w-4" strokeWidth={2.5} />
       {compact ? (label ?? "Add") : "Add set"}
+      {trailing && <span className="ml-auto flex min-w-0 items-center gap-1.5 text-xs font-normal">{trailing}</span>}
     </button>
   );
 }
