@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, TabBar } from "@/components/nav";
 import { DEFAULT_THEME, themeInitScript } from "@/lib/theme";
 import "./globals.css";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full font-sans">
+        <AuthLinkHandler />
         <Nav />
         <main className="mx-auto w-full max-w-xl px-safe pt-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.5rem)] sm:pb-24">
           {children}

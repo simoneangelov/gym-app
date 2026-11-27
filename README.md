@@ -24,13 +24,9 @@ Checks: `npm run lint`, `npm test` (Vitest) and `npm run build`. The same three 
 
 ### Invite-only sign-up
 
-The app has no public sign-up. In Supabase, turn off **Authentication → Sign In / Providers → Allow new users to sign up**, then add people with **Authentication → Users → Invite user**. Set the **Invite user** email template's link to:
+The app has no public sign-up: **Authentication → Sign In / Providers → Allow new users to sign up** is off in Supabase. Add people with **Authentication → Users → Invite user**.
 
-```
-{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite
-```
-
-The invite signs the new member in and takes them to choose a password.
+Supabase's default invite email links to the Site URL with the session in the URL fragment (`#access_token=…&type=invite`); `AuthLinkHandler` (in the root layout) saves that session and sends the new member to choose a password. With custom SMTP set up, the invite template can instead link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`, which `/auth/confirm` also handles.
 
 ## Deploying to Vercel
 
