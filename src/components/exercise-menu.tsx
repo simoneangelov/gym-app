@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { addSet, removeExerciseFromWorkout } from "@/app/actions";
-import { dropSetWeight, type WeightUnit } from "@/lib/units";
+import { removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
-import { DropSetIcon, LinkIcon, PencilIcon, TrashIcon } from "./icons";
+import { LinkIcon, PencilIcon, TrashIcon } from "./icons";
 import { SupersetDialog, type SupersetProps } from "./superset-button";
 
 function DotsIcon(p: React.SVGProps<SVGSVGElement>) {
@@ -18,21 +17,16 @@ function DotsIcon(p: React.SVGProps<SVGSVGElement>) {
 }
 
 /**
- * The ⋯ menu on an exercise card: Edit exercise, Add drop set, Superset with…, and Remove
- * from workout (which asks first).
+ * The ⋯ menu on an exercise card: Edit exercise, Superset with…, and Remove from workout
+ * (which asks first). Drop sets are added from a set's editor instead.
  */
 export function ExerciseMenu({
-  unit,
-  last,
   setCount,
   equipment,
   ...superset
 }: SupersetProps & {
   /** The exercise's equipment, for Edit exercise. */
   equipment: string | null;
-  unit: WeightUnit;
-  /** The last set logged for this exercise, weight in the user's unit (for the drop set). */
-  last: { weight: number; reps: number } | null;
   setCount: number;
 }) {
   const { workoutId, exerciseId, exerciseName } = superset;
@@ -55,21 +49,6 @@ export function ExerciseMenu({
       document.removeEventListener("keydown", esc);
     };
   }, [menu]);
-
-  const addDropSet = () => {
-    if (!last) return;
-    setMenu(false);
-    const fd = new FormData();
-    fd.set("workout_id", workoutId);
-    fd.set("exercise", exerciseName);
-    fd.set("exercise_id", exerciseId);
-    fd.set("reps", String(last.reps));
-    fd.set("weight", String(dropSetWeight(last.weight, unit)));
-    fd.set("set_type", "drop");
-    start(async () => {
-      await addSet(undefined, fd);
-    });
-  };
 
   const item =
     "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition hover:bg-zinc-800 active:bg-zinc-800 disabled:opacity-40";
@@ -105,10 +84,6 @@ export function ExerciseMenu({
           >
             <PencilIcon className="h-[18px] w-[18px] text-zinc-400" />
             Edit exercise
-          </button>
-          <button type="button" role="menuitem" className={item} onClick={addDropSet} disabled={!last}>
-            <DropSetIcon className="h-[18px] w-[18px] text-zinc-400" />
-            Add drop set
           </button>
           <button
             type="button"

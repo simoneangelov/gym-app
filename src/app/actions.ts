@@ -252,9 +252,41 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
 
   // Normal sets leave set_type to its column default; warm-up, drop and failure sets say so.
   const setType = str(formData, "set_type");
-  const rows = buildSetRows(workoutId, exerciseId, input).map((r) =>
-    isSetType(setType) && setType !== "normal" ? { ...r, set_type: setType } : r,
-  );
+
+  // A drop set added from a set's editor goes right after that set (sets are ordered by
+  // created_at), between it and whatever was logged next. Otherwise it's the newest set.
+  let createdAt: string | undefined;
+  const afterId = str(formData, "after_set_id");
+  if (afterId) {
+    const { data: after } = await supabase
+      .from("workout_sets")
+      .select("created_at")
+      .eq("id", afterId)
+      .eq("workout_id", workoutId)
+      .maybeSingle();
+    if (after) {
+      const { data: next } = await supabase
+        .from("workout_sets")
+        .select("created_at")
+        .eq("workout_id", workoutId)
+        .gt("created_at", after.created_at)
+        .order("created_at")
+        .limit(1)
+        .maybeSingle();
+      const a = Date.parse(after.created_at);
+      const b = next ? Date.parse(next.created_at) : NaN;
+      // Halfway between the two (they're normally seconds apart); with nothing after it, now.
+      if (Number.isFinite(a) && Number.isFinite(b) && b - a >= 2) {
+        createdAt = new Date(Math.floor((a + b) / 2)).toISOString();
+      }
+    }
+  }
+
+  const rows = buildSetRows(workoutId, exerciseId, input).map((r) => ({
+    ...r,
+    ...(isSetType(setType) && setType !== "normal" ? { set_type: setType } : {}),
+    ...(createdAt ? { created_at: createdAt } : {}),
+  }));
   const { error } = await supabase.from("workout_sets").insert(rows);
   if (error) return { error: error.message };
 

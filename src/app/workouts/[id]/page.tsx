@@ -203,8 +203,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               exerciseId={exId}
               exerciseName={block.name}
               equipment={block.equipment}
-              unit={unit}
-              last={last ? { weight: toUnit(last.weight, unit), reps: last.reps } : null}
               setCount={block.sets.length}
               inSuperset={supersetOf.has(exId)}
               inWorkout={[...blocks]
@@ -234,6 +232,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               key={s.id}
               id={s.id}
               workoutId={workout.id}
+              exercise={block.name}
+              exerciseId={exId}
               badge={badges[i]}
               setType={s.set_type}
               reps={s.reps}

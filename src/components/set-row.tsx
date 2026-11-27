@@ -1,18 +1,21 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { deleteSet, updateSet } from "@/app/actions";
+import { useRef, useState, useTransition } from "react";
+import { addSet, deleteSet, updateSet } from "@/app/actions";
 import { formatWeight } from "@/lib/format";
 import { isSetType, SET_TYPE_LABELS } from "@/lib/sets";
-import type { WeightUnit } from "@/lib/units";
+import { dropSetWeight, type WeightUnit } from "@/lib/units";
 import { WeightTimesReps } from "./number-field";
-import { CheckIcon, PencilIcon, TrashIcon } from "./icons";
+import { CheckIcon, DropSetIcon, PencilIcon, TrashIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 import { useAutoSubmit } from "./use-auto-submit";
 
 type Props = {
   id: string;
   workoutId: string;
+  /** The exercise's name and id, for adding a drop set after this set. */
+  exercise: string;
+  exerciseId: string;
   /** "1", "2"… for working sets, "W" for a warm-up, "D" for a drop set (see setBadges). */
   badge: string;
   /** normal | warmup | drop | failure */
@@ -26,11 +29,23 @@ type Props = {
 };
 
 /**
- * One logged set. Tap it to edit weight, reps and set type in place, or delete it.
+ * One logged set. Tap it to edit weight and reps in place, add a drop set right after it,
+ * or delete it.
  * Warm-ups show "W"; drop sets show "D" and sit indented under the set before them;
  * sets taken to failure get a small "F" mark.
  */
-export function SetRow({ id, workoutId, badge: label, setType, reps, weight, unit, readOnly = false }: Props) {
+export function SetRow({
+  id,
+  workoutId,
+  exercise,
+  exerciseId,
+  badge: label,
+  setType,
+  reps,
+  weight,
+  unit,
+  readOnly = false,
+}: Props) {
   const type = isSetType(setType) ? setType : "normal";
   const typeName = type === "normal" ? `Set ${label}` : type === "failure" ? `Set ${label} (to failure)` : SET_TYPE_LABELS[type];
   const [editing, setEditing] = useState(false);
@@ -38,6 +53,8 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const [dropping, startDrop] = useTransition();
+  const form = useRef<HTMLFormElement>(null);
   const autoSave = useAutoSubmit((data) =>
     start(async () => {
       const result = await updateSet(undefined, data);
@@ -64,6 +81,26 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
       )}
     </span>
   );
+  // A drop set right after this one: about 20% lighter, same reps (from what's in the boxes now).
+  const addDropSet = () => {
+    const current = form.current ? new FormData(form.current) : null;
+    const w = Number(current?.get("weight") || weight);
+    const r = Number(current?.get("reps") || reps);
+    const fd = new FormData();
+    fd.set("workout_id", workoutId);
+    fd.set("exercise", exercise);
+    fd.set("exercise_id", exerciseId);
+    fd.set("after_set_id", id);
+    fd.set("set_type", "drop");
+    fd.set("weight", String(dropSetWeight(w, unit)));
+    fd.set("reps", String(r));
+    startDrop(async () => {
+      const result = await addSet(undefined, fd);
+      if (result?.error) setError(result.error);
+      else setEditing(false);
+    });
+  };
+
   // Drop sets hang off the set before them.
   const indent = type === "drop" ? "pl-6" : "";
 
@@ -78,6 +115,17 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
             {pending ? "Saving…" : saved && !error ? "Saved" : ""}
           </span>
           <span className="flex-1" />
+          <button
+            type="button"
+            onClick={addDropSet}
+            disabled={dropping}
+            aria-label="Add drop set after this set"
+            className={`grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-accent active:scale-95 ${
+              dropping ? "animate-pulse" : ""
+            }`}
+          >
+            <DropSetIcon className="h-[18px] w-[18px]" />
+          </button>
           <form action={deleteSet}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="workout_id" value={workoutId} />
@@ -99,6 +147,7 @@ export function SetRow({ id, workoutId, badge: label, setType, reps, weight, uni
           </button>
         </div>
         <form
+          ref={form}
           onInput={(e) => {
             setSaved(false);
             autoSave(e);
