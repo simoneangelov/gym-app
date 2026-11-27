@@ -1,11 +1,12 @@
 import { Monogram } from "./monogram";
 
 /**
- * Floating charms for the Barbie theme: hearts, sparkles and "S" monogram stickers drifting
+ * Floating charms for the Barbie theme: "S" monogram stickers and sparkles drifting
  * up the screen. Hidden by CSS unless data-theme="pink" (and for reduced motion); it never
  * takes taps and only animates transform, like the Christmas snow.
  */
-const KINDS = ["heart", "sparkle", "monogram"] as const;
+// Mostly monograms, with a few sparkles between them.
+const KINDS = ["monogram", "sparkle", "monogram"] as const;
 
 const CHARMS = Array.from({ length: 18 }, (_, i) => {
   const r = (n: number) => {
@@ -22,14 +23,6 @@ const CHARMS = Array.from({ length: 18 }, (_, i) => {
     opacity: 0.18 + r(6) * 0.3,
   };
 });
-
-function Heart({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 5 6.6 5c2.1 0 3.6 1.2 4.4 2.6.8-1.4 2.3-2.6 4.4-2.6 3.6 0 5.7 3.6 4.2 6.9C19.5 16.4 12 21 12 21z" />
-    </svg>
-  );
-}
 
 function Sparkle({ size }: { size: number }) {
   return (
@@ -56,9 +49,7 @@ export function Charms({ initial = "S" }: { initial?: string }) {
             } as React.CSSProperties
           }
         >
-          {c.kind === "heart" ? (
-            <Heart size={c.size} />
-          ) : c.kind === "sparkle" ? (
+          {c.kind === "sparkle" ? (
             <Sparkle size={c.size} />
           ) : (
             <Monogram letter={initial} size={c.size * 1.3} sparkle={false} />

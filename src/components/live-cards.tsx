@@ -5,6 +5,7 @@ import { ChevronLeftIcon } from "./icons";
 import { LiveBadge } from "./live-badge";
 import { SubmitButton } from "./submit-button";
 import { LiveTimer } from "./live-timer";
+import { Monogram } from "./monogram";
 
 /**
  * Decorative light: a soft blob and a sheen that sweeps across, on an accent-colored card.
@@ -90,6 +91,10 @@ export function LiveHero({
       className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]"
     >
       <Glow />
+      {/* Barbie theme: a big faint monogram sticker on the banner. */}
+      <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
+        <Monogram letter="S" size={110} sparkle={false} />
+      </span>
       <div className="relative mx-auto max-w-xl px-safe">
         {/* Back on the left, edit on the right. */}
         <div className="-mx-2 flex h-11 items-center justify-between">

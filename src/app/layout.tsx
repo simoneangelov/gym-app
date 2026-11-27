@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Lobster } from "next/font/google";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, TabBar } from "@/components/nav";
 import { Charms } from "@/components/charms";
+import { MonogramPattern } from "@/components/monogram-pattern";
 import { Snow } from "@/components/snow";
 import { DEFAULT_THEME, themeInitScript } from "@/lib/theme";
 import "./globals.css";
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <TabBar />
         <Snow />
+        <MonogramPattern />
         <Charms />
       </body>
     </html>
