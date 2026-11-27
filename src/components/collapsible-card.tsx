@@ -10,6 +10,7 @@ import { ChevronDownIcon } from "./icons";
 export function CollapsibleCard({
   title,
   subtitle,
+  collapsedSubtitle,
   current,
   actions,
   className = "",
@@ -18,6 +19,8 @@ export function CollapsibleCard({
   title: React.ReactNode;
   /** Under the header row, e.g. the exercise's description; shown even when collapsed. */
   subtitle?: React.ReactNode;
+  /** Under the header row only while folded, e.g. which exercises a superset holds. */
+  collapsedSubtitle?: React.ReactNode;
   /**
    * Live workouts: whether this is the exercise you're on now (the bottom one). Earlier
    * exercises start folded, and the current one folds itself when a newer exercise is added.
@@ -59,6 +62,7 @@ export function CollapsibleCard({
         {actions && <div className="-my-1 -mr-2 shrink-0">{actions}</div>}
       </div>
       {subtitle}
+      {!open && collapsedSubtitle}
       {open && children}
     </section>
   );

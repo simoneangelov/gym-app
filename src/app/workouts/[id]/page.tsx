@@ -311,8 +311,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
   /**
    * A superset (2), triset (3) or giant set (4+) as one card. Each exercise has a color: a
-   * swatch next to its name in the key at the top, and a tinted strip behind each of its sets.
-   * Each set lists one strip per exercise, always in key order. An exercise that's behind gets
+   * tinted strip behind each of its sets, with its name at the end of the row. Each set lists
+   * one strip per exercise, always in the same order. An exercise that's behind gets
    * an "＋ Add" slot (dashed, in its color) in the round its next set will fill.
    */
   const renderSuperset = (run: { group: string; ids: string[] }) => {
@@ -350,20 +350,11 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             />
           )
         }
-        subtitle={
-          <ul className="mt-2 space-y-1">
-            {per.map((p, i) => (
-              <Removable key={p.id}>
-                <li className="flex min-h-9 items-center gap-2">
-                  <span aria-hidden className={`h-3 w-3 shrink-0 rounded-sm ${supersetColor(i).swatch}`} />
-                  {equipmentPill(p.block.equipment)}
-                  <span className="min-w-0 flex-1 truncate text-lg leading-tight font-black tracking-tight">
-                    {p.block.name}
-                  </span>
-                </li>
-              </Removable>
-            ))}
-          </ul>
+        // Folded, the card still says which exercises it holds.
+        collapsedSubtitle={
+          <p className="mt-1 truncate text-sm font-semibold text-zinc-400">
+            {per.map((p) => p.block.name).join(" · ")}
+          </p>
         }
         current={live ? isCurrent : undefined}
       >
@@ -395,6 +386,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                                 readOnly={isVisitor}
                                 // The set number is the round; only drop sets keep their "D".
                                 tag={set.set_type === "drop" ? undefined : null}
+                                note={p.block.name}
                               />
                             </Removable>
                           ))}
