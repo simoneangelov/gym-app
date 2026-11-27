@@ -7,6 +7,7 @@ import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetButton } from "@/components/add-set-button";
 import { DropSetButton } from "@/components/drop-set-button";
 import { EditExerciseButton } from "@/components/edit-exercise-button";
+import { CollapsibleCard } from "@/components/collapsible-card";
 import { EquipmentTag } from "@/components/equipment";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon, LinkIcon, TrashIcon } from "@/components/icons";
@@ -187,61 +188,71 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     const last = block.sets[block.sets.length - 1];
     const badges = setBadges(block.sets.map((x) => x.set_type));
     const prev = lastTime.get(exId);
+    const best = block.sets.reduce<SetRow | null>(
+      (b, x) => (!b || x.weight > b.weight || (x.weight === b.weight && x.reps > b.reps) ? x : b),
+      null,
+    );
+    const summary = block.sets.length
+      ? `${block.sets.length} set${block.sets.length === 1 ? "" : "s"} · best ${formatWeight(toUnit(best!.weight, unit))} ${unit} × ${best!.reps}`
+      : "No sets yet";
     return (
-      <section
+      <CollapsibleCard
         key={exId}
         className={`card p-4 ${live ? "border-l-4 border-l-accent shadow-[0_8px_30px_-12px_var(--color-accent)]" : ""}`}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold break-words">
+        summary={summary}
+        title={
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold break-words">
             {block.name}
             <EquipmentTag equipment={block.equipment} />
-          </h2>
-          {!isVisitor && (
-            // Icon actions grouped together at the right of the title.
-            <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-            <EditExerciseButton id={exId} name={block.name} equipment={block.equipment} />
-            <DropSetButton
-              workoutId={workout.id}
-              exercise={block.name}
-              exerciseId={exId}
-              unit={unit}
-              last={last ? { weight: toUnit(last.weight, unit), reps: last.reps } : null}
-            />
-            <SupersetButton
-              workoutId={workout.id}
-              exerciseId={exId}
-              exerciseName={block.name}
-              inSuperset={supersetOf.has(exId)}
-              inWorkout={[...blocks]
-                .filter(([id]) => id !== exId)
-                .map(([id, b]) => ({
-                  id,
-                  name: b.name,
-                  equipment: b.equipment,
-                  sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
-                }))}
-              library={exerciseChoices}
-            />
-            <form action={removeExerciseFromWorkout}>
-              <input type="hidden" name="workout_id" value={workout.id} />
-              <input type="hidden" name="exercise_id" value={exId} />
-              <SubmitButton
-                className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95"
-                confirmText={
-                  block.sets.length
-                    ? `Remove ${block.name} and its ${block.sets.length} set${block.sets.length === 1 ? "" : "s"} from this workout?`
-                    : `Remove ${block.name} from this workout?`
-                }
-                confirmLabel="Yes, remove"
-                aria-label={`Remove ${block.name} from this workout`}
-              >
-                <TrashIcon className="h-[18px] w-[18px]" />
-              </SubmitButton>
-            </form>
-            </div>
-          )}
-        </div>
+          </span>
+        }
+        actions={
+          !isVisitor && (
+              // Icon actions grouped together at the right of the title.
+              <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+              <EditExerciseButton id={exId} name={block.name} equipment={block.equipment} />
+              <DropSetButton
+                workoutId={workout.id}
+                exercise={block.name}
+                exerciseId={exId}
+                unit={unit}
+                last={last ? { weight: toUnit(last.weight, unit), reps: last.reps } : null}
+              />
+              <SupersetButton
+                workoutId={workout.id}
+                exerciseId={exId}
+                exerciseName={block.name}
+                inSuperset={supersetOf.has(exId)}
+                inWorkout={[...blocks]
+                  .filter(([id]) => id !== exId)
+                  .map(([id, b]) => ({
+                    id,
+                    name: b.name,
+                    equipment: b.equipment,
+                    sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
+                  }))}
+                library={exerciseChoices}
+              />
+              <form action={removeExerciseFromWorkout}>
+                <input type="hidden" name="workout_id" value={workout.id} />
+                <input type="hidden" name="exercise_id" value={exId} />
+                <SubmitButton
+                  className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95"
+                  confirmText={
+                    block.sets.length
+                      ? `Remove ${block.name} and its ${block.sets.length} set${block.sets.length === 1 ? "" : "s"} from this workout?`
+                      : `Remove ${block.name} from this workout?`
+                  }
+                  confirmLabel="Yes, remove"
+                  aria-label={`Remove ${block.name} from this workout`}
+                >
+                  <TrashIcon className="h-[18px] w-[18px]" />
+                </SubmitButton>
+              </form>
+              </div>
+          )
+        }
+      >
         {prev && (
           <p className="mt-0.5 text-xs text-zinc-500">
             Last time ({formatDate(prev.date)}):{" "}
@@ -284,7 +295,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             />
           </div>
         )}
-      </section>
+      </CollapsibleCard>
     );
   };
 
