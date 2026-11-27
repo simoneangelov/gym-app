@@ -183,6 +183,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             <EquipmentTag equipment={block.equipment} />
           </h2>
           {!isVisitor && (
+            // Icon actions grouped together at the right of the title.
+            <div className="-mr-1 flex shrink-0 items-center gap-1">
             <SupersetButton
               workoutId={workout.id}
               exerciseId={exId}
@@ -196,9 +198,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                   sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
                 }))}
             />
-          )}
-          {!isVisitor && (
-            <form action={removeExerciseFromWorkout} className="-mr-1">
+            <form action={removeExerciseFromWorkout}>
               <input type="hidden" name="workout_id" value={workout.id} />
               <input type="hidden" name="exercise_id" value={exId} />
               <SubmitButton
@@ -214,6 +214,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                 <TrashIcon className="h-[18px] w-[18px]" />
               </SubmitButton>
             </form>
+            </div>
           )}
         </div>
         {prev && (
