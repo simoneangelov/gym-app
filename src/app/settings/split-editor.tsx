@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { addWorkoutType, deleteWorkoutType, updateWorkoutType } from "@/app/actions";
-import { PencilIcon, TrashIcon } from "@/components/icons";
+import { PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import type { WorkoutType } from "@/lib/supabase/server";
 
@@ -25,47 +25,64 @@ function PerWeekSelect({ defaultValue }: { defaultValue: number }) {
   );
 }
 
+/** Name + times-per-week form, used both to edit a row and to fill in a new one. */
+function SplitRowForm({
+  type,
+  onDone,
+}: {
+  type?: WorkoutType;
+  onDone: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <li className="py-3">
+      <form
+        action={async (fd) => {
+          if (type) {
+            await updateWorkoutType(fd);
+            return onDone();
+          }
+          const result = await addWorkoutType(undefined, fd);
+          if (result?.error) setError(result.error);
+          else onDone();
+        }}
+        className="space-y-2"
+      >
+        {type && <input type="hidden" name="id" value={type.id} />}
+        <div className="flex gap-2">
+          <input
+            name="type_name"
+            defaultValue={type?.name}
+            placeholder="e.g. Lower body"
+            required
+            maxLength={40}
+            autoFocus
+            autoComplete="off"
+            autoCapitalize="words"
+            aria-label="Workout name"
+            className="field"
+          />
+          <PerWeekSelect defaultValue={type?.per_week ?? 1} />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={onDone} className="btn-ghost">
+            Cancel
+          </button>
+          <SubmitButton className="btn-primary" pendingText={type ? "Saving…" : "Adding…"}>
+            {type ? "Save" : "Add"}
+          </SubmitButton>
+        </div>
+        {error && <p className="text-sm text-amber-400">{error}</p>}
+      </form>
+    </li>
+  );
+}
+
 /** One workout in the split: name and times per week, with Edit (pencil) and Delete (trash). */
 function SplitRow({ type }: { type: WorkoutType }) {
   const [editing, setEditing] = useState(false);
-
-  if (editing) {
-    return (
-      <li className="py-3">
-        <form
-          action={async (fd) => {
-            await updateWorkoutType(fd);
-            setEditing(false);
-          }}
-          className="space-y-2"
-        >
-          <input type="hidden" name="id" value={type.id} />
-          <div className="flex gap-2">
-            <input
-              name="type_name"
-              defaultValue={type.name}
-              required
-              maxLength={40}
-              autoFocus
-              autoComplete="off"
-              autoCapitalize="words"
-              aria-label="Workout name"
-              className="field"
-            />
-            <PerWeekSelect defaultValue={type.per_week} />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setEditing(false)} className="btn-ghost">
-              Cancel
-            </button>
-            <SubmitButton className="btn-primary" pendingText="Saving…">
-              Save
-            </SubmitButton>
-          </div>
-        </form>
-      </li>
-    );
-  }
+  if (editing) return <SplitRowForm type={type} onDone={() => setEditing(false)} />;
 
   return (
     <li className="flex min-h-14 items-center gap-1">
@@ -95,47 +112,42 @@ function SplitRow({ type }: { type: WorkoutType }) {
   );
 }
 
-/** The training split: workout types and how many times a week each is planned. */
+/**
+ * The Settings card for the training split: header with the weekly total and a + button
+ * that adds a blank row at the bottom, then one row per workout type.
+ */
 export function SplitEditor({ types }: { types: WorkoutType[] }) {
-  const [state, action, pending] = useActionState(addWorkoutType, undefined);
-  const [name, setName] = useState("");
-  // Clear the box once an add succeeds (adjusting state during render, as React recommends).
-  const [seen, setSeen] = useState(state);
-  if (state !== seen) {
-    setSeen(state);
-    if (state?.message) setName("");
-  }
+  const [adding, setAdding] = useState(types.length === 0);
+  const total = types.reduce((n, t) => n + t.per_week, 0);
 
   return (
-    <div className="space-y-4">
-      {types.length > 0 && (
-        <ul className="divide-y divide-zinc-800/80">
+    <div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">Your split</h2>
+          <p className="mt-0.5 text-sm text-zinc-400">
+            {types.length ? `${total} workout${total === 1 ? "" : "s"} a week` : "The workouts you do each week"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          disabled={adding}
+          aria-label="Add a workout to your split"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-zinc-950 shadow-sm transition active:scale-95 disabled:opacity-40"
+        >
+          <PlusIcon className="h-5 w-5" strokeWidth={2.5} />
+        </button>
+      </div>
+
+      {(types.length > 0 || adding) && (
+        <ul className="mt-2 divide-y divide-zinc-800/80">
           {types.map((t) => (
             <SplitRow key={t.id} type={t} />
           ))}
+          {adding && <SplitRowForm onDone={() => setAdding(false)} />}
         </ul>
       )}
-
-      <form action={action} className="space-y-2">
-        <div className="flex gap-2">
-          <input
-            name="type_name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Lower body"
-            maxLength={40}
-            autoComplete="off"
-            autoCapitalize="words"
-            aria-label="Workout name"
-            className="field"
-          />
-          <PerWeekSelect defaultValue={1} />
-        </div>
-        <button className="btn-primary w-full" disabled={pending || !name.trim()}>
-          {pending ? "Adding…" : "Add to split"}
-        </button>
-        {state?.error && <p className="text-sm text-amber-400">{state.error}</p>}
-      </form>
     </div>
   );
 }

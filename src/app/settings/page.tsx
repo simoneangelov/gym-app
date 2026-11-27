@@ -74,7 +74,6 @@ export default async function SettingsPage() {
   }
 
   const [profile, types] = await Promise.all([getProfile(), getWorkoutTypes()]);
-  const splitTotal = types.reduce((n, t) => n + t.per_week, 0);
 
   return (
     <div className="space-y-4">
@@ -84,16 +83,9 @@ export default async function SettingsPage() {
         <NameForm name={profile.displayName} />
       </Section>
 
-      <Section
-        title="Your split"
-        subtitle={
-          types.length
-            ? `${splitTotal} workout${splitTotal === 1 ? "" : "s"} a week`
-            : "The workouts you do each week. The + button lets you pick one."
-        }
-      >
+      <section className="card p-4">
         <SplitEditor types={types} />
-      </Section>
+      </section>
 
       <Section title="Weights">
         <form action={setWeightUnit} className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 p-1" aria-label="Weight unit">
