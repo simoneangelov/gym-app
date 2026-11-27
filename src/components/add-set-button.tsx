@@ -111,7 +111,7 @@ export function AddSetButton({
       aria-label={`Add a set of ${exercise}`}
       className={
         outlined
-          ? "flex h-11 w-full items-center gap-2 rounded-lg border border-dashed border-zinc-700/70 px-3 text-sm font-semibold text-zinc-500 transition hover:border-accent/50 hover:text-accent active:bg-zinc-800/30"
+          ? "flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-700/70 px-3 text-sm font-semibold text-zinc-500 transition hover:border-accent/50 hover:text-accent active:bg-zinc-800/30"
           : `-mx-2 flex h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-sm font-semibold transition hover:bg-zinc-800/30 active:bg-zinc-800/50 ${tone}`
       }
     >
