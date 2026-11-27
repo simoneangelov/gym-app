@@ -204,12 +204,8 @@ export async function addExerciseToWorkout(_: FormState, formData: FormData): Pr
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
     const equipment = str(formData, "equipment");
-    const found = await findOrCreateExercise(
-      supabase,
-      name,
-      isEquipment(equipment) ? equipment : null,
-      descriptionFrom(formData),
-    );
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
     if ("error" in found) return { error: found.error };
     exerciseId = found.id;
   }
@@ -393,12 +389,8 @@ export async function supersetWith(_: FormState, formData: FormData): Promise<Fo
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
     const equipment = str(formData, "equipment");
-    const found = await findOrCreateExercise(
-      supabase,
-      name,
-      isEquipment(equipment) ? equipment : null,
-      descriptionFrom(formData),
-    );
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
     if ("error" in found) return { error: found.error };
     other = found.id;
   }
@@ -607,11 +599,13 @@ export async function renameExercise(_: FormState, formData: FormData): Promise<
   const name = normalizeExerciseName(str(formData, "exercise_name"));
   if (!name) return { error: "Name can't be empty." };
   const equipment = str(formData, "equipment");
+  // Every exercise has equipment ("other" when none of the listed ones fit).
+  if (formData.has("equipment") && !isEquipment(equipment)) return { error: "Choose the equipment." };
   const { error } = await supabase
     .from("exercises")
     .update({
       name,
-      ...(formData.has("equipment") ? { equipment: isEquipment(equipment) ? equipment : null } : {}),
+      ...(isEquipment(equipment) ? { equipment } : {}),
       ...(formData.has("description") ? { description: descriptionFrom(formData) } : {}),
     })
     .eq("id", str(formData, "id"));
