@@ -82,13 +82,23 @@ export function LiveHero({
   /** Where the back link goes; none on the Today tab, which is this workout. */
   backHref?: string;
 }) {
+  const editButton = editable && (
+    <EditWorkoutDialog
+      id={id}
+      name={name}
+      date={date}
+      notes={notes ?? null}
+      className="bg-zinc-950/15 hover:bg-zinc-950/25"
+    />
+  );
+
   return (
     // Bleeds out of the page's side and top padding to span the whole screen width. On this
     // page the site header is hidden (see [data-live-hero] in globals.css), so the banner is
     // the top of the screen and pads itself past the notch.
     <section
       data-live-hero
-      className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]"
+      className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]"
     >
       <Glow />
       {/* Barbie theme: a big faint monogram sticker on the banner. */}
@@ -96,33 +106,27 @@ export function LiveHero({
         <Monogram letter="S" size={110} sparkle={false} />
       </span>
       <div className="relative mx-auto max-w-xl px-safe">
-        {/* Back on the left, edit on the right. */}
-        <div className="-mx-2 flex h-11 items-center justify-between">
-          {backHref ? (
+        {/* Opened from History: back on the left, edit on the right, on their own row. */}
+        {backHref && (
+          <div className="-mx-2 mb-4 flex h-11 items-center justify-between">
             <Link
               href={backHref}
               className="inline-flex h-11 items-center gap-1 rounded-full pr-3 pl-1 text-sm font-semibold opacity-90 transition hover:opacity-100 active:bg-zinc-950/10"
             >
               <ChevronLeftIcon className="h-5 w-5" /> History
             </Link>
-          ) : (
-            <span />
-          )}
-          {editable && (
-            <EditWorkoutDialog
-              id={id}
-              name={name}
-              date={date}
-              notes={notes ?? null}
-              className="bg-zinc-950/15 hover:bg-zinc-950/25"
-            />
-          )}
+            {editButton}
+          </div>
+        )}
+        {/* On Today there's nothing to go back to, so the edit button shares the badge's row
+            instead of leaving an empty row above it. */}
+        <div className="flex items-center justify-between gap-3">
+          <LiveBadge label="Live workout" />
+          {!backHref && editButton && <div className="-my-2 -mr-1">{editButton}</div>}
         </div>
-        {/* Badge and name stacked on the left; the Add exercise ＋ lines up with them on the right. */}
-        <div className="mt-4 flex items-end justify-between gap-4">
+        <div className="mt-2 flex items-end justify-between gap-4">
           <div className="min-w-0">
-            <LiveBadge label="Live workout" />
-            <h1 className="mt-2 text-3xl leading-none font-black tracking-tight break-words">{name}</h1>
+            <h1 className="text-3xl leading-none font-black tracking-tight break-words">{name}</h1>
             {showTimer && (
               <p className="mt-1.5 text-sm font-medium tabular-nums opacity-80">
                 <LiveTimer since={startedAt} />
