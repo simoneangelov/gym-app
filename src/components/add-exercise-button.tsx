@@ -1,31 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { addSet } from "@/app/actions";
+import { useRef, useState, useTransition } from "react";
+import { addExerciseToWorkout } from "@/app/actions";
 import { normalizeExerciseName } from "@/lib/sets";
-import type { WeightUnit } from "@/lib/units";
-import { ChevronLeftIcon, PlusIcon, XIcon } from "./icons";
-import { StepperField, weightIncrement } from "./stepper-field";
-import { SubmitButton } from "./submit-button";
+import { PlusIcon, XIcon } from "./icons";
 
 /**
  * Round ＋ that adds one exercise to the workout: pick it from your exercises (most recently
- * used first) or type a new one, then log its first set(s).
+ * used first) or type a new one. It's added right away as an empty card to log sets in.
  */
 export function AddExerciseButton({
   workoutId,
-  unit,
   exercises,
 }: {
   workoutId: string;
-  unit: WeightUnit;
   /** Names of the user's exercises, most recently used first. */
   exercises: string[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
 
   const typed = normalizeExerciseName(query);
   const matches = exercises.filter((e) => e.toLowerCase().includes(typed.toLowerCase()));
@@ -33,11 +29,24 @@ export function AddExerciseButton({
 
   const open = () => {
     setQuery("");
-    setPicked(null);
+    setAdding(null);
     setError(null);
     dialog.current?.showModal();
   };
   const close = () => dialog.current?.close();
+
+  const add = (name: string) => {
+    setAdding(name);
+    setError(null);
+    const fd = new FormData();
+    fd.set("workout_id", workoutId);
+    fd.set("exercise", name);
+    start(async () => {
+      const result = await addExerciseToWorkout(undefined, fd);
+      if (result?.error) setError(result.error);
+      else close();
+    });
+  };
 
   return (
     <>
@@ -63,18 +72,7 @@ export function AddExerciseButton({
       >
         <div className="flex max-h-[85dvh] flex-col p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
-            {picked ? (
-              <button
-                type="button"
-                onClick={() => setPicked(null)}
-                className="-ml-2 inline-flex min-h-10 min-w-0 items-center gap-1 rounded-full pr-2 text-xl font-bold tracking-tight"
-              >
-                <ChevronLeftIcon className="h-5 w-5 shrink-0 text-zinc-400" />
-                <span className="truncate">{picked}</span>
-              </button>
-            ) : (
-              <h2 className="text-xl font-bold tracking-tight">Add exercise</h2>
-            )}
+            <h2 className="text-xl font-bold tracking-tight">Add exercise</h2>
             <button
               type="button"
               onClick={close}
@@ -85,8 +83,7 @@ export function AddExerciseButton({
             </button>
           </div>
 
-          {!picked ? (
-            <>
+          <>
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -101,7 +98,7 @@ export function AddExerciseButton({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && typed) {
                     e.preventDefault();
-                    setPicked(matches.find((m) => m.toLowerCase() === typed.toLowerCase()) ?? typed);
+                    add(matches.find((m) => m.toLowerCase() === typed.toLowerCase()) ?? typed);
                   }
                 }}
               />
@@ -110,10 +107,12 @@ export function AddExerciseButton({
                   <li key={name}>
                     <button
                       type="button"
-                      onClick={() => setPicked(name)}
+                      onClick={() => add(name)}
+                      disabled={pending}
                       className="flex min-h-12 w-full items-center rounded-xl px-2 text-left active:bg-zinc-800 hover:bg-zinc-900"
                     >
-                      {name}
+                      <span className="flex-1">{name}</span>
+                      {pending && adding === name && <span className="text-xs text-zinc-500">Adding…</span>}
                     </button>
                   </li>
                 ))}
@@ -121,40 +120,20 @@ export function AddExerciseButton({
                   <li>
                     <button
                       type="button"
-                      onClick={() => setPicked(typed)}
+                      onClick={() => add(typed)}
+                      disabled={pending}
                       className="flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left font-medium text-accent active:bg-zinc-800"
                     >
                       <PlusIcon className="h-4 w-4 shrink-0" /> New exercise “{typed}”
                     </button>
                   </li>
                 )}
+                {error && <li className="px-2 py-2 text-sm text-amber-400">{error}</li>}
                 {!typed && exercises.length === 0 && (
                   <li className="px-2 py-3 text-sm text-zinc-500">Type the name of your first exercise.</li>
                 )}
               </ul>
-            </>
-          ) : (
-            <form
-              action={async (fd) => {
-                const result = await addSet(undefined, fd);
-                if (result?.error) setError(result.error);
-                else close();
-              }}
-              className="space-y-3"
-            >
-              <input type="hidden" name="workout_id" value={workoutId} />
-              <input type="hidden" name="exercise" value={picked} />
-              <div className="grid grid-cols-2 gap-2">
-                <StepperField name="weight" label={`Weight (${unit})`} increment={weightIncrement(unit)} decimal />
-                <StepperField name="reps" label="Reps" increment={1} required />
-              </div>
-              <StepperField name="count" label="Sets" defaultValue={1} increment={1} min={1} />
-              <SubmitButton className="btn-primary h-13 w-full text-base" pendingText="Adding…">
-                Add to workout
-              </SubmitButton>
-              {error && <p className="text-sm text-amber-400">{error}</p>}
-            </form>
-          )}
+          </>
         </div>
       </dialog>
     </>

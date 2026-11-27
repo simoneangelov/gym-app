@@ -150,6 +150,54 @@ export async function deleteWorkout(formData: FormData) {
 
 // ---------- Sets ----------
 
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** The user's exercise with this name (case-insensitive), created if it doesn't exist yet. */
+async function findOrCreateExercise(supabase: Supabase, name: string): Promise<{ id: string } | { error: string }> {
+  const { data: existing } = await supabase
+    .from("exercises")
+    .select("id")
+    .ilike("name", escapeLike(name))
+    .limit(1)
+    .maybeSingle();
+  if (existing) return { id: existing.id };
+  const { data: created, error } = await supabase.from("exercises").insert({ name }).select("id").single();
+  if (error) return { error: error.message };
+  return { id: created.id };
+}
+
+/** Adds an exercise (by name; created if new) to a workout with no sets yet. */
+export async function addExerciseToWorkout(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const workoutId = str(formData, "workout_id");
+  const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+  if (!name) return { error: "Type the exercise's name." };
+  const found = await findOrCreateExercise(supabase, name);
+  if ("error" in found) return { error: found.error };
+  const { error } = await supabase
+    .from("workout_exercises")
+    .upsert({ workout_id: workoutId, exercise_id: found.id }, { onConflict: "workout_id,exercise_id", ignoreDuplicates: true });
+  if (error) return { error: error.message };
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/exercises");
+  return undefined;
+}
+
+/** Takes an exercise out of a workout, with all of its sets in that workout. */
+export async function removeExerciseFromWorkout(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  const exerciseId = str(formData, "exercise_id");
+  for (const table of ["workout_sets", "superset_members", "workout_exercises"] as const) {
+    const { error } = await supabase.from(table).delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
+    if (error) throw new Error(error.message);
+  }
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/exercises");
+  revalidatePath("/");
+}
+
 export async function addSet(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   if (!userId) return { error: "You are signed out." };
@@ -169,24 +217,9 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
   // The form takes weight in the user's unit; the column stores pounds.
   const input = { ...parsed.value, weight: fromUnit(parsed.value.weight, unit) };
 
-  // Find the exercise by case-insensitive name, or create it.
-  const { data: existing } = await supabase
-    .from("exercises")
-    .select("id")
-    .ilike("name", escapeLike(input.exerciseName))
-    .limit(1)
-    .maybeSingle();
-  let exerciseId: string = existing?.id;
-
-  if (!existing) {
-    const { data: created, error } = await supabase
-      .from("exercises")
-      .insert({ name: input.exerciseName })
-      .select("id")
-      .single();
-    if (error) return { error: error.message };
-    exerciseId = created.id;
-  }
+  const found = await findOrCreateExercise(supabase, input.exerciseName);
+  if ("error" in found) return { error: found.error };
+  const exerciseId = found.id;
 
   // Normal sets leave set_type to its column default; warm-up, drop and failure sets say so.
   const setType = str(formData, "set_type");

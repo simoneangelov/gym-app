@@ -2,11 +2,11 @@ import { SetupNotice } from "@/components/setup-notice";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { updateWorkout } from "@/app/actions";
+import { removeExerciseFromWorkout, updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetForm } from "@/components/add-set-form";
 import { SetRow } from "@/components/set-row";
-import { ChevronLeftIcon, LinkIcon } from "@/components/icons";
+import { ChevronLeftIcon, LinkIcon, TrashIcon } from "@/components/icons";
 import { SupersetButton } from "@/components/superset-button";
 import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
@@ -18,6 +18,7 @@ import { toUnit } from "@/lib/units";
 
 type SetRow = {
   id: string;
+  created_at: string;
   set_type?: string | null;
   reps: number;
   weight: number;
@@ -42,7 +43,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
 
-  const [unit, { data: workout }, { data: sets }, { data: allExercises }, { data: recentSets }, { data: supersetRows }] =
+  const [unit, { data: workout }, { data: sets }, { data: allExercises }, { data: recentSets }, { data: supersetRows }, { data: added }] =
     await Promise.all([
     getWeightUnit(),
     // "*" rather than named columns, so the page still works before finished_at exists.
@@ -63,6 +64,12 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
       .limit(300)
       .returns<{ exercises: { name: string } | null }[]>(),
     supabase.from("superset_members").select("exercise_id, superset_id").eq("workout_id", id),
+    // Exercises added to the workout by name, which may not have any sets yet.
+    supabase
+      .from("workout_exercises")
+      .select("exercise_id, created_at, exercises(name)")
+      .eq("workout_id", id)
+      .returns<{ exercise_id: string; created_at: string; exercises: { name: string } | null }[]>(),
   ]);
   if (!workout) notFound();
 
@@ -77,12 +84,17 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
     ]),
   ];
 
-  // Group sets by exercise, in the order exercises were first logged.
+  // One card per exercise, in the order each was added or first logged. Exercises added by
+  // name start with no sets.
+  const events = [
+    ...(added ?? []).map((a) => ({ at: a.created_at, exerciseId: a.exercise_id, name: a.exercises?.name, set: null })),
+    ...(sets ?? []).map((s) => ({ at: s.created_at, exerciseId: s.exercise_id, name: s.exercises?.name, set: s })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   const blocks = new Map<string, { name: string; sets: SetRow[] }>();
-  for (const s of sets ?? []) {
-    const b = blocks.get(s.exercise_id) ?? { name: s.exercises?.name ?? "Exercise", sets: [] };
-    b.sets.push(s);
-    blocks.set(s.exercise_id, b);
+  for (const e of events) {
+    const b = blocks.get(e.exerciseId) ?? { name: e.name ?? "Exercise", sets: [] };
+    if (e.set) b.sets.push(e.set);
+    blocks.set(e.exerciseId, b);
   }
 
   // "Last time" for each exercise: the most recent earlier workout that had it.
@@ -177,6 +189,24 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                 }))}
             />
           )}
+          {!isVisitor && (
+            <form action={removeExerciseFromWorkout} className="-mr-1">
+              <input type="hidden" name="workout_id" value={workout.id} />
+              <input type="hidden" name="exercise_id" value={exId} />
+              <SubmitButton
+                className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95"
+                confirmText={
+                  block.sets.length
+                    ? `Remove ${block.name} and its ${block.sets.length} set${block.sets.length === 1 ? "" : "s"} from this workout?`
+                    : `Remove ${block.name} from this workout?`
+                }
+                confirmLabel="Yes, remove"
+                aria-label={`Remove ${block.name} from this workout`}
+              >
+                <TrashIcon className="h-[18px] w-[18px]" />
+              </SubmitButton>
+            </form>
+          )}
         </div>
         {prev && (
           <p className="mt-0.5 text-xs text-zinc-500">
@@ -186,6 +216,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             </span>
           </p>
         )}
+        {block.sets.length === 0 && <p className="mt-1 text-sm text-zinc-500">No sets yet. Log your first one below.</p>}
         <ol className="mt-2 divide-y divide-zinc-800/80">
           {block.sets.map((s, i) => (
             <SetRow
@@ -208,8 +239,13 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
               workoutId={workout.id}
               unit={unit}
               exercise={block.name}
-              defaultReps={last?.reps}
-              defaultWeight={last ? Number(formatWeight(toUnit(last.weight, unit))) : undefined}
+              // Prefilled from the last set here, or for a new card from last time.
+              defaultReps={(last ?? prev?.sets.at(-1))?.reps}
+              defaultWeight={
+                (last ?? prev?.sets.at(-1))
+                  ? Number(formatWeight(toUnit((last ?? prev!.sets.at(-1)!).weight, unit)))
+                  : undefined
+              }
             />
           </div>
         )}
@@ -267,7 +303,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         ),
       )}
 
-      {!isVisitor && <AddExerciseButton workoutId={workout.id} unit={unit} exercises={exerciseChoices} />}
+      {!isVisitor && <AddExerciseButton workoutId={workout.id} exercises={exerciseChoices} />}
       {/* Finishing is the quiet bar pinned at the bottom; deleting is on the workout's card in Recent. */}
       {live && !isVisitor && <FinishBar id={workout.id} />}
     </div>
