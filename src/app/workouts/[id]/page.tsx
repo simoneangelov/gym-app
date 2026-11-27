@@ -310,8 +310,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
 
   /**
    * A superset (2), triset (3) or giant set (4+) as one card. Its exercises are listed at the
-   * top with letter tags (A, B…), then each set is a round: one row per exercise, tagged with
-   * its letter and named at the end, so it's clear which numbers belong to which exercise.
+   * top with letter tags (A, B…) as the key, then each set is a tinted block with one row per
+   * exercise, in the same order and with the same letter, so the pairs read at a glance.
    * An exercise that's behind gets a "＋ Add" slot in the round its next set will fill.
    */
   const renderSuperset = (run: { group: string; ids: string[] }) => {
@@ -345,11 +345,12 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         }
         current={live ? isCurrent : undefined}
       >
-        <ol className="mt-3 space-y-3">
+        {/* Each set is its own tinted block, so the A/B rows that go together read as a pair. */}
+        <ol className="mt-3 space-y-2">
           {Array.from({ length: count }, (_, r) => (
-            <li key={r} className="grid grid-cols-[1.25rem_1fr] gap-x-2">
-              <span className="pt-3 text-xs font-bold text-zinc-500 tabular-nums">{r + 1}</span>
-              <ol className="space-y-0.5">
+            <li key={r} className="rounded-xl bg-zinc-800/25 px-3 pt-2.5 pb-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">Set {r + 1}</p>
+              <ol>
                 {per.map((p, i) => {
                   const round = p.rounds[r];
                   if (round)
@@ -367,7 +368,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                           unit={unit}
                           readOnly={isVisitor}
                           tag={set.set_type === "drop" ? undefined : tag(i)}
-                          note={p.block.name}
                         />
                       </Removable>
                     ));
@@ -375,7 +375,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                   if (isVisitor || r !== p.rounds.length) return null;
                   return (
                     <li key={`${p.id}-add`} className="flex min-h-11 items-center gap-3">
-                      {tag(i)}
+                      <LetterTag index={i} empty />
                       <div className="min-w-0 flex-1">
                         <AddSetButton
                           key={p.block.sets.length}
