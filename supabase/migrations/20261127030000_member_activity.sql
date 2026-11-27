@@ -1,13 +1,11 @@
 -- Seeing other members on your calendar.
--- show_members:       this account wants other members' workout days on its calendar (opt in).
--- share_with_members: this account's workout days may appear on other members' calendars
---                     (on by default; turning it off hides them).
--- Only the member's display name, the date and the workout's label are ever shared, through
--- member_activity() below. The tables themselves stay private to their owner.
+-- show_members: this account wants other members' workout days on its calendar (opt in).
+-- Every member's workout days are visible to members who opt in, but only the member's
+-- display name, the date and the workout's label, through member_activity() below. The
+-- tables themselves stay private to their owner, so exercises and sets are never shared.
 
 alter table public.profiles
-  add column show_members boolean not null default false,
-  add column share_with_members boolean not null default true;
+  add column show_members boolean not null default false;
 
 create function public.member_activity(since date, until date)
 returns table (member_name text, performed_on date, label text)
@@ -25,8 +23,6 @@ as $$
   where (select auth.uid()) is not null
     and w.user_id <> (select auth.uid())
     and w.performed_on between since and until
-    -- Members without a profile row yet get the default (shared).
-    and coalesce(p.share_with_members, true)
     -- Only for callers who turned "Show other members" on.
     and exists (
       select 1 from public.profiles me

@@ -65,8 +65,6 @@ type Profile = {
   displayName: string | null;
   /** Wants other members' workout days on their calendar. */
   showMembers: boolean;
-  /** Lets their workout days appear on other members' calendars (default on). */
-  shareWithMembers: boolean;
 };
 
 export const getProfile = cache(async (): Promise<Profile> => {
@@ -78,7 +76,6 @@ export const getProfile = cache(async (): Promise<Profile> => {
       visibleToVisitors: false,
       displayName: null,
       showMembers: false,
-      shareWithMembers: true,
     };
   }
   const { data } = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
@@ -88,7 +85,6 @@ export const getProfile = cache(async (): Promise<Profile> => {
     visibleToVisitors: data?.visible_to_visitors === true,
     displayName: typeof data?.display_name === "string" && data.display_name.trim() ? data.display_name.trim() : null,
     showMembers: data?.show_members === true,
-    shareWithMembers: data?.share_with_members !== false,
   };
 });
 
@@ -113,8 +109,8 @@ export type MemberWorkout = { member_name: string; performed_on: string; label: 
 
 /**
  * Other members' workout days (name, date, label only) between two dates, for the calendar.
- * Empty unless the signed-in user turned "Show other members" on; the database function
- * checks that and each member's own sharing switch.
+ * Empty unless the signed-in user turned "Show other members" on (the database function
+ * checks that too).
  */
 export async function getMemberActivity(since: string, until: string): Promise<MemberWorkout[]> {
   const { supabase, userId } = await getViewer();

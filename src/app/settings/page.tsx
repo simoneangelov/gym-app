@@ -1,4 +1,4 @@
-import { leaveVisitorMode, setMemberSwitch, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
+import { leaveVisitorMode, setShowMembers, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
 import { SetupNotice } from "@/components/setup-notice";
 import { ThemePicker } from "@/components/theme-picker";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -108,21 +108,16 @@ export default async function SettingsPage() {
 
       <Section title="Other members">
         <SwitchRow
-          action={setMemberSwitch}
-          fields={{ switch: "show_members", value: String(!profile.showMembers) }}
+          action={setShowMembers}
+          fields={{ value: String(!profile.showMembers) }}
           on={profile.showMembers}
           title="Show other members on my calendar"
           help="See the days other members worked out and what they called it, like Push day. Never their exercises."
         />
-        <SwitchRow
-          action={setMemberSwitch}
-          fields={{ switch: "share_with_members", value: String(!profile.shareWithMembers) }}
-          on={profile.shareWithMembers}
-          title="Share my workouts with other members"
-          help={`Members who turn on the switch above see your workout days and labels as ${
-            profile.displayName ?? "“A member”"
-          }. Never your exercises.`}
-        />
+        <p className="text-xs text-zinc-500">
+          Your workout days and labels show up the same way, as {profile.displayName ? `“${profile.displayName}”` : "“A member”"}, for
+          members who turn this on.
+        </p>
       </Section>
 
       <Section title="Visitors">

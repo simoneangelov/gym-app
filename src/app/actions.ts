@@ -328,17 +328,13 @@ export async function deleteWorkoutType(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-/** The two "other members" switches in Settings, saved on the profile. */
-const MEMBER_SWITCHES = { show_members: true, share_with_members: true } as const;
-
-export async function setMemberSwitch(formData: FormData) {
+/** "Show other members on my calendar" in Settings. */
+export async function setShowMembers(formData: FormData) {
   const { supabase, userId } = await requireUser();
   if (!userId) redirect("/login");
-  const name = str(formData, "switch");
-  if (!(name in MEMBER_SWITCHES)) return;
   const { error } = await supabase.from("profiles").upsert({
     user_id: userId,
-    [name]: str(formData, "value") === "true",
+    show_members: str(formData, "value") === "true",
     updated_at: new Date().toISOString(),
   });
   if (error) throw new Error(error.message);
