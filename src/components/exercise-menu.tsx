@@ -3,19 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
-import { LinkIcon, PencilIcon, TrashIcon } from "./icons";
+import { DotsIcon, LinkIcon, PencilIcon, TrashIcon } from "./icons";
 import { RemoveForm } from "./removable";
 import { SupersetDialog, type SupersetProps } from "./superset-button";
-
-function DotsIcon(p: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
-      <circle cx="5" cy="12" r="2" />
-      <circle cx="12" cy="12" r="2" />
-      <circle cx="19" cy="12" r="2" />
-    </svg>
-  );
-}
 
 /**
  * The ⋯ menu on an exercise card: Edit exercise, Superset with…, and Remove from workout

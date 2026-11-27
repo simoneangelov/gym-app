@@ -427,6 +427,20 @@ export async function unlinkSuperset(formData: FormData) {
   revalidatePath(`/workouts/${workoutId}`);
 }
 
+/** Undoes a whole superset (given any of its exercises): its exercises go back to separate cards. */
+export async function breakUpSuperset(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  const { data: row } = await supabase
+    .from("superset_members")
+    .select("superset_id")
+    .eq("workout_id", workoutId)
+    .eq("exercise_id", str(formData, "exercise_id"))
+    .maybeSingle();
+  if (row) await supabase.from("superset_members").delete().eq("superset_id", row.superset_id);
+  revalidatePath(`/workouts/${workoutId}`);
+}
+
 // The column holds up to 9999.99 lb.
 function maxWeightFor(unit: WeightUnit) {
   return unit === "kg" ? 4500 : 9999;

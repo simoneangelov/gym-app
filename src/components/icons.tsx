@@ -110,6 +110,24 @@ export const LinkIcon = (p: P) => (
   </svg>
 );
 
+/** A broken link: undo a superset. */
+export const UnlinkIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+    <path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    <path d="M8 2v3M2 8h3M16 22v-3M22 16h-3" />
+  </svg>
+);
+
+/** Three dots: a "more" menu. */
+export const DotsIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" width={24} height={24} fill="currentColor" aria-hidden {...p}>
+    <circle cx="5" cy="12" r="2" />
+    <circle cx="12" cy="12" r="2" />
+    <circle cx="19" cy="12" r="2" />
+  </svg>
+);
+
 /** Stepping down: a drop set (lighter weight straight after a set). */
 export const DropSetIcon = (p: P) => (
   <svg {...base} {...p}>

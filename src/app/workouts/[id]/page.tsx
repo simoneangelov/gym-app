@@ -11,6 +11,7 @@ import { ChevronLeftIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
 import { LetterTag } from "@/components/letter-tag";
 import { Removable } from "@/components/removable";
+import { SupersetMenu } from "@/components/superset-menu";
 import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
@@ -327,6 +328,29 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
         key={run.group}
         className={cardClass(isCurrent)}
         title={<span className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{label}</span>}
+        actions={
+          !isVisitor && (
+            <SupersetMenu
+              workoutId={workout.id}
+              members={per.map((p) => ({
+                id: p.id,
+                name: p.block.name,
+                equipment: p.block.equipment,
+                description: p.block.description,
+                setCount: p.block.sets.length,
+              }))}
+              inWorkout={[...blocks]
+                .filter(([id]) => id !== run.ids[0])
+                .map(([id, b]) => ({
+                  id,
+                  name: b.name,
+                  equipment: b.equipment,
+                  sameSuperset: supersetOf.get(id) === run.group,
+                }))}
+              library={exerciseChoices}
+            />
+          )
+        }
         subtitle={
           <ul className="mt-2 space-y-1">
             {per.map((p, i) => (
@@ -337,7 +361,6 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
                   <span className="min-w-0 flex-1 truncate text-lg leading-tight font-black tracking-tight">
                     {p.block.name}
                   </span>
-                  {!isVisitor && <div className="-my-1 -mr-2 shrink-0">{menuFor(p.id)}</div>}
                 </li>
               </Removable>
             ))}
