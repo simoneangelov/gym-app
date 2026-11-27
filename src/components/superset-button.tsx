@@ -1,24 +1,12 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { supersetWith, unlinkSuperset } from "@/app/actions";
 import { ExercisePicker, type ExerciseChoice } from "./exercise-picker";
-import { LinkIcon, XIcon } from "./icons";
+import { XIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
-/**
- * Link icon on an exercise card: "Superset <exercise> with…" another exercise. Pick one from
- * this workout or any of yours, or create a new one; it's added to the workout and linked.
- * Also takes the exercise out of its superset.
- */
-export function SupersetButton({
-  workoutId,
-  exerciseId,
-  exerciseName,
-  inWorkout,
-  library,
-  inSuperset,
-}: {
+export type SupersetProps = {
   workoutId: string;
   exerciseId: string;
   exerciseName: string;
@@ -27,13 +15,34 @@ export function SupersetButton({
   /** All of the user's exercises, most recently used first. */
   library: ExerciseChoice[];
   inSuperset: boolean;
-}) {
+};
+
+/**
+ * "Superset <exercise> with…": pick another exercise from this workout or any of yours, or
+ * create a new one; it's added to the workout and linked. Also takes the exercise out of its
+ * superset. Opened from the exercise's ⋯ menu.
+ */
+export function SupersetDialog({
+  open,
+  onClose,
+  workoutId,
+  exerciseId,
+  exerciseName,
+  inWorkout,
+  library,
+  inSuperset,
+}: SupersetProps & { open: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [session, setSession] = useState(0);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const close = () => dialog.current?.close();
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
 
   // This workout's exercises first, then the rest of yours; never this one or its partners.
   const skip = new Set([exerciseId, ...inWorkout.filter((o) => o.sameSuperset).map((o) => o.id)]);
@@ -49,32 +58,18 @@ export function SupersetButton({
       fd.set("exercise_id", exerciseId);
       const result = await supersetWith(undefined, fd);
       if (result?.error) setError(result.error);
-      else close();
+      else onClose();
     });
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setSession((n) => n + 1);
-          setPendingId(null);
-          setError(null);
-          dialog.current?.showModal();
-        }}
-        aria-label={inSuperset ? `Superset options for ${exerciseName}` : `Superset ${exerciseName} with another exercise`}
-        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition active:scale-95 ${
-          inSuperset ? "bg-accent/15 text-accent" : "text-zinc-500 hover:text-zinc-100"
-        }`}
-      >
-        <LinkIcon className="h-[18px] w-[18px]" />
-      </button>
-      <dialog
-        ref={dialog}
-        aria-label="Superset"
-        onClick={(e) => e.target === e.currentTarget && close()}
-        className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
-      >
+    <dialog
+      ref={dialog}
+      aria-label="Superset"
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+    >
+      {open && (
         <div className="flex max-h-[85dvh] flex-col p-5">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -83,7 +78,7 @@ export function SupersetButton({
             </div>
             <button
               type="button"
-              onClick={close}
+              onClick={onClose}
               aria-label="Close"
               className="-mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
             >
@@ -92,13 +87,16 @@ export function SupersetButton({
           </div>
 
           <ExercisePicker
-            key={session}
             exercises={choices}
             pending={pending}
             pendingId={pendingId}
             error={error}
             tagFor={(e) => (here.has(e.id) ? "In this workout" : null)}
-            listLabel={choices.some((c) => here.has(c.id)) ? "This workout first, then your exercises" : "Your exercises · most recent first"}
+            listLabel={
+              choices.some((c) => here.has(c.id))
+                ? "This workout first, then your exercises"
+                : "Your exercises · most recent first"
+            }
             onPick={(e) => {
               setPendingId(e.id);
               setError(null);
@@ -113,7 +111,7 @@ export function SupersetButton({
             <form
               action={async (fd) => {
                 await unlinkSuperset(fd);
-                close();
+                onClose();
               }}
               className="mt-3 border-t border-zinc-800 pt-3"
             >
@@ -125,7 +123,7 @@ export function SupersetButton({
             </form>
           )}
         </div>
-      </dialog>
-    </>
+      )}
+    </dialog>
   );
 }

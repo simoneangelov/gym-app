@@ -2,16 +2,15 @@ import { SetupNotice } from "@/components/setup-notice";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { removeExerciseFromWorkout, updateWorkout } from "@/app/actions";
+import { updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetButton } from "@/components/add-set-button";
-import { DropSetButton } from "@/components/drop-set-button";
 import { EditExerciseButton } from "@/components/edit-exercise-button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { EquipmentTag } from "@/components/equipment";
 import { SetRow } from "@/components/set-row";
-import { ChevronLeftIcon, LinkIcon, TrashIcon } from "@/components/icons";
-import { SupersetButton } from "@/components/superset-button";
+import { ChevronLeftIcon, LinkIcon } from "@/components/icons";
+import { ExerciseMenu } from "@/components/exercise-menu";
 import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
@@ -198,50 +197,27 @@ export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]"
             <EquipmentTag equipment={block.equipment} />
           </span>
         }
+        titleExtra={!isVisitor && <EditExerciseButton id={exId} name={block.name} equipment={block.equipment} />}
         actions={
           !isVisitor && (
-              // Icon actions grouped together at the right of the title.
-              <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-              <EditExerciseButton id={exId} name={block.name} equipment={block.equipment} />
-              <DropSetButton
-                workoutId={workout.id}
-                exercise={block.name}
-                exerciseId={exId}
-                unit={unit}
-                last={last ? { weight: toUnit(last.weight, unit), reps: last.reps } : null}
-              />
-              <SupersetButton
-                workoutId={workout.id}
-                exerciseId={exId}
-                exerciseName={block.name}
-                inSuperset={supersetOf.has(exId)}
-                inWorkout={[...blocks]
-                  .filter(([id]) => id !== exId)
-                  .map(([id, b]) => ({
-                    id,
-                    name: b.name,
-                    equipment: b.equipment,
-                    sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
-                  }))}
-                library={exerciseChoices}
-              />
-              <form action={removeExerciseFromWorkout}>
-                <input type="hidden" name="workout_id" value={workout.id} />
-                <input type="hidden" name="exercise_id" value={exId} />
-                <SubmitButton
-                  className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95"
-                  confirmText={
-                    block.sets.length
-                      ? `Remove ${block.name} and its ${block.sets.length} set${block.sets.length === 1 ? "" : "s"} from this workout?`
-                      : `Remove ${block.name} from this workout?`
-                  }
-                  confirmLabel="Yes, remove"
-                  aria-label={`Remove ${block.name} from this workout`}
-                >
-                  <TrashIcon className="h-[18px] w-[18px]" />
-                </SubmitButton>
-              </form>
-              </div>
+            <ExerciseMenu
+              workoutId={workout.id}
+              exerciseId={exId}
+              exerciseName={block.name}
+              unit={unit}
+              last={last ? { weight: toUnit(last.weight, unit), reps: last.reps } : null}
+              setCount={block.sets.length}
+              inSuperset={supersetOf.has(exId)}
+              inWorkout={[...blocks]
+                .filter(([id]) => id !== exId)
+                .map(([id, b]) => ({
+                  id,
+                  name: b.name,
+                  equipment: b.equipment,
+                  sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
+                }))}
+              library={exerciseChoices}
+            />
           )
         }
       >
