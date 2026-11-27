@@ -27,7 +27,7 @@ export function ThemeSync({ theme }: { theme: Theme }) {
   return null;
 }
 
-/** Theme choice in the account menu. Switches instantly, then saves to the account. */
+/** Theme choice in Settings. Switches instantly, then saves to the account. */
 export function ThemePicker({ theme }: { theme: Theme }) {
   return (
     <form action={setTheme} className="px-3 py-2" aria-label="Color theme">

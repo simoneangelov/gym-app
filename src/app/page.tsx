@@ -4,7 +4,7 @@ import { StartWorkout } from "@/components/start-workout";
 import { WeekStrip } from "@/components/week-strip";
 import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getViewer } from "@/lib/supabase/server";
+import { getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 
 type WorkoutRow = {
   id: string;
@@ -21,7 +21,7 @@ export default async function Home() {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
 
-  const [{ data, error }, { data: calendarData }] = await Promise.all([
+  const [{ data, error }, { data: calendarData }, types] = await Promise.all([
     supabase
       .from("workouts")
       .select("id, name, performed_on, workout_sets(exercise_id, exercises(name))")
@@ -36,6 +36,7 @@ export default async function Home() {
       .gte("performed_on", daysAgoISO(CALENDAR_MONTHS * 31 + 7))
       .order("performed_on")
       .order("created_at"),
+    getWorkoutTypes(),
   ]);
 
   const workouts = data ?? [];
@@ -44,7 +45,7 @@ export default async function Home() {
     <div className="space-y-6">
       {!isVisitor && (
         <div className="hidden sm:block">
-          <StartWorkout />
+          <StartWorkout types={types} />
         </div>
       )}
 

@@ -1,0 +1,44 @@
+import { AnalyticsView } from "@/components/analytics-view";
+import { SetupNotice } from "@/components/setup-notice";
+import { summarize, type AnalyticsSet, type AnalyticsWorkout } from "@/lib/analytics";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { getViewer, getWeightUnit, getWorkoutTypes } from "@/lib/supabase/server";
+
+// Built from the viewer's own (or, for visitors, the shared) data, read per request.
+export const instant = false;
+
+const PAGE = 1000; // Supabase returns at most 1000 rows per request, so read in pages.
+
+async function readAll<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query(from, from + PAGE - 1);
+    if (error || !data) break;
+    rows.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return rows;
+}
+
+export default async function AnalyticsPage() {
+  if (!hasSupabaseEnv) return <SetupNotice />;
+  const { supabase } = await getViewer();
+
+  const [unit, types, workouts, sets] = await Promise.all([
+    getWeightUnit(),
+    getWorkoutTypes(),
+    readAll<AnalyticsWorkout>((from, to) =>
+      supabase.from("workouts").select("id, performed_on, workout_type_id").order("performed_on").range(from, to),
+    ),
+    readAll<AnalyticsSet>((from, to) =>
+      supabase
+        .from("workout_sets")
+        .select("workout_id, exercise_id, reps, weight, exercises(name)")
+        .order("created_at")
+        .range(from, to)
+        .returns<AnalyticsSet[]>(),
+    ),
+  ]);
+
+  return <AnalyticsView stats={summarize(workouts, sets, unit)} types={types} unit={unit} />;
+}

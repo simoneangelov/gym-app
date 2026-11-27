@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { leaveVisitorMode, setWeightUnit } from "@/app/actions";
+import { leaveVisitorMode } from "@/app/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getProfile, getViewer } from "@/lib/supabase/server";
-import { AccountMenu } from "./account-menu";
+import { getHeaderName, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 import { ThemeSync } from "./theme-picker";
 import { HeaderLinks, TabBarLinks } from "./nav-links";
 
@@ -11,26 +10,37 @@ export function Nav() {
   return (
     <header className="sticky top-0 z-20 border-b border-zinc-900 bg-bg pt-safe">
       <div className="mx-auto flex h-14 max-w-xl items-center gap-3 px-safe">
-        <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold tracking-tight">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-zinc-950">L</span>
-          Lift Log
-        </Link>
-        <Suspense>
-          <HeaderControls />
+        <Suspense fallback={<span className="h-6 w-44 animate-pulse rounded-lg bg-zinc-900" />}>
+          <HeaderContent />
         </Suspense>
       </div>
     </header>
   );
 }
 
-async function HeaderControls() {
-  if (!hasSupabaseEnv) return null;
-  const { email, isVisitor } = await getViewer();
+function Title({ text }: { text: string }) {
+  return (
+    <Link href="/" className="min-w-0 truncate text-lg font-bold tracking-tight">
+      {text}
+    </Link>
+  );
+}
+
+/** "<Name>'s workouts" for the signed-in user (set in Settings), or for whoever a visitor is viewing. */
+async function HeaderContent() {
+  if (!hasSupabaseEnv) return <Title text="Lift Log" />;
+  const { userId, isVisitor } = await getViewer();
+  if (!userId && !isVisitor) return <Title text="Lift Log" />;
+
+  const name = await getHeaderName();
+  const title = name ? `${name}'s workouts` : isVisitor ? "Shared workouts" : "My workouts";
+
   if (isVisitor) {
     return (
       <>
+        <Title text={title} />
         <HeaderLinks />
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
           <span className="rounded-full border border-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-400">
             Visitor
           </span>
@@ -41,35 +51,13 @@ async function HeaderControls() {
       </>
     );
   }
-  if (!email) return null;
-  const { weightUnit: unit, theme, visibleToVisitors } = await getProfile();
+
+  const { theme } = await getProfile();
   return (
     <>
       <ThemeSync theme={theme} />
+      <Title text={title} />
       <HeaderLinks />
-      <div className="ml-auto flex items-center gap-1">
-        <form
-          action={setWeightUnit}
-          className="flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5 text-sm"
-          aria-label="Weight unit"
-        >
-          {(["lb", "kg"] as const).map((u) => (
-            <button
-              key={u}
-              name="unit"
-              value={u}
-              aria-pressed={u === unit}
-              title={`Show weights in ${u}`}
-              className={`h-9 min-w-11 rounded-[10px] px-2.5 font-medium transition ${
-                u === unit ? "bg-zinc-700 text-zinc-50" : "text-zinc-500 hover:text-zinc-200"
-              }`}
-            >
-              {u}
-            </button>
-          ))}
-        </form>
-        <AccountMenu email={email} theme={theme} visibleToVisitors={visibleToVisitors} />
-      </div>
     </>
   );
 }
@@ -87,5 +75,6 @@ async function TabBarInner() {
   if (!hasSupabaseEnv) return null;
   const { userId, isVisitor } = await getViewer();
   if (isVisitor) return <TabBarLinks readOnly />;
-  return userId ? <TabBarLinks /> : null;
+  if (!userId) return null;
+  return <TabBarLinks types={await getWorkoutTypes()} />;
 }

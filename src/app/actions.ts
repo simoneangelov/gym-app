@@ -102,12 +102,19 @@ export async function createWorkout(formData: FormData) {
   const { supabase, userId } = await requireUser();
   if (!userId) redirect("/login");
 
-  const name = str(formData, "workout_name") || "Workout";
   const performed_on = str(formData, "performed_on") || undefined;
+  // Either one of the user's split types (named after it) or "Other" with a typed name.
+  const typeId = str(formData, "workout_type_id") || null;
+  let name = str(formData, "workout_name") || "Workout";
+  if (typeId) {
+    const { data: type } = await supabase.from("workout_types").select("name").eq("id", typeId).maybeSingle();
+    if (!type) throw new Error("That workout type no longer exists.");
+    name = type.name;
+  }
 
   const { data, error } = await supabase
     .from("workouts")
-    .insert({ name, performed_on })
+    .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}) })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
@@ -263,6 +270,60 @@ export async function setTheme(formData: FormData) {
   const { error } = await supabase
     .from("profiles")
     .upsert({ user_id: userId, theme, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/** The name shown in the header as "<name>'s workouts". Empty clears it. */
+export async function setDisplayName(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const name = str(formData, "display_name").replace(/\s+/g, " ").slice(0, 40);
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({ user_id: userId, display_name: name || null, updated_at: new Date().toISOString() });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { message: "Saved." };
+}
+
+// ---------- Split (workout types) ----------
+
+function perWeek(formData: FormData) {
+  const n = Math.round(Number(str(formData, "per_week")));
+  return Number.isFinite(n) ? Math.min(7, Math.max(1, n)) : 1;
+}
+
+export async function addWorkoutType(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const name = normalizeExerciseName(str(formData, "type_name")).slice(0, 40);
+  if (!name) return { error: "Give it a name, like Upper body or Running." };
+  const { count } = await supabase.from("workout_types").select("id", { count: "exact", head: true });
+  const { error } = await supabase
+    .from("workout_types")
+    .insert({ name, per_week: perWeek(formData), position: count ?? 0 });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { message: `Added ${name}.` };
+}
+
+/** Changes a type's times per week (and its name, when one is sent). */
+export async function updateWorkoutType(formData: FormData) {
+  const { supabase } = await requireUser();
+  const name = normalizeExerciseName(str(formData, "type_name")).slice(0, 40);
+  const { error } = await supabase
+    .from("workout_types")
+    .update({ per_week: perWeek(formData), ...(name ? { name } : {}) })
+    .eq("id", str(formData, "id"));
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/** Removes a type from the split. Workouts already logged with it keep their name. */
+export async function deleteWorkoutType(formData: FormData) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("workout_types").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
 }

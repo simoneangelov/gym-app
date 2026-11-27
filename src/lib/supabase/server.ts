@@ -58,17 +58,48 @@ export const getViewer = cache(async () => {
  * select("*") rather than naming columns that may not exist).
  * Cached per request so the nav and the page share one query.
  */
-type Profile = { weightUnit: WeightUnit; theme: Theme; visibleToVisitors: boolean };
+type Profile = { weightUnit: WeightUnit; theme: Theme; visibleToVisitors: boolean; displayName: string | null };
 
 export const getProfile = cache(async (): Promise<Profile> => {
   const { supabase, userId } = await requireUser();
-  if (!userId) return { weightUnit: "lb", theme: DEFAULT_THEME, visibleToVisitors: false };
+  if (!userId) return { weightUnit: "lb", theme: DEFAULT_THEME, visibleToVisitors: false, displayName: null };
   const { data } = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
   return {
     weightUnit: isWeightUnit(data?.weight_unit) ? data.weight_unit : "lb",
     theme: isTheme(data?.theme) ? data.theme : DEFAULT_THEME,
     visibleToVisitors: data?.visible_to_visitors === true,
+    displayName: typeof data?.display_name === "string" && data.display_name.trim() ? data.display_name.trim() : null,
   };
+});
+
+export type WorkoutType = { id: string; name: string; per_week: number };
+
+/**
+ * The split: workout types with how many times a week each is planned. For a visitor, the
+ * split of the shared account(s). Empty when none are set up (or the table doesn't exist yet).
+ */
+export const getWorkoutTypes = cache(async (): Promise<WorkoutType[]> => {
+  const { supabase, userId, isVisitor } = await getViewer();
+  if (!userId && !isVisitor) return [];
+  const { data } = await supabase
+    .from("workout_types")
+    .select("id, name, per_week")
+    .order("position")
+    .order("created_at");
+  return data ?? [];
+});
+
+/**
+ * The name for the header: the signed-in user's own name, or for a visitor the name of the
+ * account they are viewing (when exactly one account is shared).
+ */
+export const getHeaderName = cache(async (): Promise<string | null> => {
+  const { supabase, userId, isVisitor } = await getViewer();
+  if (userId) return (await getProfile()).displayName;
+  if (!isVisitor) return null;
+  const { data } = await supabase.from("profiles").select("*").limit(2);
+  const names = (data ?? []).map((p) => (typeof p.display_name === "string" ? p.display_name.trim() : ""));
+  return names.length === 1 && names[0] ? names[0] : null;
 });
 
 /** The signed-in user's preferred weight unit ("lb" by default). */

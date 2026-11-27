@@ -4,19 +4,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import { leaveVisitorMode } from "@/app/actions";
-import { ChartIcon, DumbbellIcon, PlusIcon } from "./icons";
+import type { WorkoutType } from "@/lib/supabase/server";
+import { BarChartIcon, DumbbellIcon, HomeIcon, PlusIcon, SettingsIcon } from "./icons";
 import { StartWorkoutForm } from "./start-workout";
 
 const LINKS = [
-  { href: "/", label: "Workouts", Icon: DumbbellIcon, match: (p: string) => p === "/" || p.startsWith("/workouts") },
-  { href: "/exercises", label: "Exercises", Icon: ChartIcon, match: (p: string) => p.startsWith("/exercises") },
+  { href: "/", label: "Workouts", Icon: HomeIcon, match: (p: string) => p === "/" || p.startsWith("/workouts") },
+  { href: "/analytics", label: "Analytics", Icon: BarChartIcon, match: (p: string) => p.startsWith("/analytics") },
+  { href: "/exercises", label: "Exercises", Icon: DumbbellIcon, match: (p: string) => p.startsWith("/exercises") },
+  { href: "/settings", label: "Settings", Icon: SettingsIcon, match: (p: string) => p.startsWith("/settings") },
 ];
 
 /** Inline links in the header, shown on tablet and desktop widths. */
 export function HeaderLinks() {
   const path = usePathname();
   return (
-    <nav className="hidden items-center gap-1 text-sm sm:flex" aria-label="Main">
+    <nav className="ml-auto hidden items-center gap-1 text-sm sm:flex" aria-label="Main">
       {LINKS.map(({ href, label, match }) => (
         <Link
           key={href}
@@ -40,7 +43,7 @@ function TabLink({ href, label, Icon, active }: (typeof LINKS)[number] & { activ
         active ? "text-accent" : "text-zinc-500"
       }`}
     >
-      <Icon className="h-6 w-6" />
+      <Icon className="h-[22px] w-[22px]" />
       {label}
       <span
         aria-hidden
@@ -55,7 +58,7 @@ function TabLink({ href, label, Icon, active }: (typeof LINKS)[number] & { activ
  * middle starts a workout from any screen via a bottom sheet. Visitors (readOnly) get a
  * prompt to sign in there instead.
  */
-export function TabBarLinks({ readOnly = false }: { readOnly?: boolean }) {
+export function TabBarLinks({ readOnly = false, types = [] }: { readOnly?: boolean; types?: WorkoutType[] }) {
   const path = usePathname();
   const sheet = useRef<HTMLDialogElement>(null);
   // The form only mounts while open, so each open starts empty with today's date.
@@ -67,7 +70,8 @@ export function TabBarLinks({ readOnly = false }: { readOnly?: boolean }) {
   };
   const closeSheet = () => sheet.current?.close();
 
-  const [workouts, exercises] = LINKS;
+  const left = LINKS.slice(0, 2);
+  const right = LINKS.slice(2);
 
   return (
     <>
@@ -75,8 +79,10 @@ export function TabBarLinks({ readOnly = false }: { readOnly?: boolean }) {
         aria-label="Main"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-safe pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:hidden"
       >
-        <div className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-[1fr_5.5rem_1fr] items-center rounded-[1.75rem] border border-zinc-800 bg-zinc-900/85 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.3)] backdrop-blur-xl">
-          <TabLink {...workouts} active={workouts.match(path)} />
+        <div className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-[1fr_1fr_4.75rem_1fr_1fr] items-center px-1 rounded-[1.75rem] border border-zinc-800 bg-zinc-900/85 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.3)] backdrop-blur-xl">
+          {left.map((l) => (
+            <TabLink key={l.href} {...l} active={l.match(path)} />
+          ))}
           <div className="relative h-full">
             <button
               type="button"
@@ -89,7 +95,9 @@ export function TabBarLinks({ readOnly = false }: { readOnly?: boolean }) {
               <PlusIcon className="h-8 w-8" strokeWidth={2.5} />
             </button>
           </div>
-          <TabLink {...exercises} active={exercises.match(path)} />
+          {right.map((l) => (
+            <TabLink key={l.href} {...l} active={l.match(path)} />
+          ))}
         </div>
       </nav>
 
@@ -118,7 +126,7 @@ export function TabBarLinks({ readOnly = false }: { readOnly?: boolean }) {
                 </div>
               </div>
             ) : (
-              <StartWorkoutForm onCancel={closeSheet} />
+              <StartWorkoutForm onCancel={closeSheet} types={types} />
             ))}
         </div>
       </dialog>
