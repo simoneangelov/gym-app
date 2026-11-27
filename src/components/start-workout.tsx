@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 import { createWorkout, leaveVisitorMode } from "@/app/actions";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
-import { CalendarIcon, XIcon } from "./icons";
+import { CalendarIcon, ChevronDownIcon, XIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
 function parse(iso: string) {
@@ -33,8 +33,8 @@ function TypeButton({ type }: { type: WorkoutType }) {
 }
 
 /**
- * The workout date: reads "Today" (or "Yesterday") in big type so the default is obvious,
- * and tapping anywhere on it opens the native date picker to choose another day.
+ * The workout date as a small chip under the dialog title: "Today · Thu, Nov 26" so the
+ * default is obvious, and tapping it opens the native date picker to choose another day.
  */
 function DateField() {
   const [today] = useState(() => localISODate(new Date()));
@@ -42,17 +42,20 @@ function DateField() {
   const d = parse(today);
   const yesterday = localISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
   const label = date === today ? "Today" : date === yesterday ? "Yesterday" : parse(date).toLocaleDateString(undefined, { weekday: "long" });
-  const full = parse(date).toLocaleDateString(undefined, { weekday: "short", month: "long", day: "numeric", year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" });
+  const full = parse(date).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+  });
 
   return (
-    <div className="relative flex items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 px-4 py-3 transition focus-within:border-accent">
-      <CalendarIcon className="h-6 w-6 shrink-0 text-accent" />
-      <div className="min-w-0 flex-1">
-        <div className="text-lg font-semibold leading-tight">{label}</div>
-        <div className="text-sm text-zinc-500">{full}</div>
-      </div>
-      <span className="shrink-0 text-sm font-medium text-accent">Change</span>
-      {/* Invisible native input over the whole row, so a tap opens the system date picker. */}
+    <div className="relative inline-flex items-center gap-1.5 rounded-full bg-zinc-800/70 py-1.5 pr-2 pl-3 text-sm transition focus-within:ring-2 focus-within:ring-accent">
+      <CalendarIcon className="h-4 w-4 shrink-0 text-accent" />
+      <span className="font-semibold text-zinc-100">{label}</span>
+      {label !== full && <span className="text-zinc-400">· {full}</span>}
+      <ChevronDownIcon className="h-4 w-4 shrink-0 text-zinc-500" />
+      {/* Invisible native input over the whole chip, so a tap opens the system date picker. */}
       <input
         name="performed_on"
         type="date"
@@ -75,16 +78,21 @@ function StartWorkoutForm({ types }: { types: WorkoutType[] }) {
   const [other, setOther] = useState(types.length === 0);
 
   return (
-    <form action={createWorkout} className="space-y-3">
+    <form action={createWorkout} className="space-y-5">
       <DateField />
 
       {types.length > 0 && (
         <div className="grid gap-2">
+          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Choose your workout</p>
           {types.map((t) => (
             <TypeButton key={t.id} type={t} />
           ))}
           {!other && (
-            <button type="button" onClick={() => setOther(true)} className="btn-ghost h-14 justify-start px-4 text-base">
+            <button
+              type="button"
+              onClick={() => setOther(true)}
+              className="btn h-14 justify-start border border-dashed border-zinc-700 px-4 text-base text-zinc-400 hover:text-zinc-100"
+            >
               Other…
             </button>
           )}
@@ -148,7 +156,7 @@ export function StartWorkoutDialog({
       className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border border-zinc-800 bg-bg p-0 text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
       <div className="p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-2 flex items-center justify-between gap-3">
           <h2 id="start-workout-title" className="text-xl font-bold tracking-tight">
             Start workout
           </h2>
