@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { formatDate } from "@/lib/format";
 import { finishWorkout } from "@/app/actions";
 import { EditWorkoutDialog } from "./edit-workout-dialog";
 import { ChevronLeftIcon } from "./icons";
@@ -92,7 +91,8 @@ export function OngoingCard({
 
 /**
  * Full-width banner at the top of a live workout: back link and edit (pencil) button, LIVE
- * badge, and big name and date (plus a running timer if turned on in Settings).
+ * badge, and big name (plus a running timer if turned on in Settings). No date: a live
+ * workout is the one you are doing now (the date is in the edit dialog).
  */
 export function LiveHero({
   id,
@@ -110,6 +110,7 @@ export function LiveHero({
   /** False for visitors: no edit button. */
   editable: boolean;
   name: string;
+  /** Only for the edit dialog; the banner itself doesn't show it. */
   date: string;
   startedAt: string;
   notes?: string | null;
@@ -139,19 +140,15 @@ export function LiveHero({
           )}
         </div>
         <LiveBadge label="Live workout" />
-        {/* Name and date on the left, the action (Add exercise ＋) on the right of the same row. */}
+        {/* Name on the left, the action (Add exercise ＋) on the right of the same row. */}
         <div className="mt-2 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-3xl leading-tight font-black tracking-tight break-words">{name}</h1>
-            <p className="text-sm font-medium opacity-80">
-              {formatDate(date)}
-              {showTimer && (
-                <>
-                  {" · "}
-                  <LiveTimer since={startedAt} />
-                </>
-              )}
-            </p>
+            {showTimer && (
+              <p className="text-sm font-medium tabular-nums opacity-80">
+                <LiveTimer since={startedAt} />
+              </p>
+            )}
           </div>
           {action}
         </div>
