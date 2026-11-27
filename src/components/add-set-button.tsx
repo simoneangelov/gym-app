@@ -100,6 +100,7 @@ export function AddSetButton({
         hintReps={hintReps}
         hintWeight={hintWeight}
         error={error}
+        ghostBadge={ghostBadge}
       />
     );
   }

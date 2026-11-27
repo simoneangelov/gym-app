@@ -177,7 +177,7 @@ export function SetRow({
           ref={form}
           onInput={(e) => {
             setSaved(false);
-            autoSave(e);
+            autoSave.onInput(e);
           }}
           onSubmit={(e) => e.preventDefault()}
         >

@@ -285,10 +285,11 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
           ))}
         </ol>
         {!isVisitor && (
-          <div className={`-mb-2 ${block.sets.length ? "mt-1" : "mt-2"}`}>
+          <div className="mt-3">
             <AddSetButton
               // A fresh button after each new set, so its hints update and it starts closed.
               key={block.sets.length}
+              outlined
               workoutId={workout.id}
               unit={unit}
               exercise={block.name}
