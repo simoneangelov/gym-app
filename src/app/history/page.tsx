@@ -5,11 +5,12 @@ import { SubmitButton } from "@/components/submit-button";
 import { Removable, RemoveForm } from "@/components/removable";
 import { SetupNotice } from "@/components/setup-notice";
 import { HistoryTabs } from "@/components/history-tabs";
+import { SplitProgress } from "@/components/split-progress";
 import { WeekStrip } from "@/components/week-strip";
 import { CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getMemberActivity, getProfile, getViewer } from "@/lib/supabase/server";
+import { getMemberActivity, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 
 type WorkoutRow = {
   id: string;
@@ -25,7 +26,8 @@ type WorkoutRow = {
 export const instant = false;
 
 /**
- * History → Workouts: the calendar (scrolls back a year; other members' days if turned on) and
+ * History → Workouts: the calendar (scrolls back a year; other members' days if turned on)
+ * with this week's split progress under it, and
  * Recent: every workout, newest first. A workout still in progress is marked and opens on Today.
  */
 export default async function HistoryPage() {
@@ -34,7 +36,7 @@ export default async function HistoryPage() {
 
   const since = daysAgoISO(CALENDAR_MONTHS * 31 + 7);
   const until = daysAgoISO(-(CALENDAR_MONTHS_AHEAD * 31 + 7));
-  const [{ data, error }, { data: calendarData }, profile, members] = await Promise.all([
+  const [{ data, error }, { data: calendarData }, profile, members, types] = await Promise.all([
     supabase
       .from("workouts")
       // "*" rather than named columns, so this still works before finished_at exists.
@@ -46,14 +48,19 @@ export default async function HistoryPage() {
     // Just dates and names for the calendar, which scrolls back a year.
     supabase
       .from("workouts")
-      .select("id, name, performed_on, created_at, finished_at")
+      .select("id, name, performed_on, created_at, finished_at, workout_type_id")
       .gte("performed_on", since)
       .order("performed_on")
       .order("created_at"),
     getProfile(),
     // Empty unless "Show other members" is on (the database checks the setting too).
     isVisitor ? Promise.resolve([]) : getMemberActivity(since, until),
+    isVisitor ? Promise.resolve([]) : getWorkoutTypes(),
   ]);
+  // Finished split workouts of the last week or so, for this week's progress under the calendar.
+  const doneThisWeek = (calendarData ?? [])
+    .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(8))
+    .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
 
   const workouts = data ?? [];
 
@@ -64,6 +71,7 @@ export default async function HistoryPage() {
       <WeekStrip
         workouts={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
         others={profile.showMembers ? members : undefined}
+        footer={types.length > 0 && <SplitProgress types={types} done={doneThisWeek} />}
       />
 
       {error && <p className="text-sm text-amber-400">{error.message}</p>}

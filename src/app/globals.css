@@ -17,6 +17,9 @@
 @theme {
   --color-bg: #0b0b0c;
   --color-accent: #c6f432;
+  /* "Done for today" on Today: a calm green, and the color of text/icons on it. */
+  --color-done: #4ade80;
+  --color-on-done: #052e16;
 }
 
 :root {
@@ -39,6 +42,8 @@
   color-scheme: light;
   --color-bg: #f4f4f5;
   --color-accent: #4d7c0f;
+  --color-done: #16a34a;
+  --color-on-done: #ffffff;
   --color-zinc-950: #ffffff;
   --color-zinc-900: #ffffff;
   --color-zinc-800: #e4e4e7;
@@ -60,6 +65,9 @@
   color-scheme: light;
   --color-bg: #ffe3f1;
   --color-accent: #e0218a;
+  /* Done for today stays on-brand: the hot pink. */
+  --color-done: #e0218a;
+  --color-on-done: #ffffff;
   --color-zinc-950: #ffffff;
   --color-zinc-900: #fff6fb;
   --color-zinc-800: #f8c4de;
@@ -170,6 +178,17 @@ summary::-webkit-details-marker {
 @utility px-safe {
   padding-left: max(1rem, env(safe-area-inset-left));
   padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* The "done for today" check on Today breathes slowly: a calm glow in and out. */
+@keyframes done-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-done) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 18px color-mix(in oklab, var(--color-done) 0%, transparent);
+  }
 }
 
 /* This week's progress ring (split-progress.tsx): each done segment draws in from its start.

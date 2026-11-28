@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { TodayStart } from "@/components/today-start";
 import { SplitProgress } from "@/components/split-progress";
 import { WeekStrip } from "@/components/week-strip";
-import { CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD, daysAgoISO } from "@/lib/format";
+import { CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD, daysAgoISO, localISODate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getMemberActivity, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
@@ -15,8 +16,8 @@ export const instant = false;
 
 /**
  * Today: where you train. With a workout in progress, this whole tab is that workout.
- * Otherwise it's the start screen, with this week's calendar for context and what you
- * already finished today. Visitors can't train, so they go to History.
+ * Otherwise it's the start screen with this week's calendar and progress, or, once you've
+ * trained today, a calm "done for today" screen. Visitors can't train, so they go to History.
  */
 export default async function TodayPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
@@ -57,21 +58,26 @@ export default async function TodayPage() {
     .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(8))
     .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
 
+  // The server's guess at the viewer's date (the browser corrects it if its time zone differs).
+  await connection();
+  const serverToday = localISODate(new Date());
+
   return (
-    <div className="space-y-6">
-      <WeekStrip
-        workouts={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
-        others={profile.showMembers ? members : undefined}
-        footer={<SplitProgress types={types} done={doneThisWeek} />}
-        from="today"
-      />
-      <TodayStart
-        types={types}
-        doneThisWeek={doneThisWeek}
-        recent={(recent ?? [])
-          .filter((w) => !isOngoing(w))
-          .map((w) => ({ id: w.id, name: w.name, performed_on: w.performed_on, sets: w.workout_sets.length }))}
-      />
-    </div>
+    <TodayStart
+      types={types}
+      doneThisWeek={doneThisWeek}
+      serverToday={serverToday}
+      recent={(recent ?? [])
+        .filter((w) => !isOngoing(w))
+        .map((w) => ({ id: w.id, name: w.name, performed_on: w.performed_on, sets: w.workout_sets.length }))}
+      calendar={
+        <WeekStrip
+          workouts={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
+          others={profile.showMembers ? members : undefined}
+          footer={<SplitProgress types={types} done={doneThisWeek} />}
+          from="today"
+        />
+      }
+    />
   );
 }
