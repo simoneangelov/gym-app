@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import {
   addTemplateExercise,
   deleteWorkoutTypeAndReturn,
-  linkTemplateExercises,
   removeTemplateExercise,
+  supersetTemplateExercise,
   reorderTemplate,
   unlinkTemplateExercise,
   updateWorkoutType,
@@ -60,16 +60,22 @@ function ItemMenu({
   typeId,
   item,
   others,
+  library,
 }: {
   typeId: string;
   item: TemplateItem;
-  /** The template's other exercises, for Superset with…. */
+  /** The template's other exercises, listed first in Superset with…. */
   others: TemplateItem[];
+  /** All of your exercises, after those. */
+  library: ExerciseChoice[];
 }) {
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [linking, setLinking] = useState(false);
   const [, start] = useTransition();
+  const [linkPending, startLink] = useTransition();
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const linkDialog = useRef<HTMLDialogElement>(null);
 
@@ -93,7 +99,25 @@ function ItemMenu({
     start(() => action(fd));
   };
   const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition hover:bg-zinc-800";
-  const candidates = others.filter((o) => !item.supersetKey || o.supersetKey !== item.supersetKey);
+  // Superset with: this template's other exercises first (not ones already in its group),
+  // then the rest of your exercises.
+  const groupMates = new Set(others.filter((o) => item.supersetKey && o.supersetKey === item.supersetKey).map((o) => o.exerciseId));
+  const inTemplate = new Set([item.exerciseId, ...others.map((o) => o.exerciseId)]);
+  const choices: ExerciseChoice[] = [
+    ...others
+      .filter((o) => !groupMates.has(o.exerciseId))
+      .map((o) => ({ id: o.exerciseId, name: o.name, equipment: o.equipment })),
+    ...library.filter((e) => !inTemplate.has(e.id)),
+  ];
+  const templateIds = new Set(others.map((o) => o.exerciseId));
+  const link = (fd: FormData) =>
+    startLink(async () => {
+      fd.set("workout_type_id", typeId);
+      fd.set("exercise_id", item.exerciseId);
+      const result = await supersetTemplateExercise(undefined, fd);
+      if (result?.error) setLinkError(result.error);
+      else setLinking(false);
+    });
 
   return (
     <div ref={wrap} className="relative shrink-0">
@@ -111,11 +135,14 @@ function ItemMenu({
           <button type="button" role="menuitem" className={row} onClick={() => (setMenu(false), setEditing(true))}>
             <PencilIcon className="h-[18px] w-[18px] text-zinc-400" /> Edit exercise
           </button>
-          {candidates.length > 0 && (
-            <button type="button" role="menuitem" className={row} onClick={() => (setMenu(false), setLinking(true))}>
-              <LinkIcon className="h-[18px] w-[18px] text-zinc-400" /> Superset with…
-            </button>
-          )}
+          <button
+            type="button"
+            role="menuitem"
+            className={row}
+            onClick={() => (setMenu(false), setLinkError(null), setPendingId(null), setLinking(true))}
+          >
+            <LinkIcon className="h-[18px] w-[18px] text-zinc-400" /> Superset with…
+          </button>
           {item.supersetKey && (
             <button type="button" role="menuitem" className={row} onClick={() => (setMenu(false), run(unlinkTemplateExercise))}>
               <UnlinkIcon className="h-[18px] w-[18px] text-zinc-400" /> Remove from superset
@@ -141,54 +168,67 @@ function ItemMenu({
         description={item.description}
       />
 
-      {/* Superset with: pick another exercise of this template. */}
+      {/* Superset with: this template's exercises, any of yours, or a new one. */}
       <dialog
         ref={linkDialog}
         aria-label={`Superset ${item.name} with`}
         onClose={() => setLinking(false)}
         onClick={(e) => e.target === e.currentTarget && setLinking(false)}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
-        <div className="space-y-3 p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-xl font-bold tracking-tight">Superset</h2>
-              <p className="truncate text-sm text-zinc-400">{item.name} with…</p>
+        {linking && (
+          <div className="flex max-h-[85dvh] flex-col p-5">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold tracking-tight">Superset</h2>
+                <p className="truncate text-sm text-zinc-400">{item.name} with…</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLinking(false)}
+                aria-label="Close"
+                className="-mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+              >
+                <XIcon className="h-5 w-5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setLinking(false)}
-              aria-label="Close"
-              className="-mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
-            >
-              <XIcon className="h-5 w-5" />
-            </button>
+            <ExercisePicker
+              exercises={choices}
+              pending={linkPending}
+              pendingId={pendingId}
+              error={linkError}
+              tagFor={(e) => (templateIds.has(e.id) ? "In this template" : null)}
+              listLabel={templateIds.size ? "This template first, then your exercises" : "Your exercises"}
+              onPick={(e) => {
+                setPendingId(e.id);
+                setLinkError(null);
+                const fd = new FormData();
+                fd.set("other_exercise_id", e.id);
+                link(fd);
+              }}
+              onCreate={link}
+            />
           </div>
-          <ul className="space-y-1">
-            {candidates.map((o) => (
-              <li key={o.exerciseId}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLinking(false);
-                    run(linkTemplateExercises, { other_exercise_id: o.exerciseId });
-                  }}
-                  className="flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left transition hover:bg-zinc-900 active:bg-zinc-800"
-                >
-                  <span className="min-w-0 truncate font-medium">{o.name}</span>
-                  <Pill equipment={o.equipment} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        )}
       </dialog>
     </div>
   );
 }
 
 /** One exercise row inside a block. */
-function ItemRow({ typeId, item, others, colorIndex }: { typeId: string; item: TemplateItem; others: TemplateItem[]; colorIndex?: number }) {
+function ItemRow({
+  typeId,
+  item,
+  others,
+  library,
+  colorIndex,
+}: {
+  typeId: string;
+  item: TemplateItem;
+  others: TemplateItem[];
+  library: ExerciseChoice[];
+  colorIndex?: number;
+}) {
   const color = colorIndex === undefined ? null : supersetColor(colorIndex);
   return (
     <div
@@ -202,7 +242,7 @@ function ItemRow({ typeId, item, others, colorIndex }: { typeId: string; item: T
         </span>
         {item.description && <span className="mt-0.5 block text-xs text-zinc-500">{item.description}</span>}
       </span>
-      <ItemMenu typeId={typeId} item={item} others={others} />
+      <ItemMenu typeId={typeId} item={item} others={others} library={library} />
     </div>
   );
 }
@@ -397,6 +437,7 @@ export function TemplateEditor({
                       typeId={type.id}
                       item={item}
                       others={items.filter((o) => o.exerciseId !== item.exerciseId)}
+                      library={exercises}
                       colorIndex={isGroup ? i : undefined}
                     />
                   ))}

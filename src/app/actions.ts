@@ -796,15 +796,10 @@ export async function reorderTemplate(typeId: string, exerciseIds: string[]) {
 }
 
 /**
- * Supersets two template exercises: `other_exercise_id` joins `exercise_id`'s group (or
- * they start one), and moves to sit right after that group so the superset stays together.
+ * Supersets two template exercises: `other` joins `anchor`'s group (or they start one), and
+ * moves to sit right after that group so the superset stays together.
  */
-export async function linkTemplateExercises(formData: FormData) {
-  const { supabase } = await requireUser();
-  const typeId = str(formData, "workout_type_id");
-  const anchor = str(formData, "exercise_id");
-  const other = str(formData, "other_exercise_id");
-  if (!other || other === anchor) return;
+async function linkInTemplate(supabase: Supabase, typeId: string, anchor: string, other: string) {
   const { data: rows } = await supabase
     .from("workout_type_exercises")
     .select("exercise_id, superset_key")
@@ -842,7 +837,39 @@ export async function linkTemplateExercises(formData: FormData) {
         .eq("exercise_id", id),
     ),
   );
+}
+
+/**
+ * "Superset with…" on a template exercise: another exercise of the template, any of yours
+ * (`other_exercise_id`), or a new one (name and equipment). One not yet in the template is
+ * added to it, then they're linked.
+ */
+export async function supersetTemplateExercise(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const typeId = str(formData, "workout_type_id");
+  const anchor = str(formData, "exercise_id");
+  let other = str(formData, "other_exercise_id");
+  if (!other) {
+    const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+    if (!name) return { error: "Type the exercise's name." };
+    const equipment = str(formData, "equipment");
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    if ("error" in found) return { error: found.error };
+    other = found.id;
+  }
+  if (other === anchor) return { error: "Pick a different exercise." };
+  const { error } = await supabase
+    .from("workout_type_exercises")
+    .upsert(
+      { workout_type_id: typeId, exercise_id: other, position: 9999 },
+      { onConflict: "workout_type_id,exercise_id", ignoreDuplicates: true },
+    );
+  if (error) return { error: error.message };
+  await linkInTemplate(supabase, typeId, anchor, other);
   revalidatePath("/settings", "layout");
+  return undefined;
 }
 
 /** Takes a template exercise out of its superset; a group left with one is dissolved. */
