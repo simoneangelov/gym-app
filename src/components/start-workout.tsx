@@ -6,7 +6,7 @@ import { createWorkout } from "@/app/actions";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { doneThisWeek } from "@/lib/this-week";
-import { CalendarIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "./icons";
+import { CalendarIcon, CheckIcon, PlusIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
 function parse(iso: string) {
@@ -50,8 +50,8 @@ function TypeButton({ type, done }: { type: WorkoutType; done: ReturnType<typeof
 }
 
 /**
- * The workout date, under the card's title: a small accent line ("Today · Sat, Nov 28") with
- * a calendar icon. Tapping it opens the native date picker.
+ * The workout date, under the card's title: a small underlined accent line ("Today · Sat,
+ * Nov 28") with a calendar icon. Tapping it opens the native date picker.
  */
 function DateField() {
   const [today] = useState(() => localISODate(new Date()));
@@ -69,8 +69,10 @@ function DateField() {
   return (
     <div className="relative -ml-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-accent transition focus-within:ring-2 focus-within:ring-accent/40 hover:bg-accent/8">
       <CalendarIcon className="h-4 w-4 shrink-0" />
-      <span className="truncate">{label ? `${label} · ${full}` : full}</span>
-      <ChevronDownIcon className="h-4 w-4 shrink-0" />
+      {/* Underlined like a link, so it reads as tappable without a dropdown arrow. */}
+      <span className="truncate underline decoration-accent/50 decoration-1 underline-offset-4">
+        {label ? `${label} · ${full}` : full}
+      </span>
       {/* Invisible native input over the whole line, so a tap opens the system date picker. */}
       <input
         name="performed_on"
