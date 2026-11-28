@@ -14,11 +14,14 @@ export function SubmitButton({
   pendingText,
   confirmText,
   confirmLabel = "Yes, delete",
+  confirmTone = "danger",
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   pendingText?: string;
   confirmText?: string;
   confirmLabel?: string;
+  /** The Yes button's color: red for deleting, the accent for anything else. */
+  confirmTone?: "danger" | "accent";
 }) {
   const { pending } = useFormStatus();
   const button = useRef<HTMLButtonElement>(null);
@@ -69,7 +72,9 @@ export function SubmitButton({
                   // Submit with this button as the submitter, so its name/value are sent too.
                   button.current?.form?.requestSubmit(button.current);
                 }}
-                className="btn h-12 bg-red-400 font-semibold text-zinc-950 hover:brightness-110 active:brightness-90"
+                className={`btn h-12 font-semibold text-zinc-950 hover:brightness-110 active:brightness-90 ${
+                  confirmTone === "accent" ? "bg-accent" : "bg-red-400"
+                }`}
               >
                 {confirmLabel}
               </button>

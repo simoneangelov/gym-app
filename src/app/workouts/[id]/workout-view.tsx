@@ -9,7 +9,7 @@ import { AddSetButton } from "@/components/add-set-button";
 import { CardioLog, type CardioEntry } from "@/components/cardio";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetRow } from "@/components/set-row";
-import { ChevronLeftIcon, PlayIcon, TrashIcon } from "@/components/icons";
+import { ChevronLeftIcon, ReopenIcon, TrashIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
 import { Removable } from "@/components/removable";
 import { supersetColor } from "@/components/superset-colors";
@@ -532,7 +532,7 @@ export async function WorkoutView({
         />
       )}
       {!live && (
-        // Back to History (or Today); for your own finished workout, edit and delete on the right.
+        // Back to History (or Today); for your own finished workout, continue, edit and delete on the right.
         <div className="flex items-center justify-between">
           <Link
             href={fromToday ? "/" : "/history"}
@@ -542,6 +542,19 @@ export async function WorkoutView({
           </Link>
           {!isVisitor && (
             <div className="-mr-2 flex items-center text-zinc-400">
+              {/* Reopen it: live again, to add exercises and sets. */}
+              <form action={resumeWorkout}>
+                <input type="hidden" name="id" value={workout.id} />
+                <SubmitButton
+                  className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-zinc-800 hover:text-accent active:scale-95"
+                  confirmText={`Continue ${workout.name}? It goes back to being your live workout on Today.`}
+                  confirmLabel="Yes, continue"
+                  confirmTone="accent"
+                  aria-label="Continue workout"
+                >
+                  <ReopenIcon className="h-[18px] w-[18px]" />
+                </SubmitButton>
+              </form>
               <EditWorkoutDialog
                 id={workout.id}
                 name={workout.name}
@@ -565,25 +578,7 @@ export async function WorkoutView({
         </div>
       )}
 
-      {live ? (
-        liveHero
-      ) : (
-        <>
-          {heading}
-          {/* Reopens it: back to the live view to add exercises and sets. */}
-          {!isVisitor && (
-            <form action={resumeWorkout}>
-              <input type="hidden" name="id" value={workout.id} />
-              <SubmitButton
-                className="btn h-11 w-full rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/15"
-                pendingText="Reopening…"
-              >
-                <PlayIcon className="h-4 w-4" /> Continue workout
-              </SubmitButton>
-            </form>
-          )}
-        </>
-      )}
+      {live ? liveHero : heading}
 
       {isVisitor && blocks.size === 0 && (
         <p className="card p-6 text-center text-zinc-400">No sets logged in this workout.</p>
