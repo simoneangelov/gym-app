@@ -19,6 +19,7 @@ import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
 import { distanceUnitFor, parseDuration, toMeters } from "@/lib/cardio";
 import { VISITOR_COOKIE } from "@/lib/visitor";
+import { CELEBRATE_COOKIE } from "@/lib/celebrate";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -182,6 +183,8 @@ export async function finishWorkout(formData: FormData) {
     .update({ finished_at: new Date().toISOString() })
     .eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
+  // Confetti on the next page (<Celebrate /> on Today reads and clears it).
+  (await cookies()).set(CELEBRATE_COOKIE, "1", { path: "/", maxAge: 60, sameSite: "lax" });
   revalidatePath("/", "layout");
   redirect("/");
 }

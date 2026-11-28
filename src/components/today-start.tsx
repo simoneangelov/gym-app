@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
+import { Celebrate } from "./confetti";
 import { CheckIcon } from "./icons";
 import { StartWorkoutForm } from "./start-workout";
 
@@ -16,16 +17,21 @@ const noop = () => () => {};
 export function TodayStart({
   types,
   recent,
+  doneThisWeek,
 }: {
   types: WorkoutType[];
   /** Recently finished workouts; the ones dated today show as done. */
   recent: { id: string; name: string; performed_on: string; sets: number }[];
+  /** Finished split workouts of the last week or so, for "Done Tuesday" on the choices. */
+  doneThisWeek: { typeId: string; date: string }[];
 }) {
   const today = useSyncExternalStore(noop, () => localISODate(new Date()), () => null);
   const done = today ? recent.filter((w) => w.performed_on === today) : [];
 
   return (
     <div className="space-y-6">
+      {/* Confetti right after finishing a workout. */}
+      <Celebrate />
       {done.length > 0 && (
         <section className="space-y-2" aria-label="Done today">
           <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">Done today</h2>
@@ -49,7 +55,7 @@ export function TodayStart({
 
       <section className="card space-y-4 p-4 sm:p-5">
         <h1 className="text-xl font-bold tracking-tight">{done.length ? "Start another" : "Start a workout"}</h1>
-        <StartWorkoutForm types={types} />
+        <StartWorkoutForm types={types} done={doneThisWeek} today={today} />
       </section>
     </div>
   );

@@ -40,7 +40,7 @@ export default async function TodayPage() {
   const [{ data: calendarData }, types, profile, members] = await Promise.all([
     supabase
       .from("workouts")
-      .select("id, name, performed_on, created_at, finished_at")
+      .select("id, name, performed_on, created_at, finished_at, workout_type_id")
       .gte("performed_on", since)
       .order("performed_on")
       .order("created_at"),
@@ -58,6 +58,9 @@ export default async function TodayPage() {
       />
       <TodayStart
         types={types}
+        doneThisWeek={(calendarData ?? [])
+          .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(8))
+          .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }))}
         recent={(recent ?? [])
           .filter((w) => !isOngoing(w))
           .map((w) => ({ id: w.id, name: w.name, performed_on: w.performed_on, sets: w.workout_sets.length }))}

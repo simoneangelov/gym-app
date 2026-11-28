@@ -5,7 +5,8 @@ import { useFormStatus } from "react-dom";
 import { createWorkout } from "@/app/actions";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
-import { CalendarIcon, ChevronDownIcon } from "./icons";
+import { doneThisWeek } from "@/lib/this-week";
+import { CalendarIcon, CheckIcon, ChevronDownIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
 function parse(iso: string) {
@@ -13,18 +14,34 @@ function parse(iso: string) {
   return new Date(y, m - 1, d);
 }
 
-/** One split choice. Tapping it submits the form with that type, starting the workout. */
-function TypeButton({ type }: { type: WorkoutType }) {
+/**
+ * One split choice. Tapping it submits the form with that type, starting the workout. Once
+ * it's done this week it says when ("Done Tuesday") and, when that's as many times as
+ * planned, fades back. It can still be started again.
+ */
+function TypeButton({ type, done }: { type: WorkoutType; done: ReturnType<typeof doneThisWeek> }) {
   const { pending, data } = useFormStatus();
   const mine = pending && data?.get("workout_type_id") === type.id;
+  const complete = !!done && done.count >= type.per_week;
   return (
     <button
       name="workout_type_id"
       value={type.id}
       disabled={pending}
-      className="btn-ghost h-14 justify-between px-4 text-base disabled:opacity-60"
+      className={`btn-ghost h-14 justify-between px-4 text-base transition-opacity disabled:opacity-60 ${
+        complete && !mine ? "opacity-45 hover:opacity-80" : ""
+      }`}
     >
-      <span className="truncate">{type.name}</span>
+      <span className="min-w-0 text-left">
+        <span className="block truncate">{type.name}</span>
+        {done && (
+          <span className="mt-0.5 flex items-center gap-1 text-xs font-normal text-zinc-400">
+            <CheckIcon className="h-3 w-3 shrink-0" strokeWidth={3} />
+            {done.label}
+            {type.per_week > 1 && ` · ${done.count} of ${type.per_week}`}
+          </span>
+        )}
+      </span>
       <span className="shrink-0 text-xs font-normal text-zinc-500">
         {mine ? "Starting…" : `${type.per_week}× / week`}
       </span>
@@ -79,7 +96,17 @@ function DateField() {
  * Starts a workout (on the Today tab). With a split set up in Settings, pick one of its
  * workout types, or "Other" to type a name.
  */
-export function StartWorkoutForm({ types }: { types: WorkoutType[] }) {
+export function StartWorkoutForm({
+  types,
+  done = [],
+  today = null,
+}: {
+  types: WorkoutType[];
+  /** Finished workouts of the split in the last week or so, to mark what's done this week. */
+  done?: { typeId: string; date: string }[];
+  /** The viewer's date (YYYY-MM-DD); null until the browser knows it. */
+  today?: string | null;
+}) {
   const [other, setOther] = useState(types.length === 0);
 
   return (
@@ -90,7 +117,11 @@ export function StartWorkoutForm({ types }: { types: WorkoutType[] }) {
         <div className="grid gap-2">
           <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Choose your workout</p>
           {types.map((t) => (
-            <TypeButton key={t.id} type={t} />
+            <TypeButton
+              key={t.id}
+              type={t}
+              done={today ? doneThisWeek(done.filter((d) => d.typeId === t.id).map((d) => d.date), today) : null}
+            />
           ))}
           {!other && (
             <button
