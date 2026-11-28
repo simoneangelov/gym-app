@@ -82,7 +82,7 @@ function SplitRowForm({
 }
 
 /** One workout in the split: tap it to open its page (template, rename, delete). */
-function SplitRow({ type, exerciseCount }: { type: WorkoutType; exerciseCount: number }) {
+function SplitRow({ type }: { type: WorkoutType }) {
   return (
     <li>
       <Link
@@ -91,9 +91,7 @@ function SplitRow({ type, exerciseCount }: { type: WorkoutType; exerciseCount: n
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{type.name}</span>
-          <span className="block text-xs text-zinc-500">
-            {type.per_week}× / week · {exerciseCount} exercise{exerciseCount === 1 ? "" : "s"}
-          </span>
+          <span className="block text-xs text-zinc-500">{type.per_week}× / week</span>
         </span>
         <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90 text-zinc-500" />
       </Link>
@@ -105,14 +103,7 @@ function SplitRow({ type, exerciseCount }: { type: WorkoutType; exerciseCount: n
  * The Settings card for the training split: header with the weekly total and a + button
  * that adds a blank row at the bottom, then one row per workout type, each opening its page.
  */
-export function SplitEditor({
-  types,
-  exerciseCounts = {},
-}: {
-  types: WorkoutType[];
-  /** How many template exercises each workout type has. */
-  exerciseCounts?: Record<string, number>;
-}) {
+export function SplitEditor({ types }: { types: WorkoutType[] }) {
   const [adding, setAdding] = useState(types.length === 0);
   const total = types.reduce((n, t) => n + t.per_week, 0);
 
@@ -140,7 +131,7 @@ export function SplitEditor({
         <ul className="mt-2 divide-y divide-zinc-800/80">
           {types.map((t) => (
             <Removable key={t.id}>
-              <SplitRow type={t} exerciseCount={exerciseCounts[t.id] ?? 0} />
+              <SplitRow type={t} />
             </Removable>
           ))}
           {adding && <SplitRowForm onDone={() => setAdding(false)} />}

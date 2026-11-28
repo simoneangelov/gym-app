@@ -76,11 +76,9 @@ export default async function SettingsPage() {
   }
 
   const { supabase } = await getViewer();
-  const [profile, types, { data: templateRows }, { data: bodyWeightRows }] = await Promise.all([
+  const [profile, types, { data: bodyWeightRows }] = await Promise.all([
     getProfile(),
     getWorkoutTypes(),
-    // How many exercises each split workout's template has (none until the table exists).
-    supabase.from("workout_type_exercises").select("workout_type_id"),
 
     // Body-weight log (empty until the table exists).
     supabase.from("body_weights").select("measured_on, weight").order("measured_on"),
@@ -89,8 +87,6 @@ export default async function SettingsPage() {
     date: r.measured_on as string,
     weight: Math.round(toUnit(r.weight, profile.weightUnit) * 10) / 10,
   }));
-  const exerciseCounts: Record<string, number> = {};
-  for (const r of templateRows ?? []) exerciseCounts[r.workout_type_id] = (exerciseCounts[r.workout_type_id] ?? 0) + 1;
 
   return (
     <div className="space-y-4">
@@ -101,7 +97,7 @@ export default async function SettingsPage() {
       </Section>
 
       <section className="card p-4">
-        <SplitEditor types={types} exerciseCounts={exerciseCounts} />
+        <SplitEditor types={types} />
       </section>
 
       <Section title="Workouts">
