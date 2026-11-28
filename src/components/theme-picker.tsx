@@ -10,6 +10,8 @@ const SWATCH: Record<Theme, string> = {
   light: "linear-gradient(135deg, #ffffff 50%, #4d7c0f 50%)",
   pink: "linear-gradient(135deg, #ffe3f1 50%, #e0218a 50%)",
   christmas: "linear-gradient(135deg, #0b2016 50%, #ef4444 50%)",
+  "white-christmas": "linear-gradient(135deg, #f4f8fa 50%, #c8102e 50%)",
+  bmw: "linear-gradient(135deg, #0b0d10 50%, #6fb1e1 50% 66%, #3a3f9e 66% 83%, #e22718 83%)",
 };
 
 function apply(theme: Theme) {
@@ -33,7 +35,7 @@ export function ThemePicker({ theme }: { theme: Theme }) {
   return (
     <form action={setTheme} className="px-3 py-2" aria-label="Color theme">
       <p className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-500">Theme</p>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
         {THEMES.map((t) => (
           <button
             key={t}

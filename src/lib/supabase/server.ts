@@ -31,6 +31,17 @@ export async function createClient() {
   });
 }
 
+/**
+ * A client with no session: it reads as a visitor (the anon role), so row-level security lets
+ * it see only what visitors may. Used for members browsing each other (See other members)
+ * without leaving their own account.
+ */
+export function createAnonClient() {
+  return createServerClient(supabaseUrl, supabaseKey, {
+    cookies: { getAll: () => [], setAll: () => {} },
+  });
+}
+
 /** The current session's user. Cached per request so the nav, tab bar and page share one check. */
 export const requireUser = cache(async () => {
   // The session is per request, and Supabase checks token expiry with Date.now(), which Cache
@@ -66,8 +77,6 @@ type Profile = {
   displayName: string | null;
   /** Emoji shown next to their name. */
   emoji: string | null;
-  /** Wants other members' workout days on their calendar. */
-  showMembers: boolean;
   /** Shows a running timer on live workouts (off by default). */
   showTimer: boolean;
 };
@@ -81,7 +90,6 @@ export const getProfile = cache(async (): Promise<Profile> => {
       visibleToVisitors: false,
       displayName: null,
       emoji: null,
-      showMembers: false,
       showTimer: false,
     };
   }
@@ -92,7 +100,6 @@ export const getProfile = cache(async (): Promise<Profile> => {
     visibleToVisitors: data?.visible_to_visitors === true,
     displayName: typeof data?.display_name === "string" && data.display_name.trim() ? data.display_name.trim() : null,
     emoji: typeof data?.emoji === "string" && data.emoji.trim() ? data.emoji.trim() : null,
-    showMembers: data?.show_members === true,
     showTimer: data?.show_timer === true,
   };
 });
@@ -149,19 +156,6 @@ export const getCommentCounts = cache(async (): Promise<{ total: number; unread:
   return { total: all.count ?? 0, unread: unseen.count ?? 0 };
 });
 
-export type MemberWorkout = { member_name: string; member_emoji: string | null; performed_on: string; label: string };
-
-/**
- * Other members' workout days (name, date, label only) between two dates, for the calendar.
- * Empty unless the signed-in user turned "Show other members" on (the database function
- * checks that too).
- */
-export async function getMemberActivity(since: string, until: string): Promise<MemberWorkout[]> {
-  const { supabase, userId } = await getViewer();
-  if (!userId) return [];
-  const { data } = await supabase.rpc("member_activity", { since, until });
-  return (data as MemberWorkout[] | null) ?? [];
-}
 
 /**
  * The name and emoji for the header: the signed-in user's own, or for a visitor those of the

@@ -6,6 +6,8 @@ import { LiveBadge } from "./live-badge";
 import { SubmitButton } from "./submit-button";
 import { LiveTimer } from "./live-timer";
 import { Monogram } from "./monogram";
+import { CardCar, LiveryStripes } from "./bmw-decor";
+import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
 
 /**
@@ -78,6 +80,9 @@ export function LiveHero({
       className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]"
     >
       <Glow />
+      <CandyStripe />
+      <LiveryStripes />
+      <CardCar />
       {/* Barbie theme: a big faint monogram sticker on the banner. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={110} sparkle={false} />

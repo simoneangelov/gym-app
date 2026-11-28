@@ -111,6 +111,69 @@
   --ss-4: #cbd5e1;
 }
 
+/* White Christmas (daytime): snowy white page, deep pine text, candy-cane red accent, pine
+   equipment pills, and icy-blue snow (see .snow) so it shows on white. */
+:root[data-theme="white-christmas"] {
+  color-scheme: light;
+  --color-bg: #f4f8fa;
+  --color-accent: #c8102e;
+  /* zinc-950 is text on the accent: white on red. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #ffffff;
+  --color-zinc-800: #dbe6e0;
+  --color-zinc-700: #c3d4ca;
+  --color-zinc-600: #8fa99a;
+  --color-zinc-500: #5f7d6c;
+  --color-zinc-400: #3f5f4d;
+  --color-zinc-300: #2b4a39;
+  --color-zinc-200: #1d3a2a;
+  --color-zinc-100: #11291c;
+  --color-zinc-50: #0b2016;
+  --color-amber-400: #b45309;
+  --color-red-400: #dc2626;
+  --color-red-950: #fecaca;
+  --color-done: #15803d;
+  --color-on-done: #ffffff;
+  --pill-fg: #15803d;
+  --pill-bg: color-mix(in oklab, #15803d 12%, transparent);
+  /* Superset colors: candy-cane red, pine, gold, ice blue. */
+  --ss-1: #c8102e;
+  --ss-2: #15803d;
+  --ss-3: #b7791f;
+  --ss-4: #2f7cc0;
+  --snow: #a9c7dc;
+}
+
+/* BMW: carbon-black page, BMW blue accent, silver text and pills, and the M-stripe colors
+   (light blue, dark blue, red) for supersets and decorations (components/bmw-decor.tsx). */
+:root[data-theme="bmw"] {
+  color-scheme: dark;
+  --color-bg: #0b0d10;
+  --color-accent: #1f7ae0;
+  /* zinc-950 is text on the accent: white on blue. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #14181d;
+  --color-zinc-800: #232a33;
+  --color-zinc-700: #343d49;
+  --color-zinc-600: #4d5866;
+  --color-zinc-500: #7a8594;
+  --color-zinc-400: #a7b0bc;
+  --color-zinc-300: #cfd5dc;
+  --color-zinc-200: #e3e7ec;
+  --color-zinc-100: #f2f4f7;
+  --color-zinc-50: #fafbfc;
+  --color-done: #6fb1e1;
+  --color-on-done: #0b0d10;
+  /* Equipment pills in brushed silver. */
+  --pill-fg: #cfd5dc;
+  --pill-bg: color-mix(in oklab, #cfd5dc 13%, transparent);
+  /* Superset colors: M light blue, M dark blue (lifted to read on black), M red, silver. */
+  --ss-1: #6fb1e1;
+  --ss-2: #6d72e0;
+  --ss-3: #e22718;
+  --ss-4: #cfd5dc;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -227,19 +290,21 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
   display: none;
 }
 
-/* Christmas theme: falling snow (components/snow.tsx). Snow only moves (transform), so it
+/* Christmas themes: falling snow (components/snow.tsx). Snow only moves (transform), so it
    stays cheap to animate. */
 .snow {
   display: none;
 }
-:root[data-theme="christmas"] .snow {
+:root[data-theme="christmas"] .snow,
+:root[data-theme="white-christmas"] .snow {
   display: block;
 }
 .snowflake {
   position: absolute;
   top: -12px;
   border-radius: 9999px;
-  background: #fff;
+  /* White on the night theme; icy blue on White Christmas, so it shows on white. */
+  background: var(--snow, #fff);
   animation: snowfall linear infinite;
   will-change: transform;
 }
@@ -254,6 +319,92 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
 @media (prefers-reduced-motion: reduce) {
   .snow {
     display: none !important;
+  }
+}
+/* BMW extras (components/bmw-decor.tsx): the M stripe under the header, livery stripes and
+   a sedan on the big cards, and a faint carbon-fiber weave behind the page. All static. */
+/* Hidden outside the theme; inside it, each element keeps its own display (flex, block…). */
+:root:not([data-theme="bmw"]) .bmw-only,
+:root:not([data-theme="bmw"]) .bmw-carbon {
+  display: none;
+}
+.bmw-carbon {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  opacity: 0.5;
+  background-color: #0b0d10;
+  background-image:
+    linear-gradient(45deg, #11151a 25%, transparent 25%, transparent 75%, #11151a 75%),
+    linear-gradient(45deg, #11151a 25%, transparent 25%, transparent 75%, #11151a 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+}
+:root[data-theme="bmw"] .card {
+  background-color: var(--color-zinc-900);
+}
+
+/* White Christmas extras (components/christmas-decor.tsx and snow.tsx): bigger ❄ flakes, a
+   faint snowflake-and-holly pattern behind everything, lights under the header and
+   candy-cane stripes on the big red cards. */
+.wc-only,
+.wc-pattern,
+.snowflake-glyph {
+  display: none;
+}
+:root[data-theme="white-christmas"] .wc-only,
+:root[data-theme="white-christmas"] .wc-pattern,
+:root[data-theme="white-christmas"] .snowflake-glyph {
+  display: block;
+}
+.snowflake-glyph {
+  position: absolute;
+  top: -28px;
+  line-height: 1;
+  color: var(--snow, #fff);
+  animation: snowfall linear infinite;
+  will-change: transform;
+}
+.wc-pattern {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cg fill='none' stroke='%23a9c7dc' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M32 18v28M18 32h28M22 22l20 20M42 22L22 42M32 18l-3-4M32 18l3-4M32 46l-3 4M32 46l3 4M18 32l-4-3M18 32l-4 3M46 32l4-3M46 32l4 3'/%3E%3C/g%3E%3Cg transform='translate(104 104) rotate(-20)'%3E%3Cpath d='M0 0c4-7 13-8 18-3-5 0-6 4-9 5 3 1 4 4 3 7-4-4-9-4-12-9z' fill='%2315803d' fill-opacity='.55'/%3E%3Cpath d='M0 0c-4-7-13-8-18-3 5 0 6 4 9 5-3 1-4 4-3 7 4-4 9-4 12-9z' fill='%2315803d' fill-opacity='.55'/%3E%3Ccircle cx='-3' cy='4' r='3.2' fill='%23c8102e' fill-opacity='.7'/%3E%3Ccircle cx='3' cy='5' r='3.2' fill='%23c8102e' fill-opacity='.7'/%3E%3Ccircle cx='0' cy='-1' r='3.2' fill='%23c8102e' fill-opacity='.7'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 150px 150px;
+}
+/* Cards stay solid, so the pattern behind the page doesn't show through them (.wc-solid:
+   tinted panels like This week, kept tinted). */
+:root[data-theme="white-christmas"] .card {
+  background-color: #ffffff;
+}
+:root[data-theme="white-christmas"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 7%, #ffffff);
+}
+/* Room for the lights hanging under the header. */
+:root[data-theme="white-christmas"] main {
+  margin-top: 1.25rem;
+}
+.candy-stripe {
+  background: repeating-linear-gradient(-45deg, #ffffff 0 7px, #c8102e 7px 14px);
+}
+.wc-bulb {
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wc-bulb {
+    animation: none;
   }
 }
 

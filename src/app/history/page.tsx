@@ -7,10 +7,10 @@ import { Removable, RemoveForm } from "@/components/removable";
 import { SetupNotice } from "@/components/setup-notice";
 import { HistoryTabs } from "@/components/history-tabs";
 import { ThisWeek } from "@/components/this-week";
-import { CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD, daysAgoISO, formatDate } from "@/lib/format";
+import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getCommentCounts, getMemberActivity, getPlanChanges, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getCommentCounts, getPlanChanges, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 
 type WorkoutRow = {
   id: string;
@@ -37,8 +37,7 @@ export default async function HistoryPage() {
   if (isVisitor) redirect("/");
 
   const since = daysAgoISO(CALENDAR_MONTHS * 31 + 7);
-  const until = daysAgoISO(-(CALENDAR_MONTHS_AHEAD * 31 + 7));
-  const [{ data, error }, { data: calendarData }, profile, members, types, changes, comments] = await Promise.all([
+  const [{ data, error }, { data: calendarData }, types, changes, comments] = await Promise.all([
     supabase
       .from("workouts")
       // "*" rather than named columns, so this still works before finished_at exists.
@@ -54,9 +53,6 @@ export default async function HistoryPage() {
       .gte("performed_on", since)
       .order("performed_on")
       .order("created_at"),
-    getProfile(),
-    // Empty unless "Show other members" is on (the database checks the setting too).
-    isVisitor ? Promise.resolve([]) : getMemberActivity(since, until),
     isVisitor ? Promise.resolve([]) : getWorkoutTypes(),
     isVisitor ? Promise.resolve([]) : getPlanChanges(),
     getCommentCounts(),
@@ -76,7 +72,7 @@ export default async function HistoryPage() {
       {comments.unread > 0 && (
         <Link
           href="/comments"
-          className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 text-sm font-semibold transition active:scale-[0.99]"
+          className="wc-solid flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 text-sm font-semibold transition active:scale-[0.99]"
         >
           <span>
             {comments.unread} new comment{comments.unread === 1 ? "" : "s"} from visitors
@@ -91,7 +87,6 @@ export default async function HistoryPage() {
         changes={changes}
         done={doneThisWeek}
         calendar={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
-        others={profile.showMembers ? members : undefined}
       />
 
       {error && <p className="text-sm text-amber-400">{error.message}</p>}

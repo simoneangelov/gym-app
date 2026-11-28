@@ -252,7 +252,7 @@ export function ExerciseDetail({
 
       {/* What to do next time. */}
       {s && (
-        <section className="rounded-2xl border border-accent/40 bg-accent/10 p-4">
+        <section className="wc-solid rounded-2xl border border-accent/40 bg-accent/10 p-4">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">
             {s.kind === "plateau" ? "Plateau · next time" : "Next time"}
           </p>

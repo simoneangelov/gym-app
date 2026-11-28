@@ -13,7 +13,8 @@ const tint = (hue: string): CSSProperties =>
   }) as CSSProperties;
 
 // The hues themselves are CSS variables (--ss-1…4 in globals.css), so each theme can pick its
-// own: berry, lavender, peach and teal by default; red, gold, mint and silver for Christmas.
+// own: berry, lavender, peach and teal by default; red, gold, mint and silver for Christmas;
+// red, pine, gold and ice blue for White Christmas.
 export const SUPERSET_COLORS = [
   {
     swatch: "bg-(--ss-1)",
