@@ -23,6 +23,8 @@ const CHEERS = [
   { title: "Nailed it.", sub: "Stretch, sleep well, come back stronger." },
 ];
 const dayNumber = (iso: string) => Math.floor(Date.parse(iso) / 864e5);
+// The start screen's headline, also one per day.
+const HYPE = ["Let's get after it.", "Time to move.", "Let's make it count.", "Ready when you are.", "Today's the day."];
 
 /**
  * Today once you've trained: a calm, happy screen that says so (a big breathing check, a
@@ -81,7 +83,7 @@ function DoneToday({
 
       {/* Another workout today is rare, so it's just a quiet link until you ask for it. */}
       {another ? (
-        <section className="card p-4 sm:p-5">{start}</section>
+        start
       ) : (
         <div className="pt-4 text-center">
           <button
@@ -107,8 +109,11 @@ export function TodayStart({
   recent,
   doneThisWeek,
   serverToday,
+  templates,
 }: {
   types: WorkoutType[];
+  /** Each split workout's template exercise names, for the Up next card. */
+  templates: Record<string, string[]>;
   /** Recently finished workouts; the ones dated today count as done. */
   recent: Recent[];
   /** Finished split workouts of the last week or so, for "Done Tuesday" on the choices. */
@@ -121,10 +126,11 @@ export function TodayStart({
 
   const start = (
     <StartWorkoutForm
-      title={done.length ? "Start another" : "Start a workout"}
+      title={done.length ? "Start another" : HYPE[dayNumber(today) % HYPE.length]}
       types={types}
       done={doneThisWeek}
       today={today}
+      templates={templates}
     />
   );
 
@@ -135,7 +141,7 @@ export function TodayStart({
       {done.length > 0 ? (
         <DoneToday today={today} done={done} weekComplete={!!week && week.left === 0} start={start} />
       ) : (
-        <section className="card p-4 sm:p-5">{start}</section>
+        <div className="pt-2">{start}</div>
       )}
     </>
   );

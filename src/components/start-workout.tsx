@@ -6,7 +6,9 @@ import { createWorkout } from "@/app/actions";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { doneThisWeek } from "@/lib/this-week";
-import { CalendarIcon, CheckIcon, PlusIcon } from "./icons";
+import { Glow } from "./glow";
+import { CalendarIcon, CheckIcon, PlayIcon, PlusIcon } from "./icons";
+import { Monogram } from "./monogram";
 import { SubmitButton } from "./submit-button";
 
 function parse(iso: string) {
@@ -45,6 +47,58 @@ function TypeButton({ type, done }: { type: WorkoutType; done: ReturnType<typeof
       <span className="shrink-0 text-xs font-normal text-zinc-500">
         {mine ? "Starting…" : `${type.per_week}× / week`}
       </span>
+    </button>
+  );
+}
+
+/** "Leg press · Front squat · Hip thrust · +2 more" from a template's exercise names. */
+function preview(names: string[]) {
+  const shown = names.slice(0, 3).join(" · ");
+  return names.length > 3 ? `${shown} · +${names.length - 3} more` : shown;
+}
+
+/**
+ * The big accent card for the workout that's up next this week (the first one in your split
+ * not done as often as planned yet), in the live banner's style: its name, the exercises its
+ * template starts with, and a play button. The whole card starts it.
+ */
+function UpNextButton({ type, exercises }: { type: WorkoutType; exercises: string[] }) {
+  const { pending, data } = useFormStatus();
+  const mine = pending && data?.get("workout_type_id") === type.id;
+  return (
+    <button
+      name="workout_type_id"
+      value={type.id}
+      disabled={pending}
+      className="relative block w-full overflow-hidden rounded-3xl bg-accent p-5 text-left text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)] transition active:scale-[0.98] disabled:opacity-80"
+    >
+      <Glow />
+      {/* Barbie theme: a faint monogram sticker, like the live banner's. */}
+      <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
+        <Monogram letter="S" size={96} sparkle={false} />
+      </span>
+      <span className="relative flex items-end justify-between gap-4">
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] opacity-80">
+            <span className="h-2 w-2 rounded-full bg-zinc-950 motion-safe:animate-pulse" /> Up next
+          </span>
+          <span className="mt-2 block text-3xl leading-none font-black tracking-tight break-words">{type.name}</span>
+          {exercises.length > 0 && (
+            <span className="mt-2.5 block text-sm font-medium opacity-80">{preview(exercises)}</span>
+          )}
+        </span>
+        <span
+          aria-hidden
+          className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-zinc-950 text-accent shadow-lg"
+        >
+          {mine ? (
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          ) : (
+            <PlayIcon className="ml-0.5 h-6 w-6" />
+          )}
+        </span>
+      </span>
+      <span className="sr-only">{mine ? "Starting…" : `Start ${type.name}`}</span>
     </button>
   );
 }
@@ -97,32 +151,41 @@ export function StartWorkoutForm({
   types,
   done = [],
   today = null,
+  templates = {},
 }: {
-  /** The card's heading, e.g. "Start a workout"; the date sits right under it. */
+  /** The heading, e.g. "Let's get after it."; the date sits right under it. */
   title: string;
   types: WorkoutType[];
+  /** Each split workout's template exercise names, in order, for the Up next card. */
+  templates?: Record<string, string[]>;
   /** Finished workouts of the split in the last week or so, to mark what's done this week. */
   done?: { typeId: string; date: string }[];
   /** The viewer's date (YYYY-MM-DD); null until the browser knows it. */
   today?: string | null;
 }) {
   const [other, setOther] = useState(types.length === 0);
+  const status = (t: WorkoutType) =>
+    today ? doneThisWeek(done.filter((d) => d.typeId === t.id).map((d) => d.date), today) : null;
+  // Up next: the first workout of the split not done as often as planned this week.
+  const upNext = today ? types.find((t) => (status(t)?.count ?? 0) < t.per_week) : undefined;
+  const rest = types.filter((t) => t !== upNext);
 
   return (
-    <form action={createWorkout} className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+    <form action={createWorkout} className="space-y-5">
+      <div className="px-1">
+        <h1 className="text-3xl leading-tight font-black tracking-tight">{title}</h1>
         <DateField />
       </div>
 
+      {upNext && <UpNextButton type={upNext} exercises={templates[upNext.id] ?? []} />}
+
       {types.length > 0 && (
         <div className="grid gap-2">
-          {types.map((t) => (
-            <TypeButton
-              key={t.id}
-              type={t}
-              done={today ? doneThisWeek(done.filter((d) => d.typeId === t.id).map((d) => d.date), today) : null}
-            />
+          {upNext && rest.length > 0 && (
+            <p className="px-1 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Or pick another</p>
+          )}
+          {rest.map((t) => (
+            <TypeButton key={t.id} type={t} done={status(t)} />
           ))}
           {!other && (
             <button
