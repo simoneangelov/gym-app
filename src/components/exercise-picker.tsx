@@ -74,7 +74,7 @@ export function ExercisePicker({
           <ChevronLeftIcon className="h-4 w-4" /> Back
         </button>
         <label className="block space-y-1">
-          <span className="text-sm text-zinc-400">New exercise</span>
+          <span className="text-sm text-zinc-400">New exercise name</span>
           <input
             name="exercise"
             defaultValue={creating.name}
@@ -91,8 +91,8 @@ export function ExercisePicker({
           <EquipmentChips defaultValue={creating.equipment} />
         </div>
         <DescriptionField />
-        <SubmitButton className="btn-primary h-12 w-full text-base" pendingText="Adding…">
-          Add
+        <SubmitButton className="btn-primary h-12 w-full text-base" pendingText="Creating…">
+          Create and add
         </SubmitButton>
         {error && <p className="text-sm text-amber-400">{error}</p>}
       </form>
@@ -122,8 +122,11 @@ export function ExercisePicker({
           }
         }}
       />
-      {equipmentInList.length > 1 && (
-        <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      {/* Equipment filters for browsing your list. Hidden while typing (search covers it), so they
+          aren't mistaken for picking a new exercise's equipment. */}
+      {equipmentInList.length > 1 && !typed && (
+        <div className="-mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
+          <span className="shrink-0 pr-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">Filter</span>
           {equipmentInList.map((eq) => (
             <button
               key={eq}
@@ -164,15 +167,20 @@ export function ExercisePicker({
             </button>
           </li>
         ))}
-        {typed && (
-          <li>
+        {typed && !exact && (
+          <li className={matches.length ? "mt-2 border-t border-zinc-800 pt-2" : ""}>
+            {/* Not in your exercises: make it (its equipment and description come next). */}
+            <p className="px-2 pb-1 text-xs font-medium uppercase tracking-wider text-zinc-500">
+              {matches.length ? "Or create a new one" : "Not in your exercises yet"}
+            </p>
             <button
               type="button"
               onClick={startCreating}
               disabled={pending}
-              className="flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left font-medium text-accent active:bg-zinc-800"
+              className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-dashed border-accent/40 px-3 text-left font-semibold text-accent active:bg-zinc-800"
             >
-              <PlusIcon className="h-4 w-4 shrink-0" /> New exercise “{typed}”
+              <PlusIcon className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+              <span className="min-w-0 truncate">Create “{typed}”</span>
             </button>
           </li>
         )}
