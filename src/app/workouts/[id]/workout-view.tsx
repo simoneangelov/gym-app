@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { updateWorkout } from "@/app/actions";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetButton } from "@/components/add-set-button";
+import { CardioLog, type CardioEntry } from "@/components/cardio";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon } from "@/components/icons";
@@ -19,6 +20,7 @@ import { formatDate, formatWeight } from "@/lib/format";
 import { getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges, setRounds } from "@/lib/sets";
 import { toUnit } from "@/lib/units";
+import { distanceUnitFor } from "@/lib/cardio";
 
 type SetRow = {
   id: string;
@@ -47,8 +49,16 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
 
-  const [unit, { data: workout }, { data: sets }, { data: allExercises }, { data: recentSets }, { data: supersetRows }, { data: added }] =
-    await Promise.all([
+  const [
+    unit,
+    { data: workout },
+    { data: sets },
+    { data: allExercises },
+    { data: recentSets },
+    { data: supersetRows },
+    { data: added },
+    { data: cardioRows },
+  ] = await Promise.all([
     getWeightUnit(),
     // "*" rather than named columns, so the page still works before finished_at exists.
     supabase.from("workouts").select("*").eq("id", id).maybeSingle(),
@@ -74,6 +84,19 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
       .select("exercise_id, created_at, exercises(*)")
       .eq("workout_id", id)
       .returns<{ exercise_id: string; created_at: string; exercises: { name: string; equipment?: string | null; description?: string | null } | null }[]>(),
+    // Cardio entries (runs, rides…); none until the table exists.
+    supabase
+      .from("cardio_entries")
+      .select("*, exercises(*)")
+      .eq("workout_id", id)
+      .order("created_at")
+      .returns<
+        (CardioEntry & {
+          exercise_id: string;
+          created_at: string;
+          exercises: { name: string; equipment?: string | null; description?: string | null } | null;
+        })[]
+      >(),
   ]);
   if (!workout) notFound();
 
@@ -91,12 +114,13 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
   // One card per exercise, in the order each was added or first logged. Exercises added by
   // name start with no sets.
   const events = [
-    ...(added ?? []).map((a) => ({ at: a.created_at, exerciseId: a.exercise_id, ex: a.exercises, set: null })),
-    ...(sets ?? []).map((s) => ({ at: s.created_at, exerciseId: s.exercise_id, ex: s.exercises, set: s })),
+    ...(added ?? []).map((a) => ({ at: a.created_at, exerciseId: a.exercise_id, ex: a.exercises, set: null, cardio: null })),
+    ...(sets ?? []).map((s) => ({ at: s.created_at, exerciseId: s.exercise_id, ex: s.exercises, set: s, cardio: null })),
+    ...(cardioRows ?? []).map((c) => ({ at: c.created_at, exerciseId: c.exercise_id, ex: c.exercises, set: null, cardio: c })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const blocks = new Map<
     string,
-    { name: string; equipment: string | null; description: string | null; sets: SetRow[] }
+    { name: string; equipment: string | null; description: string | null; sets: SetRow[]; cardio: CardioEntry[] }
   >();
   for (const e of events) {
     const b = blocks.get(e.exerciseId) ?? {
@@ -104,8 +128,10 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
       equipment: e.ex?.equipment ?? null,
       description: e.ex?.description ?? null,
       sets: [],
+      cardio: [],
     };
     if (e.set) b.sets.push(e.set);
+    if (e.cardio) b.cardio.push(e.cardio);
     blocks.set(e.exerciseId, b);
   }
 
@@ -258,6 +284,18 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
         current={live ? current.has(exId) : undefined}
         actions={menuFor(exId)}
       >
+        {block.equipment === "cardio" ? (
+          // Cardio (runs, rides…): entries with time, distance, effort and notes, not sets.
+          <CardioLog
+            workoutId={workout.id}
+            exerciseId={exId}
+            exerciseName={block.name}
+            unit={distanceUnitFor(unit)}
+            entries={block.cardio}
+            readOnly={isVisitor}
+          />
+        ) : (
+        <>
         {prev && (
           <p className="mt-0.5 text-xs text-zinc-500">
             Last time ({formatDate(prev.date)}):{" "}
@@ -299,6 +337,8 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
               ghostBadge={String(badges.filter((b) => /^\d+$/.test(b)).length + 1)}
             />
           </div>
+        )}
+        </>
         )}
       </CollapsibleCard>
       </Removable>

@@ -16,6 +16,7 @@ import {
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
+import { distanceUnitFor, parseDuration, toMeters } from "@/lib/cardio";
 import { VISITOR_COOKIE } from "@/lib/visitor";
 
 export type FormState = { error?: string; message?: string } | undefined;
@@ -907,4 +908,70 @@ export async function unlinkTemplateExercise(formData: FormData) {
 export async function deleteWorkoutTypeAndReturn(formData: FormData) {
   await deleteWorkoutType(formData);
   redirect("/settings");
+}
+
+// ---------- Cardio ----------
+
+/** The optional cardio fields from a form; at least duration or distance is required. */
+async function cardioFields(formData: FormData) {
+  const unit = distanceUnitFor(await getWeightUnit());
+  const durationText = str(formData, "duration");
+  const duration = durationText ? parseDuration(durationText) : null;
+  if (durationText && duration === null) return { error: "Type the time like 28:40 or 1:02:03." };
+  const distanceText = str(formData, "distance");
+  const distance = distanceText ? Number(distanceText) : null;
+  if (distanceText && (!Number.isFinite(distance) || distance! <= 0)) return { error: "Distance must be a positive number." };
+  if (!duration && !distance) return { error: "Add a time or a distance." };
+  const hrText = str(formData, "avg_heart_rate");
+  const hr = hrText ? Math.round(Number(hrText)) : null;
+  if (hrText && (!hr || hr < 30 || hr > 250)) return { error: "Heart rate should be between 30 and 250." };
+  const effortText = str(formData, "effort");
+  const effort = effortText ? Number(effortText) : null;
+  return {
+    fields: {
+      duration_seconds: duration,
+      distance_m: distance ? Math.round(toMeters(distance, unit) * 10) / 10 : null,
+      avg_heart_rate: hr,
+      effort: effort && effort >= 1 && effort <= 10 ? effort : null,
+      notes: str(formData, "notes").trim().slice(0, 500) || null,
+    },
+  };
+}
+
+export async function addCardioEntry(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const parsed = await cardioFields(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  const workoutId = str(formData, "workout_id");
+  const { error } = await supabase
+    .from("cardio_entries")
+    .insert({ workout_id: workoutId, exercise_id: str(formData, "exercise_id"), ...parsed.fields });
+  if (error) return { error: error.message };
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  return undefined;
+}
+
+export async function updateCardioEntry(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const parsed = await cardioFields(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  const workoutId = str(formData, "workout_id");
+  const { error } = await supabase.from("cardio_entries").update(parsed.fields).eq("id", str(formData, "id"));
+  if (error) return { error: error.message };
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  return undefined;
+}
+
+export async function deleteCardioEntry(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  await supabase.from("cardio_entries").delete().eq("id", str(formData, "id"));
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
 }

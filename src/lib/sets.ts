@@ -202,7 +202,7 @@ export function exerciseRank(name: string, query: string) {
 
 // ---------- Equipment ----------
 
-export const EQUIPMENT_TYPES = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "bodyweight", "other"] as const;
+export const EQUIPMENT_TYPES = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "bodyweight", "cardio", "other"] as const;
 export type Equipment = (typeof EQUIPMENT_TYPES)[number];
 
 export const EQUIPMENT_LABELS: Record<Equipment, string> = {
@@ -212,6 +212,7 @@ export const EQUIPMENT_LABELS: Record<Equipment, string> = {
   machine: "Machine",
   cable: "Cable",
   bodyweight: "Bodyweight",
+  cardio: "Cardio",
   other: "Other",
 };
 

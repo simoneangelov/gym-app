@@ -67,6 +67,8 @@ export function ExerciseMenu({
           role="menu"
           className="card absolute top-full right-0 z-30 mt-1 w-56 bg-zinc-900 p-1 shadow-xl shadow-black/20"
         >
+          {/* Trends are for weight × reps; cardio has its own numbers. */}
+          {equipment !== "cardio" && (
           <button
             type="button"
             role="menuitem"
@@ -79,6 +81,7 @@ export function ExerciseMenu({
             <ChartIcon className="h-[18px] w-[18px] text-zinc-400" />
             See trends
           </button>
+          )}
           <button
             type="button"
             role="menuitem"
