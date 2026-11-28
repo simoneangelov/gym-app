@@ -17,7 +17,7 @@ import {
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
-import { distanceUnitFor, parseDuration, toMeters } from "@/lib/cardio";
+import { distanceUnitFor, parseDuration, toMeters, type DistanceUnit } from "@/lib/cardio";
 import { cleanDays } from "@/lib/schedule";
 import { VISITOR_COOKIE } from "@/lib/visitor";
 import { CELEBRATE_COOKIE } from "@/lib/celebrate";
@@ -858,6 +858,37 @@ export async function getExerciseTrend(
     byWorkout.set(r.workout_id, session);
   }
   return { unit, sessions: [...byWorkout.values()], bodyWeights };
+}
+
+export type CardioTrendEntry = {
+  workoutId: string;
+  date: string;
+  duration_seconds: number | null;
+  distance_m: number | null;
+};
+
+/** Every logged run (ride, row…) of one cardio exercise, oldest first, for its "See trends". */
+export async function getCardioTrend(exerciseId: string): Promise<{ unit: DistanceUnit; entries: CardioTrendEntry[] }> {
+  const { supabase } = await requireUser();
+  const unit = distanceUnitFor(await exerciseUnit(supabase, exerciseId));
+  const { data } = await supabase
+    .from("cardio_entries")
+    .select("workout_id, duration_seconds, distance_m, created_at, workouts!inner(performed_on)")
+    .eq("exercise_id", exerciseId)
+    .order("created_at")
+    .limit(2000)
+    .returns<
+      { workout_id: string; duration_seconds: number | null; distance_m: number | null; workouts: { performed_on: string } }[]
+    >();
+  const entries = (data ?? [])
+    .map((r) => ({
+      workoutId: r.workout_id,
+      date: r.workouts.performed_on,
+      duration_seconds: r.duration_seconds,
+      distance_m: r.distance_m,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return { unit, entries };
 }
 
 // ---------- Workout templates (Settings → split) ----------

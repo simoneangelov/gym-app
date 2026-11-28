@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
+import { CardioTrendsDialog } from "./cardio-trends-dialog";
 import { TrendsDialog } from "./trends-dialog";
 import { ChartIcon, DotsIcon, LinkIcon, PencilIcon, TrashIcon } from "./icons";
 import { RemoveForm } from "./removable";
@@ -73,8 +74,6 @@ export function ExerciseMenu({
           role="menu"
           className="card absolute top-full right-0 z-30 mt-1 w-56 bg-zinc-900 p-1 shadow-xl shadow-black/20"
         >
-          {/* Trends are for weight × reps; cardio has its own numbers. */}
-          {equipment !== "cardio" && (
           <button
             type="button"
             role="menuitem"
@@ -87,7 +86,6 @@ export function ExerciseMenu({
             <ChartIcon className="h-[18px] w-[18px] text-zinc-400" />
             See trends
           </button>
-          )}
           <button
             type="button"
             role="menuitem"
@@ -131,14 +129,25 @@ export function ExerciseMenu({
         </div>
       )}
 
-      <TrendsDialog
-        open={trendsOpen}
-        onClose={() => setTrendsOpen(false)}
-        exerciseId={exerciseId}
-        exerciseName={exerciseName}
-        workoutId={workoutId}
-        bodyweight={equipment === "bodyweight"}
-      />
+      {/* Cardio trends are distance and time; the rest are weight × reps. */}
+      {equipment === "cardio" ? (
+        <CardioTrendsDialog
+          open={trendsOpen}
+          onClose={() => setTrendsOpen(false)}
+          exerciseId={exerciseId}
+          exerciseName={exerciseName}
+          workoutId={workoutId}
+        />
+      ) : (
+        <TrendsDialog
+          open={trendsOpen}
+          onClose={() => setTrendsOpen(false)}
+          exerciseId={exerciseId}
+          exerciseName={exerciseName}
+          workoutId={workoutId}
+          bodyweight={equipment === "bodyweight"}
+        />
+      )}
       <EditExerciseDialog
         open={editOpen}
         onClose={() => setEditOpen(false)}

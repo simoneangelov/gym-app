@@ -383,9 +383,10 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
 :root[data-theme="white-christmas"] .wc-solid {
   background-color: color-mix(in oklab, var(--color-accent) 7%, #ffffff);
 }
-/* Room for the lights hanging under the header. */
-:root[data-theme="white-christmas"] main {
-  margin-top: 1.25rem;
+/* Room for the lights hanging under the header (on the header, so a live workout, where the
+   header is hidden, still starts at the very top). */
+:root[data-theme="white-christmas"] [data-site-header] {
+  margin-bottom: 1.25rem;
 }
 .candy-stripe {
   background: repeating-linear-gradient(-45deg, #ffffff 0 7px, #c8102e 7px 14px);

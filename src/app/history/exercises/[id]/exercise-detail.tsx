@@ -431,7 +431,7 @@ function CardioDetail({ entries, unit, today }: { entries: CardioRow[]; unit: "m
               key={e.id}
               href={`/workouts/${e.workout_id}`}
               date={e.workouts.performed_on}
-              line={[cardioSummary(e, unit), e.effort ? `effort ${e.effort}/10` : "", e.avg_heart_rate ? `${e.avg_heart_rate} bpm` : ""]
+              line={[cardioSummary(e, unit), e.effort ? `effort ${e.effort}/10` : ""]
                 .filter(Boolean)
                 .join(" · ")}
             />
