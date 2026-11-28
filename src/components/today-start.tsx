@@ -53,9 +53,13 @@ export function TodayStart({
         </section>
       )}
 
-      <section className="card space-y-4 p-4 sm:p-5">
-        <h1 className="text-xl font-bold tracking-tight">{done.length ? "Start another" : "Start a workout"}</h1>
-        <StartWorkoutForm types={types} done={doneThisWeek} today={today} />
+      <section className="card p-4 sm:p-5">
+        <StartWorkoutForm
+          title={done.length ? "Start another" : "Start a workout"}
+          types={types}
+          done={doneThisWeek}
+          today={today}
+        />
       </section>
     </div>
   );

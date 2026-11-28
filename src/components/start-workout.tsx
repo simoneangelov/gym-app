@@ -6,7 +6,7 @@ import { createWorkout } from "@/app/actions";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { doneThisWeek } from "@/lib/this-week";
-import { CalendarIcon, CheckIcon, ChevronDownIcon } from "./icons";
+import { CalendarIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
 function parse(iso: string) {
@@ -50,17 +50,15 @@ function TypeButton({ type, done }: { type: WorkoutType; done: ReturnType<typeof
 }
 
 /**
- * The workout date as a form row, the iOS "compact date picker" pattern: a "Date" label with
- * the value on the right in the accent color ("Today, Thu, Nov 26"), so the default is
- * obvious and it reads as a setting of the workout, not one of the choices. Tapping
- * anywhere on the row opens the native date picker.
+ * The workout date, under the card's title: a small accent line ("Today · Sat, Nov 28") with
+ * a calendar icon. Tapping it opens the native date picker.
  */
 function DateField() {
   const [today] = useState(() => localISODate(new Date()));
   const [date, setDate] = useState(today);
   const d = parse(today);
   const yesterday = localISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
-  const label = date === today ? "Today" : date === yesterday ? "Yesterday" : parse(date).toLocaleDateString(undefined, { weekday: "long" });
+  const label = date === today ? "Today" : date === yesterday ? "Yesterday" : null;
   const full = parse(date).toLocaleDateString(undefined, {
     weekday: "short",
     month: "short",
@@ -69,15 +67,11 @@ function DateField() {
   });
 
   return (
-    <div className="relative flex min-h-12 items-center justify-between gap-3 border-y border-zinc-800 text-base transition focus-within:border-accent">
-      <span className="flex items-center gap-2 text-zinc-400">
-        <CalendarIcon className="h-5 w-5 shrink-0" /> Date
-      </span>
-      <span className="flex min-w-0 items-center gap-1 font-medium text-accent">
-        <span className="truncate">{label === full ? label : `${label}, ${full}`}</span>
-        <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90" />
-      </span>
-      {/* Invisible native input over the whole row, so a tap opens the system date picker. */}
+    <div className="relative -ml-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-accent transition focus-within:ring-2 focus-within:ring-accent/40 hover:bg-accent/8">
+      <CalendarIcon className="h-4 w-4 shrink-0" />
+      <span className="truncate">{label ? `${label} · ${full}` : full}</span>
+      <ChevronDownIcon className="h-4 w-4 shrink-0" />
+      {/* Invisible native input over the whole line, so a tap opens the system date picker. */}
       <input
         name="performed_on"
         type="date"
@@ -85,7 +79,7 @@ function DateField() {
         required
         onChange={(e) => e.target.value && setDate(e.target.value)}
         onClick={(e) => e.currentTarget.showPicker?.()}
-        aria-label={`Workout date: ${label}, ${full}. Change date`}
+        aria-label={`Workout date: ${label ? `${label}, ` : ""}${full}. Change date`}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
     </div>
@@ -97,10 +91,13 @@ function DateField() {
  * workout types, or "Other" to type a name.
  */
 export function StartWorkoutForm({
+  title,
   types,
   done = [],
   today = null,
 }: {
+  /** The card's heading, e.g. "Start a workout"; the date sits right under it. */
+  title: string;
   types: WorkoutType[];
   /** Finished workouts of the split in the last week or so, to mark what's done this week. */
   done?: { typeId: string; date: string }[];
@@ -110,12 +107,14 @@ export function StartWorkoutForm({
   const [other, setOther] = useState(types.length === 0);
 
   return (
-    <form action={createWorkout} className="space-y-5">
-      <DateField />
+    <form action={createWorkout} className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+        <DateField />
+      </div>
 
       {types.length > 0 && (
         <div className="grid gap-2">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Choose your workout</p>
           {types.map((t) => (
             <TypeButton
               key={t.id}
@@ -127,9 +126,9 @@ export function StartWorkoutForm({
             <button
               type="button"
               onClick={() => setOther(true)}
-              className="btn h-14 justify-start border border-dashed border-zinc-700 px-4 text-base text-zinc-400 hover:text-zinc-100"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 text-sm font-semibold text-zinc-400 transition hover:border-zinc-500 hover:text-zinc-100 active:scale-[0.99]"
             >
-              Other…
+              <PlusIcon className="h-4 w-4" strokeWidth={2.5} /> Other workout
             </button>
           )}
         </div>
