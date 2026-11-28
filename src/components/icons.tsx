@@ -141,3 +141,10 @@ export const CheckIcon = (p: P) => (
     <path d="M20 6 9 17l-5-5" />
   </svg>
 );
+
+/** Play (a filled triangle): "Continue workout". */
+export const PlayIcon = (p: P) => (
+  <svg {...base} fill="currentColor" strokeWidth={1.5} {...p}>
+    <path d="M7 4.5v15l12.5-7.5z" />
+  </svg>
+);

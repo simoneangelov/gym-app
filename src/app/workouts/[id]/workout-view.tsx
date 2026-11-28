@@ -2,13 +2,14 @@ import { SetupNotice } from "@/components/setup-notice";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { updateWorkout } from "@/app/actions";
+import { deleteWorkout, resumeWorkout } from "@/app/actions";
+import { EditWorkoutDialog } from "@/components/edit-workout-dialog";
 import { AddExerciseButton } from "@/components/add-exercise-button";
 import { AddSetButton } from "@/components/add-set-button";
 import { CardioLog, type CardioEntry } from "@/components/cardio";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetRow } from "@/components/set-row";
-import { ChevronLeftIcon } from "@/components/icons";
+import { ChevronLeftIcon, PlayIcon, TrashIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
 import { Removable } from "@/components/removable";
 import { supersetColor } from "@/components/superset-colors";
@@ -167,19 +168,12 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
   // Started and not finished yet: the page switches to its "live" look.
   const live = isOngoing(workout);
   const { showTimer } = await getProfile();
-
-  const editForm = (
-    <form action={updateWorkout} className="card mt-3 space-y-2 p-4">
-      <input type="hidden" name="id" value={workout.id} />
-      <input name="workout_name" autoComplete="off" defaultValue={workout.name} maxLength={80} aria-label="Workout name" className="field" />
-      <input name="performed_on" type="date" defaultValue={workout.performed_on} aria-label="Date" className="field" />
-      <textarea name="notes" defaultValue={workout.notes ?? ""} placeholder="Notes" rows={2} className="field" />
-      <SubmitButton className="btn-primary w-full" pendingText="Saving…">Save</SubmitButton>
-    </form>
-  );
+  // Logging (add sets and exercises, edit or remove them) only while it's live; a finished
+  // workout is for looking back at, with "Continue workout" to reopen it.
+  const canEdit = !isVisitor && live;
 
   // "＋ Add exercise": a dashed box under the last exercise card, like a superset's Add set.
-  const addExercise = isVisitor ? null : (
+  const addExercise = !canEdit ? null : (
     <AddExerciseButton workoutId={workout.id} exercises={exerciseChoices} outlined />
   );
 
@@ -232,7 +226,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
   const menuFor = (exId: string) => {
     const block = blocks.get(exId)!;
     return (
-      !isVisitor && (
+      canEdit && (
         <ExerciseMenu
           workoutId={workout.id}
           exerciseId={exId}
@@ -292,7 +286,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
             exerciseName={block.name}
             unit={distanceUnitFor(unit)}
             entries={block.cardio}
-            readOnly={isVisitor}
+            readOnly={!canEdit}
           />
         ) : (
         <>
@@ -317,13 +311,13 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
               reps={s.reps}
               weight={toUnit(s.weight, unit)}
               unit={unit}
-              readOnly={isVisitor}
+              readOnly={!canEdit}
               bodyweight={block.equipment === "bodyweight"}
             />
             </Removable>
           ))}
         </ol>
-        {!isVisitor && (
+        {canEdit && (
           <div className="mt-3">
             <AddSetButton
               // A fresh button after each new set, so its hints update and it starts closed.
@@ -364,7 +358,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
         className={cardClass(isCurrent)}
         title={<span className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{label}</span>}
         actions={
-          !isVisitor && (
+          canEdit && (
             <SupersetMenu
               workoutId={workout.id}
               members={per.map((p) => ({
@@ -424,7 +418,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
                                 reps={set.reps}
                                 weight={toUnit(set.weight, unit)}
                                 unit={unit}
-                                readOnly={isVisitor}
+                                readOnly={!canEdit}
                                 // The set number is the round; only drop sets keep their "D".
                                 tag={set.set_type === "drop" ? undefined : null}
                                 bodyweight={p.block.equipment === "bodyweight"}
@@ -444,7 +438,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
                         </ul>
                       </li>
                     );
-                  if (isVisitor || r !== p.rounds.length) return null;
+                  if (!canEdit || r !== p.rounds.length) return null;
                   return (
                     <li
                       key={`${p.id}-add`}
@@ -481,7 +475,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
           ))}
         </ol>
         {/* Every exercise has a set in the latest round: start the next one with the first exercise. */}
-        {!isVisitor && complete && (
+        {canEdit && complete && (
           <div className="mt-4">
             <AddSetButton
               key={count}
@@ -513,28 +507,56 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
         />
       )}
       {!live && (
-        <Link
-          href="/history"
-          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
-        >
-          <ChevronLeftIcon className="h-5 w-5" /> History
-        </Link>
+        // Back to History; for your own finished workout, edit and delete on the right.
+        <div className="flex items-center justify-between">
+          <Link
+            href="/history"
+            className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
+          >
+            <ChevronLeftIcon className="h-5 w-5" /> History
+          </Link>
+          {!isVisitor && (
+            <div className="-mr-2 flex items-center text-zinc-400">
+              <EditWorkoutDialog
+                id={workout.id}
+                name={workout.name}
+                date={workout.performed_on}
+                notes={workout.notes ?? null}
+                className="hover:bg-zinc-800 hover:text-zinc-100"
+              />
+              <form action={deleteWorkout}>
+                <input type="hidden" name="id" value={workout.id} />
+                <SubmitButton
+                  className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-zinc-800 hover:text-red-400 active:scale-95"
+                  confirmText={`Delete ${workout.name} and everything logged in it?`}
+                  aria-label="Delete workout"
+                >
+                  <TrashIcon className="h-[18px] w-[18px]" />
+                </SubmitButton>
+              </form>
+            </div>
+          )}
+        </div>
       )}
 
       {live ? (
         liveHero
-      ) : isVisitor ? (
-        heading
       ) : (
-        <div className="space-y-3">
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
-              {heading}
-              <span className="btn-ghost shrink-0 px-4 group-open:hidden">Edit</span>
-            </summary>
-            {editForm}
-          </details>
-        </div>
+        <>
+          {heading}
+          {/* Reopens it: back to the live view to add exercises and sets. */}
+          {!isVisitor && (
+            <form action={resumeWorkout}>
+              <input type="hidden" name="id" value={workout.id} />
+              <SubmitButton
+                className="btn h-11 w-full rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/15"
+                pendingText="Reopening…"
+              >
+                <PlayIcon className="h-4 w-4" /> Continue workout
+              </SubmitButton>
+            </form>
+          )}
+        </>
       )}
 
       {isVisitor && blocks.size === 0 && (
@@ -551,7 +573,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
 
       {addExercise}
 
-      {/* Finishing is the quiet button at the end of the page; deleting is on the workout's card in Recent. */}
+      {/* Finishing is the quiet button at the end of the page. */}
       {live && !isVisitor && <FinishBar id={workout.id} />}
     </div>
   );

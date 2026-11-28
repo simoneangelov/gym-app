@@ -189,6 +189,15 @@ export async function finishWorkout(formData: FormData) {
   redirect("/");
 }
 
+/** "Continue workout" on a finished one: it's live again (Today shows it) until finished again. */
+export async function resumeWorkout(formData: FormData) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("workouts").update({ finished_at: null }).eq("id", str(formData, "id"));
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
 export async function deleteWorkout(formData: FormData) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("workouts").delete().eq("id", str(formData, "id"));
