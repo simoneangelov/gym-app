@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { addCardioEntry, deleteCardioEntry, updateCardioEntry } from "@/app/actions";
 import { cardioSummary, formatDistance, formatDuration, paceAndSpeed, parseDuration, toMeters, type DistanceUnit } from "@/lib/cardio";
-import { CheckIcon, PlusIcon, TrashIcon } from "./icons";
+import { TrashIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
 export type CardioEntry = {
@@ -25,13 +25,19 @@ function CardioForm({
   exerciseId,
   unit,
   entry,
+  label,
   onDone,
+  onCancel,
 }: {
   workoutId: string;
   exerciseId: string;
   unit: DistanceUnit;
   entry?: CardioEntry;
-  onDone: () => void;
+  /** Names the form for screen readers (the exercise's name). */
+  label?: string;
+  onDone?: () => void;
+  /** Shows a Cancel button (when editing a logged entry). */
+  onCancel?: () => void;
 }) {
   const [duration, setDuration] = useState(entry?.duration_seconds ? formatDuration(entry.duration_seconds) : "");
   const [distance, setDistance] = useState(entry?.distance_m ? formatDistance(entry.distance_m, unit) : "");
@@ -53,9 +59,13 @@ function CardioForm({
           if (effort) fd.set("effort", String(effort));
           const result = entry ? await updateCardioEntry(undefined, fd) : await addCardioEntry(undefined, fd);
           if (result?.error) setError(result.error);
-          else onDone();
+          else {
+            setError(null);
+            onDone?.();
+          }
         })
       }
+      aria-label={label}
       // No box of its own: it sits right in the exercise card.
       className="space-y-3"
     >
@@ -70,7 +80,8 @@ function CardioForm({
             placeholder="28:40"
             inputMode="numeric"
             autoComplete="off"
-            autoFocus={!entry}
+            // Only when editing: a new entry's form shows as soon as the workout opens.
+            autoFocus={!!entry}
             className={field}
           />
         </label>
@@ -131,10 +142,12 @@ function CardioForm({
       </label>
 
       {error && <p className="text-sm text-amber-400">{error}</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onDone} className="btn-ghost h-11">
-          Cancel
-        </button>
+      <div className={`grid gap-2 ${onCancel ? "grid-cols-2" : ""}`}>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="btn-ghost h-11">
+            Cancel
+          </button>
+        )}
         <button className="btn-primary h-11" disabled={pending}>
           {pending ? "Saving…" : entry ? "Save" : "Log it"}
         </button>
@@ -161,7 +174,14 @@ function CardioRow({
   if (editing)
     return (
       <li className="space-y-2">
-        <CardioForm workoutId={workoutId} exerciseId={exerciseId} unit={unit} entry={entry} onDone={() => setEditing(false)} />
+        <CardioForm
+          workoutId={workoutId}
+          exerciseId={exerciseId}
+          unit={unit}
+          entry={entry}
+          onDone={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
         <form action={deleteCardioEntry} className="flex justify-end">
           <input type="hidden" name="id" value={entry.id} />
           <input type="hidden" name="workout_id" value={workoutId} />
@@ -200,7 +220,10 @@ function CardioRow({
   );
 }
 
-/** A cardio exercise's card body: its entries, then "＋ Log" to add one. */
+/**
+ * A cardio exercise's card body. It's filled in once, not set by set: until it's logged the
+ * fields show right away; after that, its summary (tap to edit).
+ */
 export function CardioLog({
   workoutId,
   exerciseId,
@@ -216,32 +239,17 @@ export function CardioLog({
   entries: CardioEntry[];
   readOnly?: boolean;
 }) {
-  const [adding, setAdding] = useState(false);
   return (
     <div className="mt-2 space-y-2">
-      {entries.length > 0 && (
+      {entries.length > 0 ? (
         <ul className="space-y-1">
           {entries.map((e) => (
             <CardioRow key={e.id} entry={e} workoutId={workoutId} exerciseId={exerciseId} unit={unit} readOnly={readOnly} />
           ))}
         </ul>
+      ) : (
+        !readOnly && <CardioForm workoutId={workoutId} exerciseId={exerciseId} unit={unit} label={exerciseName} />
       )}
-      {!readOnly &&
-        (adding ? (
-          <CardioForm workoutId={workoutId} exerciseId={exerciseId} unit={unit} onDone={() => setAdding(false)} />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            aria-label={`Log ${exerciseName}`}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accent/40 bg-accent/8 text-sm font-bold text-accent transition hover:bg-accent/12 active:scale-[0.99]"
-          >
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-accent text-zinc-950">
-              {entries.length ? <PlusIcon className="h-3.5 w-3.5" strokeWidth={3} /> : <CheckIcon className="h-3.5 w-3.5" strokeWidth={3} />}
-            </span>
-            {entries.length ? "Log another" : `Log ${exerciseName.toLowerCase()}`}
-          </button>
-        ))}
     </div>
   );
 }
