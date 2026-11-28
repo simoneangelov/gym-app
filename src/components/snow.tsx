@@ -1,6 +1,6 @@
 /**
- * Falling snow for the Christmas theme: a fixed layer of small white flakes drifting down
- * over the page. Hidden by CSS unless data-theme="christmas" (and for reduced motion); it
+ * Falling snow for the Christmas themes: a fixed layer of small flakes drifting down over the
+ * page. Hidden by CSS unless data-theme is "christmas" or "white-christmas" (and for reduced motion); it
  * never takes taps. Flake sizes and timings come from a fixed hash, not Math.random, so
  * server and browser render the same thing.
  */

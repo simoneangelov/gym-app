@@ -111,6 +111,39 @@
   --ss-4: #cbd5e1;
 }
 
+/* White Christmas (daytime): snowy white page, deep pine text, candy-cane red accent, pine
+   equipment pills, and icy-blue snow (see .snow) so it shows on white. */
+:root[data-theme="white-christmas"] {
+  color-scheme: light;
+  --color-bg: #f4f8fa;
+  --color-accent: #c8102e;
+  /* zinc-950 is text on the accent: white on red. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #ffffff;
+  --color-zinc-800: #dbe6e0;
+  --color-zinc-700: #c3d4ca;
+  --color-zinc-600: #8fa99a;
+  --color-zinc-500: #5f7d6c;
+  --color-zinc-400: #3f5f4d;
+  --color-zinc-300: #2b4a39;
+  --color-zinc-200: #1d3a2a;
+  --color-zinc-100: #11291c;
+  --color-zinc-50: #0b2016;
+  --color-amber-400: #b45309;
+  --color-red-400: #dc2626;
+  --color-red-950: #fecaca;
+  --color-done: #15803d;
+  --color-on-done: #ffffff;
+  --pill-fg: #15803d;
+  --pill-bg: color-mix(in oklab, #15803d 12%, transparent);
+  /* Superset colors: candy-cane red, pine, gold, ice blue. */
+  --ss-1: #c8102e;
+  --ss-2: #15803d;
+  --ss-3: #b7791f;
+  --ss-4: #2f7cc0;
+  --snow: #a9c7dc;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -227,19 +260,21 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
   display: none;
 }
 
-/* Christmas theme: falling snow (components/snow.tsx). Snow only moves (transform), so it
+/* Christmas themes: falling snow (components/snow.tsx). Snow only moves (transform), so it
    stays cheap to animate. */
 .snow {
   display: none;
 }
-:root[data-theme="christmas"] .snow {
+:root[data-theme="christmas"] .snow,
+:root[data-theme="white-christmas"] .snow {
   display: block;
 }
 .snowflake {
   position: absolute;
   top: -12px;
   border-radius: 9999px;
-  background: #fff;
+  /* White on the night theme; icy blue on White Christmas, so it shows on white. */
+  background: var(--snow, #fff);
   animation: snowfall linear infinite;
   will-change: transform;
 }
