@@ -14,7 +14,8 @@ import {
 } from "@/lib/schedule";
 import type { MemberWorkout, WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
-import { CheckIcon, XIcon } from "./icons";
+import Link from "next/link";
+import { CheckIcon, ChevronDownIcon, XIcon } from "./icons";
 import { WeekStrip } from "./week-strip";
 
 const noop = () => () => {};
@@ -250,17 +251,25 @@ function PlanRow({
   );
 }
 
-/** A planned day picked on the calendar: what's planned that day, each with its note. */
-function PlannedDay({
+/**
+ * A day picked on the calendar: the workouts done that day (each with See workout) and what's
+ * still planned for it (each with its note).
+ */
+function PickedDay({
   day,
+  today,
+  workouts,
   plan,
   onClose,
 }: {
   day: string;
+  today: string;
+  workouts: { id: string; name: string; ongoing?: boolean }[];
   plan: ReturnType<typeof weekPlan>;
   onClose: () => void;
 }) {
-  const items = plan.items.filter((i) => i.plannedOn === day && !i.doneOn && !i.skipped);
+  // Planned and not done yet: only today or later (a missed day shows on This week instead).
+  const planned = day >= today ? plan.items.filter((i) => i.plannedOn === day && !i.doneOn && !i.skipped) : [];
   const [y, m, d] = day.split("-").map(Number);
   return (
     <div className="mt-3 border-t border-zinc-800 px-1 pt-3" aria-live="polite">
@@ -268,24 +277,48 @@ function PlannedDay({
         <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
           {new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         </p>
-        <button type="button" onClick={onClose} aria-label="Close" className="-my-2 -mr-2 grid h-9 w-9 place-items-center rounded-full text-zinc-500 hover:text-zinc-200">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="-my-2 -mr-2 grid h-9 w-9 place-items-center rounded-full text-zinc-500 hover:text-zinc-200"
+        >
           <XIcon className="h-4 w-4" />
         </button>
       </div>
-      {items.length === 0 ? (
-        <p className="text-sm text-zinc-500">Nothing planned.</p>
-      ) : (
-        <ul className="space-y-3">
-          {items.map((i) => (
-            <li key={`${i.typeId}:${i.slot}`} className="space-y-1.5">
-              <p className="flex items-center gap-2 font-semibold">
-                <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-zinc-400" /> {i.name}
-              </p>
-              <PlanNote item={i} weekStart={plan.weekStart} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="space-y-3">
+        {workouts.map((w) => (
+          <li key={w.id} className="flex min-h-11 items-center justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-2 font-semibold">
+              {w.ongoing ? (
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-dashed border-accent" />
+              ) : (
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-zinc-950">
+                  <CheckIcon className="h-3 w-3" strokeWidth={3.5} />
+                </span>
+              )}
+              <span className="truncate">{w.name}</span>
+            </span>
+            {/* An ongoing workout lives on Today. */}
+            <Link
+              href={w.ongoing ? "/" : `/workouts/${w.id}`}
+              className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-full border border-zinc-700 pr-2 pl-3 text-xs font-semibold text-zinc-200 transition hover:border-zinc-500 active:scale-95"
+            >
+              {w.ongoing ? "Continue" : "See workout"}
+              <ChevronDownIcon className="h-4 w-4 -rotate-90" />
+            </Link>
+          </li>
+        ))}
+        {planned.map((i) => (
+          <li key={`${i.typeId}:${i.slot}`} className="space-y-1.5">
+            <p className="flex items-center gap-2 font-semibold">
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-zinc-400" /> {i.name}
+            </p>
+            <PlanNote item={i} weekStart={plan.weekStart} />
+          </li>
+        ))}
+      </ul>
+      {workouts.length + planned.length === 0 && <p className="text-sm text-zinc-500">Nothing planned.</p>}
     </div>
   );
 }
@@ -412,7 +445,15 @@ export function ThisWeek({
         onPickPlanned={(day) => setPickedDay(pickedDay === day ? null : day)}
         details={
           pickedDay &&
-          today && <PlannedDay day={pickedDay} plan={weekPlan(types, shownChanges, done, pickedDay)} onClose={() => setPickedDay(null)} />
+          today && (
+            <PickedDay
+              day={pickedDay}
+              today={today}
+              workouts={calendar.filter((w) => w.performed_on === pickedDay)}
+              plan={weekPlan(types, shownChanges, done, pickedDay)}
+              onClose={() => setPickedDay(null)}
+            />
+          )
         }
       />
     </>

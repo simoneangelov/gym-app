@@ -56,7 +56,7 @@ function DayCell({
   social: boolean;
   selected: boolean;
   onSelect: (day: string) => void;
-  /** Tapping a planned day (one with no workout yet) picks it, e.g. to see what's planned. */
+  /** Tapping a day with a workout or something planned picks it, e.g. to show that day under the calendar. */
   onPickPlanned?: (day: string) => void;
   /** This planned day is the picked one. */
   picked?: boolean;
@@ -121,11 +121,7 @@ function DayCell({
 
   return (
     <li className="flex justify-center">
-      {workouts ? (
-        <Link href={`/workouts/${workouts[0].id}`} aria-label={label} className="rounded-full active:scale-95">
-          {circle}
-        </Link>
-      ) : planned?.length && onPickPlanned ? (
+      {(workouts || planned?.length) && onPickPlanned ? (
         <button
           type="button"
           onClick={() => onPickPlanned(day)}
@@ -135,6 +131,10 @@ function DayCell({
         >
           {circle}
         </button>
+      ) : workouts ? (
+        <Link href={`/workouts/${workouts[0].id}`} aria-label={label} className="rounded-full active:scale-95">
+          {circle}
+        </Link>
       ) : (
         <span aria-label={label}>{circle}</span>
       )}
@@ -207,7 +207,7 @@ export function WeekStrip({
   others?: Member[];
   /** Split workouts planned per day (YYYY-MM-DD), marked with a dashed outline. */
   planned?: Record<string, string[]>;
-  /** The planned day picked (tapped), and what to do when one is tapped. */
+  /** The day picked (tapped), and what to do when one with a workout or a plan is tapped. */
   pickedDay?: string | null;
   onPickPlanned?: (day: string) => void;
   /** Shown under the calendar, e.g. what's planned on the picked day. */
