@@ -64,9 +64,9 @@ function ItemMenu({
 }: {
   typeId: string;
   item: TemplateItem;
-  /** The template's other exercises, listed first in Superset with…. */
+  /** The template's other exercises (those in this one's superset aren't offered). */
   others: TemplateItem[];
-  /** All of your exercises, after those. */
+  /** All of your exercises, most recently used first. */
   library: ExerciseChoice[];
 }) {
   const [menu, setMenu] = useState(false);
@@ -99,17 +99,13 @@ function ItemMenu({
     start(() => action(fd));
   };
   const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition hover:bg-zinc-800";
-  // Superset with: this template's other exercises first (not ones already in its group),
-  // then the rest of your exercises.
-  const groupMates = new Set(others.filter((o) => item.supersetKey && o.supersetKey === item.supersetKey).map((o) => o.exerciseId));
-  const inTemplate = new Set([item.exerciseId, ...others.map((o) => o.exerciseId)]);
-  const choices: ExerciseChoice[] = [
-    ...others
-      .filter((o) => !groupMates.has(o.exerciseId))
-      .map((o) => ({ id: o.exerciseId, name: o.name, equipment: o.equipment })),
-    ...library.filter((e) => !inTemplate.has(e.id)),
-  ];
-  const templateIds = new Set(others.map((o) => o.exerciseId));
+  // Superset with: any of your exercises (most recent first), except this one and the ones
+  // already in its superset.
+  const skip = new Set([
+    item.exerciseId,
+    ...others.filter((o) => item.supersetKey && o.supersetKey === item.supersetKey).map((o) => o.exerciseId),
+  ]);
+  const choices = library.filter((e) => !skip.has(e.id));
   const link = (fd: FormData) =>
     startLink(async () => {
       fd.set("workout_type_id", typeId);
@@ -197,8 +193,7 @@ function ItemMenu({
               pending={linkPending}
               pendingId={pendingId}
               error={linkError}
-              tagFor={(e) => (templateIds.has(e.id) ? "In this template" : null)}
-              listLabel={templateIds.size ? "This template first, then your exercises" : "Your exercises"}
+              recentLimit={5}
               onPick={(e) => {
                 setPendingId(e.id);
                 setLinkError(null);

@@ -36,6 +36,7 @@ export function ExercisePicker({
   error,
   tagFor,
   listLabel = "Your exercises · most recent first",
+  recentLimit,
 }: {
   /** In display order (e.g. most recently used first). */
   exercises: ExerciseChoice[];
@@ -48,16 +49,23 @@ export function ExercisePicker({
   /** Optional extra label on a row, e.g. "In this workout". */
   tagFor?: (e: ExerciseChoice) => string | null;
   listLabel?: string;
+  /**
+   * Before anything is typed, show just this many (the first ones, i.e. most recent) under
+   * "Recent" and no filters; typing searches everything.
+   */
+  recentLimit?: number;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Equipment | null>(null);
   const [creating, setCreating] = useState<{ name: string; equipment: Equipment | null } | null>(null);
 
   const typed = normalizeExerciseName(query);
-  const matches = exercises
+  const browsingRecent = !!recentLimit && !typed;
+  const allMatches = exercises
     .filter((e) => (!filter || e.equipment === filter) && exerciseMatches(searchText(e), typed))
     // Best fit first; ties keep the given order (sort is stable).
     .sort((a, b) => (typed ? exerciseRank(searchText(b), typed) - exerciseRank(searchText(a), typed) : 0));
+  const matches = browsingRecent ? allMatches.slice(0, recentLimit) : allMatches;
   const exact = matches.find((e) => sameExerciseName(searchText(e), typed) || sameExerciseName(e.name, typed));
   const equipmentInList = [...new Set(exercises.map((e) => e.equipment).filter(isEquipment))];
   const startCreating = () => setCreating(splitEquipment(typed));
@@ -124,7 +132,7 @@ export function ExercisePicker({
       />
       {/* Equipment filters for browsing your list. Hidden while typing (search covers it), so they
           aren't mistaken for picking a new exercise's equipment. */}
-      {equipmentInList.length > 1 && !typed && (
+      {equipmentInList.length > 1 && !typed && !recentLimit && (
         <div className="-mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
           <span className="shrink-0 pr-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">Filter</span>
           {equipmentInList.map((eq) => (
@@ -144,7 +152,7 @@ export function ExercisePicker({
       )}
       {matches.length > 0 && (
         <p className="mt-3 px-0.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
-          {typed || filter ? "Matching exercises" : listLabel}
+          {typed || filter ? "Matching exercises" : browsingRecent ? "Recent" : listLabel}
         </p>
       )}
       <ul className="-mx-2 mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain">

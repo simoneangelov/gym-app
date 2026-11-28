@@ -13,7 +13,7 @@ export default async function SplitWorkoutPage({ params }: PageProps<"/settings/
   const { supabase, isVisitor } = await getViewer();
   if (isVisitor) notFound();
 
-  const [{ data: type }, { data: rows }, { data: exercises }] = await Promise.all([
+  const [{ data: type }, { data: rows }, { data: exercises }, { data: recentSets }] = await Promise.all([
     supabase.from("workout_types").select("id, name, per_week").eq("id", id).maybeSingle(),
     supabase
       .from("workout_type_exercises")
@@ -29,7 +29,17 @@ export default async function SplitWorkoutPage({ params }: PageProps<"/settings/
         }[]
       >(),
     supabase.from("exercises").select("id, name, equipment").order("name"),
+    // Recently used exercises, to list them first.
+    supabase
+      .from("workout_sets")
+      .select("exercise_id, created_at")
+      .order("created_at", { ascending: false })
+      .limit(300),
   ]);
+  const byId = new Map((exercises ?? []).map((e) => [e.id, e]));
+  const library = [...new Set([...(recentSets ?? []).map((r) => r.exercise_id as string), ...byId.keys()])].flatMap(
+    (exId) => byId.get(exId) ?? [],
+  );
   if (!type) notFound();
 
   const items: TemplateItem[] = (rows ?? []).map((r) => ({
@@ -48,7 +58,7 @@ export default async function SplitWorkoutPage({ params }: PageProps<"/settings/
       >
         <ChevronLeftIcon className="h-5 w-5" /> Settings
       </Link>
-      <TemplateEditor type={type} items={items} exercises={exercises ?? []} />
+      <TemplateEditor type={type} items={items} exercises={library} />
     </div>
   );
 }
