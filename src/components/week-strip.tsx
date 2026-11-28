@@ -172,7 +172,16 @@ function DayDetails({ day, workouts, others }: { day: string; workouts: Workout[
  * With `others` (the "Show other members" setting is on), days other members trained get
  * a dot, and tapping a day lists who trained and what they called it.
  */
-export function WeekStrip({ workouts, others }: { workouts: Workout[]; others?: Member[] }) {
+export function WeekStrip({
+  workouts,
+  others,
+  footer,
+}: {
+  workouts: Workout[];
+  others?: Member[];
+  /** Shown at the bottom of the card, e.g. this week's split progress on Today. */
+  footer?: React.ReactNode;
+}) {
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
   const social = others !== undefined;
@@ -263,6 +272,7 @@ export function WeekStrip({ workouts, others }: { workouts: Workout[]; others?: 
           {week.map((day, i) => cell(day, day ?? `blank-${i}`))}
         </ol>
       )}
+      {footer}
       {social && selected && (
         <DayDetails day={selected} workouts={byDay.get(selected) ?? []} others={othersByDay.get(selected) ?? []} />
       )}

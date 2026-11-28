@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { SetupNotice } from "@/components/setup-notice";
 import { TodayStart } from "@/components/today-start";
+import { SplitProgress } from "@/components/split-progress";
 import { WeekStrip } from "@/components/week-strip";
 import { CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD, daysAgoISO } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
@@ -50,17 +51,22 @@ export default async function TodayPage() {
     getMemberActivity(since, until),
   ]);
 
+  // Finished split workouts of the last week or so: "Done Tuesday" on the choices and the
+  // week's progress bar (the browser works out which of these are this week).
+  const doneThisWeek = (calendarData ?? [])
+    .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(8))
+    .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
+
   return (
     <div className="space-y-6">
       <WeekStrip
         workouts={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
         others={profile.showMembers ? members : undefined}
+        footer={<SplitProgress types={types} done={doneThisWeek} />}
       />
       <TodayStart
         types={types}
-        doneThisWeek={(calendarData ?? [])
-          .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(8))
-          .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }))}
+        doneThisWeek={doneThisWeek}
         recent={(recent ?? [])
           .filter((w) => !isOngoing(w))
           .map((w) => ({ id: w.id, name: w.name, performed_on: w.performed_on, sets: w.workout_sets.length }))}
