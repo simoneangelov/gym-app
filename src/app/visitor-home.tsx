@@ -4,7 +4,12 @@ import { ThisWeek } from "@/components/this-week";
 import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import type { PlanChange } from "@/lib/schedule";
-import { getViewer, type WorkoutType } from "@/lib/supabase/server";
+import {
+  createAnonClient,
+  getViewer,
+  type WorkoutType,
+} from "@/lib/supabase/server";
+import { ChevronLeftIcon } from "@/components/icons";
 
 export type Member = { id: string; name: string; emoji: string | null };
 export type WorkoutRow = {
@@ -25,12 +30,23 @@ const clean = (v: unknown) =>
  * each opening read-only with every exercise and set. `member` is the picked one's user id
  * (?member=…); the first one by default.
  */
-export async function VisitorHome({ member }: { member?: string }) {
-  const { supabase } = await getViewer();
+export async function VisitorHome({
+  member,
+  asMember = false,
+}: {
+  member?: string;
+  asMember?: boolean;
+}) {
+  const viewer = await getViewer();
+  // A signed-in member browsing others reads as a visitor (no session), so they see what
+  // visitors see and their own account is untouched. They aren't in their own list.
+  const supabase = asMember ? createAnonClient() : viewer.supabase;
   // Visitors can only read profiles of members who share (row-level security).
   const { data: profiles } = await supabase.from("profiles").select("*");
   const members: Member[] = (profiles ?? [])
-    .filter((p) => p.visible_to_visitors !== false)
+    .filter(
+      (p) => p.visible_to_visitors !== false && p.user_id !== viewer.userId,
+    )
     .map((p) => ({
       id: p.user_id as string,
       name: clean(p.display_name) ?? "A member",
@@ -40,13 +56,25 @@ export async function VisitorHome({ member }: { member?: string }) {
 
   if (!members.length) {
     return (
-      <div className="pt-16 text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">
-          Visitor
-        </p>
-        <h1 className="mt-2 text-3xl font-black tracking-tight">
-          Nobody is sharing yet.
-        </h1>
+      <div className="text-center">
+        {asMember && (
+          <div className="text-left">
+            <Link
+              href="/settings"
+              className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
+            >
+              <ChevronLeftIcon className="h-5 w-5" /> Settings
+            </Link>
+          </div>
+        )}
+        <div className="pt-16">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">
+            {asMember ? "Members" : "Visitor"}
+          </p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight">
+            {asMember ? "No other members yet." : "Nobody is sharing yet."}
+          </h1>
+        </div>
       </div>
     );
   }
@@ -124,6 +152,7 @@ export async function VisitorHome({ member }: { member?: string }) {
         ongoing: isOngoing(w),
       }))}
       recent={recent ?? []}
+      asMember={asMember}
     />
   );
 }
@@ -137,7 +166,10 @@ export function VisitorHomeView({
   done,
   calendar,
   recent,
+  asMember = false,
 }: {
+  /** A signed-in member browsing (Settings → See other members), not a visitor. */
+  asMember?: boolean;
   members: Member[];
   selected: Member;
   types: WorkoutType[];
@@ -153,8 +185,17 @@ export function VisitorHomeView({
 }) {
   return (
     <div className="space-y-6">
-      {/* Comments first: the one thing a visitor can do here. */}
-      <CommentBox member={selected.id} memberName={selected.name} />
+      {asMember ? (
+        <Link
+          href="/settings"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
+        >
+          <ChevronLeftIcon className="h-5 w-5" /> Settings
+        </Link>
+      ) : (
+        // Comments first: the one thing a visitor can do here.
+        <CommentBox member={selected.id} memberName={selected.name} />
+      )}
 
       {/* Whose workouts: one chip per member who shares (only when there's more than one). */}
       {members.length > 1 && (
@@ -165,7 +206,7 @@ export function VisitorHomeView({
           {members.map((m) => (
             <Link
               key={m.id}
-              href={`/?member=${m.id}`}
+              href={`${asMember ? "/members" : "/"}?member=${m.id}`}
               aria-current={m.id === selected.id ? "page" : undefined}
               className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition active:scale-95 ${
                 m.id === selected.id
@@ -194,6 +235,7 @@ export function VisitorHomeView({
         done={done}
         calendar={calendar}
         readOnly
+        workoutBase={asMember ? "/members/workouts/" : "/workouts/"}
         workoutQuery={`?member=${selected.id}`}
       />
 
@@ -213,7 +255,7 @@ export function VisitorHomeView({
           return (
             <Link
               key={w.id}
-              href={`/workouts/${w.id}?member=${selected.id}`}
+              href={`${asMember ? "/members/workouts/" : "/workouts/"}${w.id}?member=${selected.id}`}
               className="card block p-4 transition hover:border-zinc-700 active:bg-zinc-900"
             >
               <div className="flex items-baseline justify-between gap-3">
@@ -225,12 +267,13 @@ export function VisitorHomeView({
               <p className="mt-1 truncate text-sm text-zinc-400">
                 {names.length ? names.join(" · ") : "No sets yet"}
               </p>
-              {isOngoing(w) && <p className="mt-2 text-xs text-zinc-500">In progress</p>}
+              {isOngoing(w) && (
+                <p className="mt-2 text-xs text-zinc-500">In progress</p>
+              )}
             </Link>
           );
         })}
       </section>
-
     </div>
   );
 }

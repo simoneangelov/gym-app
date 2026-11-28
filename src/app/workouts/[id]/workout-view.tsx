@@ -19,7 +19,7 @@ import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
-import { getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
+import { createAnonClient, getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges, setRounds } from "@/lib/sets";
 import { toUnit } from "@/lib/units";
 import { distanceUnitFor } from "@/lib/cardio";
@@ -52,7 +52,11 @@ export async function WorkoutView({
   onToday = false,
   fromToday = false,
   member,
+  browsing = false,
 }: {
+  /** A signed-in member looking at someone else's workout (Settings → See other members): read
+      as a visitor, read-only, back to that member. */
+  browsing?: boolean;
   id: string;
   onToday?: boolean;
   /** A visitor's member (user id), for the back link to the visitor home. */
@@ -61,7 +65,10 @@ export async function WorkoutView({
   fromToday?: boolean;
 }) {
   if (!hasSupabaseEnv) return <SetupNotice />;
-  const { supabase, isVisitor } = await getViewer();
+  const viewer = await getViewer();
+  // Browsing someone else's workout reads as a visitor (no session) and is read-only.
+  const supabase = browsing ? createAnonClient() : viewer.supabase;
+  const isVisitor = browsing || viewer.isVisitor;
 
   const [
     unit,
@@ -186,12 +193,14 @@ export async function WorkoutView({
   const canEdit = !isVisitor && live;
   // A visitor's comment box says whose workout it is.
   let visitorMemberName: string | null = null;
-  if (isVisitor) {
+  if (isVisitor && !browsing) {
     const { data: owner } = await supabase.from("profiles").select("*").eq("user_id", workout.user_id).maybeSingle();
     visitorMemberName = typeof owner?.display_name === "string" && owner.display_name.trim() ? owner.display_name.trim() : null;
   }
   // Where the back link goes: Today, History, or (a visitor) the member on the visitor home.
-  const back = isVisitor
+  const back = browsing
+    ? { href: member ? `/members?member=${member}` : "/members", label: "Back" }
+    : isVisitor
     ? { href: member ? `/?member=${member}` : "/", label: "Back" }
     : fromToday
       ? { href: "/", label: "Today" }
@@ -598,7 +607,7 @@ export async function WorkoutView({
       )}
 
       {/* Visitors: a comment box for the member, at the very top. */}
-      {isVisitor && <CommentBox member={workout.user_id} workout={workout.id} memberName={visitorMemberName ?? "them"} />}
+      {isVisitor && !browsing && <CommentBox member={workout.user_id} workout={workout.id} memberName={visitorMemberName ?? "them"} />}
 
       {live ? liveHero : heading}
 

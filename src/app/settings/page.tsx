@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { setShowMembers, setShowTimer, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
+import { setShowTimer, setWeightUnit, signOut } from "@/app/actions";
 import Link from "next/link";
 import { ChevronDownIcon } from "@/components/icons";
 import { SetupNotice } from "@/components/setup-notice";
@@ -129,28 +129,15 @@ export default async function SettingsPage() {
         <ThemePicker theme={profile.theme} />
       </section>
 
-      <Section title="Other members">
-        <SwitchRow
-          action={setShowMembers}
-          fields={{ value: String(!profile.showMembers) }}
-          on={profile.showMembers}
-          title="Show other members on my calendar"
-          help="See the days other members worked out and what they called it, like Push day. Never their exercises."
-        />
-        <p className="text-xs text-zinc-500">
-          Your workout days and labels show up the same way, as {profile.displayName ? `“${profile.displayName}”` : "“A member”"}, for
-          members who turn this on.
-        </p>
-      </Section>
-
-      <Section title="Visitors">
-        <SwitchRow
-          action={setVisibleToVisitors}
-          fields={{ visible: String(!profile.visibleToVisitors) }}
-          on={profile.visibleToVisitors}
-          title="Show my workouts to visitors"
-          help="Anyone with the link can tap “View as a visitor” and read them. They can’t edit anything."
-        />
+      <Section title="Members">
+        {/* Everyone's workouts are open to read; this is the visitor view, without signing out. */}
+        <Link
+          href="/members"
+          className="-mx-2 flex min-h-12 items-center justify-between gap-3 rounded-xl px-2 transition hover:bg-zinc-800/30 active:bg-zinc-800/50"
+        >
+          <span className="font-medium">See other members</span>
+          <ChevronDownIcon className="h-4 w-4 -rotate-90 text-zinc-500" />
+        </Link>
         {/* What visitors wrote you, with the count of new ones. */}
         {comments.total > 0 && (
           <Link

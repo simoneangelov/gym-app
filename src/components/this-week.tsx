@@ -12,7 +12,7 @@ import {
   type PlanChange,
   type PlanItem,
 } from "@/lib/schedule";
-import type { MemberWorkout, WorkoutType } from "@/lib/supabase/server";
+import type { WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
 import Link from "next/link";
 import { CheckIcon, ChevronDownIcon, XIcon } from "./icons";
@@ -264,11 +264,13 @@ function PickedDay({
   plan,
   onClose,
   readOnly,
+  workoutBase,
   workoutQuery,
 }: {
   day: string;
   today: string;
   readOnly: boolean;
+  workoutBase: string;
   workoutQuery: string;
   workouts: { id: string; name: string; ongoing?: boolean }[];
   plan: ReturnType<typeof weekPlan>;
@@ -307,7 +309,7 @@ function PickedDay({
             </span>
             {/* An ongoing workout lives on Today. */}
             <Link
-              href={w.ongoing && !readOnly ? "/" : `/workouts/${w.id}${workoutQuery}`}
+              href={w.ongoing && !readOnly ? "/" : `${workoutBase}${w.id}${workoutQuery}`}
               className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-full border border-zinc-700 pr-2 pl-3 text-xs font-semibold text-zinc-200 transition hover:border-zinc-500 active:scale-95"
             >
               {w.ongoing && !readOnly ? "Continue" : "See workout"}
@@ -345,21 +347,22 @@ export function ThisWeek({
   changes,
   done,
   calendar,
-  others,
   readOnly = false,
+  workoutBase = "/workouts/",
   workoutQuery = "",
 }: {
   types: WorkoutType[];
   changes: PlanChange[];
   /** A visitor: see the plan and notes, change nothing. */
   readOnly?: boolean;
+  /** Where workout links go: /workouts/<id> (yours, or a visitor's), or /members/workouts/<id> (a member browsing). */
+  workoutBase?: string;
   /** Added to workout links, e.g. "?member=…" for a visitor. */
   workoutQuery?: string;
   /** Finished split workouts of the last week or so. */
   done: DoneWorkout[];
   /** The calendar's workouts. */
   calendar: { id: string; name: string; performed_on: string; ongoing?: boolean }[];
-  others?: MemberWorkout[];
 }) {
   const today = useSyncExternalStore(noop, () => localISODate(new Date()), () => null);
   const [shownChanges, applyChange] = useOptimistic(changes, (list, change: PlanChange & { reset?: boolean }) => [
@@ -456,7 +459,6 @@ export function ThisWeek({
 
       <WeekStrip
         workouts={calendar}
-        others={others}
         planned={planned}
         pickedDay={pickedDay}
         onPickPlanned={(day) => setPickedDay(pickedDay === day ? null : day)}
@@ -470,6 +472,7 @@ export function ThisWeek({
               plan={weekPlan(types, shownChanges, done, pickedDay)}
               onClose={() => setPickedDay(null)}
               readOnly={readOnly}
+              workoutBase={workoutBase}
               workoutQuery={workoutQuery}
             />
           )
