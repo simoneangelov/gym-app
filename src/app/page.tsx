@@ -63,6 +63,7 @@ export default async function TodayPage() {
         workouts={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
         others={profile.showMembers ? members : undefined}
         footer={<SplitProgress types={types} done={doneThisWeek} />}
+        from="today"
       />
       <TodayStart
         types={types}

@@ -46,7 +46,16 @@ type PrevRow = {
  * once finished. Shown at /workouts/[id], and as the whole Today tab ("/") while a workout
  * is in progress there (`onToday`, which drops the back link).
  */
-export async function WorkoutView({ id, onToday = false }: { id: string; onToday?: boolean }) {
+export async function WorkoutView({
+  id,
+  onToday = false,
+  fromToday = false,
+}: {
+  id: string;
+  onToday?: boolean;
+  /** Opened from the Today tab: the back link and delete go back to Today, not History. */
+  fromToday?: boolean;
+}) {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
 
@@ -186,7 +195,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
       startedAt={workout.created_at}
       notes={workout.notes}
       showTimer={showTimer}
-      backHref={onToday ? undefined : "/history"}
+      backHref={onToday ? undefined : fromToday ? "/" : "/history"}
     />
   );
 
@@ -194,7 +203,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
     <div className="min-w-0">
       <h1 className="text-2xl font-bold tracking-tight break-words">{workout.name}</h1>
       <p className="text-sm text-zinc-500">
-        {formatDate(workout.performed_on)} · {totalSets} sets · {formatWeight(Math.round(volume))} {unit} volume
+        {formatDate(workout.performed_on)} · {totalSets} set{totalSets === 1 ? "" : "s"} · {formatWeight(Math.round(volume))} {unit} volume
       </p>
       {workout.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-400">{workout.notes}</p>}
     </div>
@@ -507,13 +516,13 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
         />
       )}
       {!live && (
-        // Back to History; for your own finished workout, edit and delete on the right.
+        // Back to History (or Today); for your own finished workout, edit and delete on the right.
         <div className="flex items-center justify-between">
           <Link
-            href="/history"
+            href={fromToday ? "/" : "/history"}
             className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
           >
-            <ChevronLeftIcon className="h-5 w-5" /> History
+            <ChevronLeftIcon className="h-5 w-5" /> {fromToday ? "Today" : "History"}
           </Link>
           {!isVisitor && (
             <div className="-mr-2 flex items-center text-zinc-400">
@@ -526,6 +535,7 @@ export async function WorkoutView({ id, onToday = false }: { id: string; onToday
               />
               <form action={deleteWorkout}>
                 <input type="hidden" name="id" value={workout.id} />
+                {fromToday && <input type="hidden" name="return_to" value="/" />}
                 <SubmitButton
                   className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-zinc-800 hover:text-red-400 active:scale-95"
                   confirmText={`Delete ${workout.name} and everything logged in it?`}

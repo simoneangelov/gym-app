@@ -113,7 +113,7 @@ export function LiveHero({
               href={backHref}
               className="inline-flex h-11 items-center gap-1 rounded-full pr-3 pl-1 text-sm font-semibold opacity-90 transition hover:opacity-100 active:bg-zinc-950/10"
             >
-              <ChevronLeftIcon className="h-5 w-5" /> History
+              <ChevronLeftIcon className="h-5 w-5" /> {backHref === "/" ? "Today" : "History"}
             </Link>
             {editButton}
           </div>

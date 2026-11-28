@@ -206,7 +206,8 @@ export async function deleteWorkout(formData: FormData) {
   revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
-  redirect("/history");
+  // Back where you opened it from: Today, or History (the default).
+  redirect(str(formData, "return_to") === "/" ? "/" : "/history");
 }
 
 // ---------- Sets ----------

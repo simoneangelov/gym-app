@@ -38,7 +38,7 @@ export function TodayStart({
           {done.map((w) => (
             <Link
               key={w.id}
-              href={`/workouts/${w.id}`}
+              href={`/workouts/${w.id}?from=today`}
               className="card flex items-center gap-3 p-4 transition hover:border-zinc-700 active:bg-zinc-900"
             >
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-zinc-950">

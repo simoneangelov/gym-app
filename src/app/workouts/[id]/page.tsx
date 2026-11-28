@@ -4,7 +4,8 @@ import { WorkoutView } from "./workout-view";
 // on the server at navigation time (loading.tsx shows meanwhile) instead of prerendering.
 export const instant = false;
 
-export default async function WorkoutPage({ params }: PageProps<"/workouts/[id]">) {
-  const { id } = await params;
-  return <WorkoutView id={id} />;
+export default async function WorkoutPage({ params, searchParams }: PageProps<"/workouts/[id]">) {
+  const [{ id }, { from }] = await Promise.all([params, searchParams]);
+  // Opened from Today: back and delete return there instead of to History.
+  return <WorkoutView id={id} fromToday={from === "today"} />;
 }
