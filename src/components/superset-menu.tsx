@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { breakUpSuperset, removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
+import { UnitSwitchItem } from "./unit-switch-item";
+import type { WeightUnit } from "@/lib/units";
 import type { ExerciseChoice } from "./exercise-picker";
 import { ChartIcon, DotsIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon } from "./icons";
 import { supersetColor } from "./superset-colors";
@@ -15,11 +17,14 @@ type Member = {
   equipment: string | null;
   description: string | null;
   setCount: number;
+  /** The unit its weights are in (its own or the account's); the menu can switch it. */
+  unit?: WeightUnit;
 };
 
 /**
  * The one ⋯ menu on a superset card. Superset-wide items first (add an exercise, break it
- * up), then each exercise's Edit and Remove under its letter, so it's clear what each affects.
+ * up), then each exercise's trends, Edit, lb/kg and Remove under its name, so it's clear what
+ * each affects.
  */
 export function SupersetMenu({
   workoutId,
@@ -120,6 +125,10 @@ export function SupersetMenu({
                 <PencilIcon className="h-[18px] w-[18px] text-zinc-400" />
                 Edit
               </button>
+              {/* Pounds or kilograms for this exercise only. */}
+              {m.unit && m.equipment !== "cardio" && (
+                <UnitSwitchItem exerciseId={m.id} unit={m.unit} className={item} onDone={() => setMenu(false)} />
+              )}
               <button
                 type="button"
                 role="menuitem"

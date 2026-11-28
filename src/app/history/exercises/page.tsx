@@ -7,13 +7,15 @@ import { formatWeight } from "@/lib/format";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { e1rm, topSet, withBodyWeight, workingSets, type TrendSession } from "@/lib/trends";
-import { toUnit } from "@/lib/units";
+import { isWeightUnit, toUnit } from "@/lib/units";
 import { ExerciseList, type ExerciseListRow } from "./exercise-list";
 
 type ExerciseRow = {
   id: string;
   name: string;
   equipment?: string | null;
+  /** Its own lb/kg, if set. */
+  unit?: string | null;
   workout_sets: {
     reps: number;
     weight: number;
@@ -73,6 +75,8 @@ export default async function ExercisesPage() {
 
   const rows: ExerciseListRow[] = (data ?? []).map((ex) => {
     const equipment = ex.equipment ?? null;
+    // Its own lb/kg if set (⋯ menu in a workout), else the account's.
+    const exUnit = isWeightUnit(ex.unit) ? ex.unit : unit;
     const base = { id: ex.id, name: ex.name, equipment, last: null, lastLabel: null, best: null, spark: [] };
 
     if (equipment === "cardio") {
@@ -97,7 +101,7 @@ export default async function ExercisesPage() {
     for (const s of ex.workout_sets) {
       if (!s.workouts) continue;
       const session = byWorkout.get(s.workout_id) ?? { date: s.workouts.performed_on, workoutId: s.workout_id, sets: [] };
-      session.sets.push({ weight: toUnit(s.weight, unit), reps: s.reps, set_type: s.set_type });
+      session.sets.push({ weight: toUnit(s.weight, exUnit), reps: s.reps, set_type: s.set_type });
       byWorkout.set(s.workout_id, session);
     }
     const sessions = [...byWorkout.values()];

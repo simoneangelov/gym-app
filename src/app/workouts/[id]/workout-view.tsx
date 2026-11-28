@@ -21,7 +21,7 @@ import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { createAnonClient, getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges, setRounds } from "@/lib/sets";
-import { toUnit } from "@/lib/units";
+import { isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import { distanceUnitFor } from "@/lib/cardio";
 
 type SetRow = {
@@ -31,7 +31,7 @@ type SetRow = {
   reps: number;
   weight: number;
   exercise_id: string;
-  exercises: { name: string; equipment?: string | null; description?: string | null } | null;
+  exercises: { name: string; equipment?: string | null; description?: string | null; unit?: string | null } | null;
 };
 
 type PrevRow = {
@@ -104,7 +104,7 @@ export async function WorkoutView({
       .from("workout_exercises")
       .select("exercise_id, created_at, exercises(*)")
       .eq("workout_id", id)
-      .returns<{ exercise_id: string; created_at: string; exercises: { name: string; equipment?: string | null; description?: string | null } | null }[]>(),
+      .returns<{ exercise_id: string; created_at: string; exercises: { name: string; equipment?: string | null; description?: string | null; unit?: string | null } | null }[]>(),
     // Cardio entries (runs, rides…); none until the table exists.
     supabase
       .from("cardio_entries")
@@ -115,7 +115,7 @@ export async function WorkoutView({
         (CardioEntry & {
           exercise_id: string;
           created_at: string;
-          exercises: { name: string; equipment?: string | null; description?: string | null } | null;
+          exercises: { name: string; equipment?: string | null; description?: string | null; unit?: string | null } | null;
         })[]
       >(),
   ]);
@@ -141,13 +141,22 @@ export async function WorkoutView({
   ].sort((a, b) => a.at.localeCompare(b.at));
   const blocks = new Map<
     string,
-    { name: string; equipment: string | null; description: string | null; sets: SetRow[]; cardio: CardioEntry[] }
+    {
+      name: string;
+      equipment: string | null;
+      description: string | null;
+      /** Its own lb/kg (⋯ menu), if set; otherwise the account's. */
+      unit: WeightUnit | null;
+      sets: SetRow[];
+      cardio: CardioEntry[];
+    }
   >();
   for (const e of events) {
     const b = blocks.get(e.exerciseId) ?? {
       name: e.ex?.name ?? "Exercise",
       equipment: e.ex?.equipment ?? null,
       description: e.ex?.description ?? null,
+      unit: isWeightUnit(e.ex?.unit) ? e.ex.unit : null,
       sets: [],
       cardio: [],
     };
@@ -155,6 +164,9 @@ export async function WorkoutView({
     if (e.cardio) b.cardio.push(e.cardio);
     blocks.set(e.exerciseId, b);
   }
+
+  /** The unit an exercise's weights are shown and typed in: its own, else the account's. */
+  const unitOf = (exId: string): WeightUnit => blocks.get(exId)?.unit ?? unit;
 
   // "Last time" for each exercise: the most recent earlier workout that had it.
   const lastTime = new Map<string, { date: string; sets: PrevRow[] }>();
@@ -285,6 +297,7 @@ export async function WorkoutView({
           exerciseName={block.name}
           equipment={block.equipment}
           description={block.description}
+          unit={unitOf(exId)}
           setCount={block.sets.length}
           inSuperset={supersetOf.has(exId)}
           inWorkout={[...blocks]
@@ -307,7 +320,7 @@ export async function WorkoutView({
     const from = block.sets.at(-1) ?? lastTime.get(exId)?.sets.at(-1);
     return {
       hintReps: from?.reps,
-      hintWeight: from ? Number(formatWeight(toUnit(from.weight, unit))) : undefined,
+      hintWeight: from ? Number(formatWeight(toUnit(from.weight, unitOf(exId)))) : undefined,
     };
   };
 
@@ -347,7 +360,7 @@ export async function WorkoutView({
           <p className="mt-0.5 text-xs text-zinc-500">
             Last time ({formatDate(prev.date)}):{" "}
             <span className="tabular-nums text-zinc-400">
-              {prev.sets.map((s) => `${formatWeight(toUnit(s.weight, unit))}×${s.reps}`).join(", ")}
+              {prev.sets.map((s) => `${formatWeight(toUnit(s.weight, unitOf(exId)))}×${s.reps}`).join(", ")}
             </span>
           </p>
         )}
@@ -362,8 +375,8 @@ export async function WorkoutView({
               badge={badges[i]}
               setType={s.set_type}
               reps={s.reps}
-              weight={toUnit(s.weight, unit)}
-              unit={unit}
+              weight={toUnit(s.weight, unitOf(exId))}
+              unit={unitOf(exId)}
               readOnly={!canEdit}
               bodyweight={block.equipment === "bodyweight"}
             />
@@ -377,7 +390,7 @@ export async function WorkoutView({
               key={block.sets.length}
               outlined
               workoutId={workout.id}
-              unit={unit}
+              unit={unitOf(exId)}
               exercise={block.name}
               exerciseId={exId}
               {...hintsFor(exId)}
@@ -420,6 +433,7 @@ export async function WorkoutView({
                 equipment: p.block.equipment,
                 description: p.block.description,
                 setCount: p.block.sets.length,
+                unit: unitOf(p.id),
               }))}
               inWorkout={[...blocks]
                 .filter(([id]) => id !== run.ids[0])
@@ -469,8 +483,8 @@ export async function WorkoutView({
                                 badge={badge}
                                 setType={set.set_type}
                                 reps={set.reps}
-                                weight={toUnit(set.weight, unit)}
-                                unit={unit}
+                                weight={toUnit(set.weight, unitOf(p.id))}
+                                unit={unitOf(p.id)}
                                 readOnly={!canEdit}
                                 // The set number is the round; only drop sets keep their "D".
                                 tag={set.set_type === "drop" ? undefined : null}
@@ -502,7 +516,7 @@ export async function WorkoutView({
                         key={p.block.sets.length}
                         compact
                         workoutId={workout.id}
-                        unit={unit}
+                        unit={unitOf(p.id)}
                         exercise={p.block.name}
                         exerciseId={p.id}
                         {...hintsFor(p.id)}
@@ -534,7 +548,7 @@ export async function WorkoutView({
               key={count}
               outlined
               workoutId={workout.id}
-              unit={unit}
+              unit={unitOf(per[0].id)}
               exercise={per[0].block.name}
               exerciseId={per[0].id}
               {...hintsFor(per[0].id)}

@@ -7,17 +7,23 @@ import { TrendsDialog } from "./trends-dialog";
 import { ChartIcon, DotsIcon, LinkIcon, PencilIcon, TrashIcon } from "./icons";
 import { RemoveForm } from "./removable";
 import { SupersetDialog, type SupersetProps } from "./superset-button";
+import { UnitSwitchItem } from "./unit-switch-item";
+import type { WeightUnit } from "@/lib/units";
 
 /**
- * The ⋯ menu on an exercise card: See trends, Edit exercise, Superset with…, and Remove from workout
+ * The ⋯ menu on an exercise card: See trends, Edit exercise, Use kilograms/pounds (this exercise
+ * only), Superset with…, and Remove from workout
  * (which asks first). Drop sets are added from a set's editor instead.
  */
 export function ExerciseMenu({
   setCount,
   equipment,
   description,
+  unit,
   ...superset
 }: SupersetProps & {
+  /** The unit this exercise's weights are in (its own or the account's); the menu can switch it. */
+  unit: WeightUnit;
   /** The exercise's equipment, for Edit exercise. */
   equipment: string | null;
   /** The exercise's description, for Edit exercise. */
@@ -94,6 +100,10 @@ export function ExerciseMenu({
             <PencilIcon className="h-[18px] w-[18px] text-zinc-400" />
             Edit exercise
           </button>
+          {/* Pounds or kilograms for this exercise only (not for cardio). */}
+          {equipment !== "cardio" && (
+            <UnitSwitchItem exerciseId={exerciseId} unit={unit} className={item} onDone={() => setMenu(false)} />
+          )}
           <button
             type="button"
             role="menuitem"

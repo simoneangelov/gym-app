@@ -237,6 +237,19 @@ function descriptionFrom(formData: FormData) {
   return str(formData, "description").replace(/\s+/g, " ").trim().slice(0, 160) || null;
 }
 
+/**
+ * The unit an exercise's weights are shown and typed in: its own (set from its ⋯ menu) or the
+ * account's. Weights are stored in pounds either way.
+ */
+async function exerciseUnit(supabase: Supabase, exerciseId: string | null | undefined): Promise<WeightUnit> {
+  if (exerciseId) {
+    // "*" so this keeps working before the unit column exists.
+    const { data } = await supabase.from("exercises").select("*").eq("id", exerciseId).maybeSingle();
+    if (isWeightUnit(data?.unit)) return data.unit;
+  }
+  return getWeightUnit();
+}
+
 async function findOrCreateExercise(
   supabase: Supabase,
   name: string,
@@ -309,7 +322,8 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
   if (!userId) return { error: "You are signed out." };
 
   const workoutId = str(formData, "workout_id");
-  const unit = await getWeightUnit();
+  // Weight comes in the exercise's unit (its own lb/kg, or the account's).
+  const unit = await exerciseUnit(supabase, str(formData, "exercise_id"));
   const parsed = parseSetInput(
     {
       exercise: str(formData, "exercise"),
@@ -378,9 +392,11 @@ export async function updateSet(_: FormState, formData: FormData): Promise<FormS
   const { supabase, userId } = await requireUser();
   if (!userId) return { error: "You are signed out." };
 
-  const unit = await getWeightUnit();
   const id = str(formData, "id");
   const workoutId = str(formData, "workout_id");
+  // Weight comes in the set's exercise's unit.
+  const { data: setRow } = await supabase.from("workout_sets").select("exercise_id").eq("id", id).maybeSingle();
+  const unit = await exerciseUnit(supabase, setRow?.exercise_id as string | undefined);
   const reps = Number(str(formData, "reps"));
   const weightInput = Number(str(formData, "weight") || 0);
 
@@ -778,6 +794,23 @@ export async function renameExercise(_: FormState, formData: FormData): Promise<
   return { message: "Renamed." };
 }
 
+/**
+ * Switches one exercise between pounds and kilograms (from its ⋯ menu in a workout). Only
+ * changes how its weights are shown and typed; the account's setting stays as it is. Picking
+ * the account's own unit clears the override.
+ */
+export async function setExerciseUnit(exerciseId: string, unit: WeightUnit): Promise<FormState> {
+  const { supabase } = await requireUser();
+  if (!isWeightUnit(unit)) return { error: "Pick lb or kg." };
+  const accountUnit = await getWeightUnit();
+  const { error } = await supabase
+    .from("exercises")
+    .update({ unit: unit === accountUnit ? null : unit })
+    .eq("id", exerciseId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
 export async function deleteExercise(formData: FormData) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("exercises").delete().eq("id", str(formData, "id"));
@@ -803,7 +836,7 @@ export async function getExerciseTrend(
   excludeWorkoutId?: string,
 ): Promise<{ unit: WeightUnit; sessions: TrendSession[]; bodyWeights: { date: string; weight: number }[] }> {
   const { supabase } = await requireUser();
-  const unit = await getWeightUnit();
+  const unit = await exerciseUnit(supabase, exerciseId);
   // Body-weight log, for relative strength and bodyweight exercises (empty if none yet).
   const { data: bw } = await supabase.from("body_weights").select("measured_on, weight").order("measured_on");
   const bodyWeights = (bw ?? []).map((r) => ({ date: r.measured_on as string, weight: Math.round(toUnit(r.weight, unit) * 10) / 10 }));

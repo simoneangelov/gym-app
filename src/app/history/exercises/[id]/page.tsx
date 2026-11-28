@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { localISODate } from "@/lib/format";
+import { isWeightUnit } from "@/lib/units";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { ExerciseDetail, type CardioRow, type ExerciseInfo, type SetRow } from "./exercise-detail";
@@ -49,7 +50,8 @@ export default async function ExercisePage({ params }: PageProps<"/history/exerc
       rows={rows ?? []}
       bwRows={bwRows ?? []}
       cardioRows={cardioRows ?? []}
-      unit={unit}
+      // Its own lb/kg if it has one (set from its ⋯ menu), else the account's.
+      unit={isWeightUnit(exercise.unit) ? exercise.unit : unit}
       today={localISODate(new Date())}
       isVisitor={isVisitor}
     />

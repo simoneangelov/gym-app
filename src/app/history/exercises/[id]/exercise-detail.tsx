@@ -88,7 +88,14 @@ function HistoryRow({ href, date, pr, line }: { href: string; date: string; pr?:
   );
 }
 
-export type ExerciseInfo = { id: string; name: string; equipment?: string | null; description?: string | null };
+export type ExerciseInfo = {
+  id: string;
+  name: string;
+  equipment?: string | null;
+  description?: string | null;
+  /** Its own lb/kg, if set. */
+  unit?: string | null;
+};
 
 /**
  * One exercise, top to bottom by how much it matters: where you are (est. 1RM and how it's
