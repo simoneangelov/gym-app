@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { deleteComment, markCommentsSeen } from "@/app/actions";
-import { ChevronDownIcon, TrashIcon } from "@/components/icons";
+import { ChevronDownIcon, ChevronLeftIcon, TrashIcon } from "@/components/icons";
 import { SetupNotice } from "@/components/setup-notice";
 import { SubmitButton } from "@/components/submit-button";
 import { formatDate } from "@/lib/format";
@@ -22,7 +22,8 @@ type CommentRow = {
 };
 
 /**
- * Comments visitors left you (from the bell in the header), newest first. New ones stand
+ * Comments visitors left you (from Settings → Visitors, or History's "new comments" pill),
+ * newest first. New ones stand
  * out with a dot; Mark as seen on each, or Mark all as seen. Each can be deleted, and one on
  * a workout links to it.
  */
@@ -42,6 +43,12 @@ export default async function CommentsPage() {
 
   return (
     <div className="space-y-4">
+      <Link
+        href="/settings"
+        className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
+      >
+        <ChevronLeftIcon className="h-5 w-5" /> Settings
+      </Link>
       <div className="flex items-end justify-between gap-3 px-1">
         <h1 className="text-3xl font-black tracking-tight">Comments</h1>
         {unread > 0 && (

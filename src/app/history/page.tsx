@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { deleteWorkout } from "@/app/actions";
-import { TrashIcon } from "@/components/icons";
+import { ChevronDownIcon, TrashIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import { Removable, RemoveForm } from "@/components/removable";
 import { SetupNotice } from "@/components/setup-notice";
@@ -10,7 +10,7 @@ import { ThisWeek } from "@/components/this-week";
 import { CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getMemberActivity, getPlanChanges, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getCommentCounts, getMemberActivity, getPlanChanges, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 
 type WorkoutRow = {
   id: string;
@@ -38,7 +38,7 @@ export default async function HistoryPage() {
 
   const since = daysAgoISO(CALENDAR_MONTHS * 31 + 7);
   const until = daysAgoISO(-(CALENDAR_MONTHS_AHEAD * 31 + 7));
-  const [{ data, error }, { data: calendarData }, profile, members, types, changes] = await Promise.all([
+  const [{ data, error }, { data: calendarData }, profile, members, types, changes, comments] = await Promise.all([
     supabase
       .from("workouts")
       // "*" rather than named columns, so this still works before finished_at exists.
@@ -59,6 +59,7 @@ export default async function HistoryPage() {
     isVisitor ? Promise.resolve([]) : getMemberActivity(since, until),
     isVisitor ? Promise.resolve([]) : getWorkoutTypes(),
     isVisitor ? Promise.resolve([]) : getPlanChanges(),
+    getCommentCounts(),
   ]);
   // Finished split workouts of the last week or so, for this week's progress under the calendar.
   const doneThisWeek = (calendarData ?? [])
@@ -70,6 +71,19 @@ export default async function HistoryPage() {
   return (
     <div className="space-y-6">
       <HistoryTabs active="workouts" />
+
+      {/* New comments from visitors: a small pill, only while there are unseen ones. */}
+      {comments.unread > 0 && (
+        <Link
+          href="/comments"
+          className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 text-sm font-semibold transition active:scale-[0.99]"
+        >
+          <span>
+            {comments.unread} new comment{comments.unread === 1 ? "" : "s"} from visitors
+          </span>
+          <ChevronDownIcon className="h-4 w-4 -rotate-90 text-zinc-400" />
+        </Link>
+      )}
 
       {/* This week first (progress and plan), then the calendar, then every workout. */}
       <ThisWeek

@@ -2,8 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { leaveVisitorMode } from "@/app/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getCommentCounts, getHeaderIdentity, getProfile, getViewer } from "@/lib/supabase/server";
-import { BellIcon } from "./icons";
+import { getHeaderIdentity, getProfile, getViewer } from "@/lib/supabase/server";
 import { Monogram } from "./monogram";
 import { ThemeSync } from "./theme-picker";
 import { HeaderLinks, TabBarLinks } from "./nav-links";
@@ -64,27 +63,12 @@ async function HeaderContent() {
 
   const { name, emoji } = await getHeaderIdentity();
   const title = name ? `${name}'s workouts` : "My workouts";
-  const [{ theme }, comments] = await Promise.all([getProfile(), getCommentCounts()]);
+  const { theme } = await getProfile();
   return (
     <>
       <ThemeSync theme={theme} />
       <Title text={title} emoji={emoji} />
       <HeaderLinks />
-      {/* Comments from visitors: a bell (once there are any) with the unread count. */}
-      {comments.total > 0 && (
-        <Link
-          href="/comments"
-          aria-label={comments.unread ? `Comments, ${comments.unread} new` : "Comments"}
-          className="relative ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 sm:ml-0"
-        >
-          <BellIcon className="h-5 w-5" />
-          {comments.unread > 0 && (
-            <span className="absolute top-1 right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-zinc-950 tabular-nums">
-              {comments.unread > 9 ? "9+" : comments.unread}
-            </span>
-          )}
-        </Link>
-      )}
     </>
   );
 }

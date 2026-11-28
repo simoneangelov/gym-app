@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 import { setShowMembers, setShowTimer, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
+import Link from "next/link";
+import { ChevronDownIcon } from "@/components/icons";
 import { SetupNotice } from "@/components/setup-notice";
 import { ThemePicker } from "@/components/theme-picker";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getCommentCounts, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 import { NameForm } from "./name-form";
 import { toUnit } from "@/lib/units";
 import { BodyWeightForm } from "./body-weight-form";
@@ -66,12 +68,13 @@ export default async function SettingsPage() {
   if (isVisitor) redirect("/");
 
   const { supabase } = await getViewer();
-  const [profile, types, { data: bodyWeightRows }] = await Promise.all([
+  const [profile, types, { data: bodyWeightRows }, comments] = await Promise.all([
     getProfile(),
     getWorkoutTypes(),
 
     // Body-weight log (empty until the table exists).
     supabase.from("body_weights").select("measured_on, weight").order("measured_on"),
+    getCommentCounts(),
   ]);
   const bodyWeights = (bodyWeightRows ?? []).map((r) => ({
     date: r.measured_on as string,
@@ -148,6 +151,23 @@ export default async function SettingsPage() {
           title="Show my workouts to visitors"
           help="Anyone with the link can tap “View as a visitor” and read them. They can’t edit anything."
         />
+        {/* What visitors wrote you, with the count of new ones. */}
+        {comments.total > 0 && (
+          <Link
+            href="/comments"
+            className="-mx-2 flex min-h-12 items-center justify-between gap-3 rounded-xl px-2 transition hover:bg-zinc-800/30 active:bg-zinc-800/50"
+          >
+            <span className="font-medium">Comments</span>
+            <span className="flex items-center gap-2 text-sm text-zinc-500">
+              {comments.unread > 0 ? (
+                <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-zinc-950">{comments.unread} new</span>
+              ) : (
+                comments.total
+              )}
+              <ChevronDownIcon className="h-4 w-4 -rotate-90" />
+            </span>
+          </Link>
+        )}
       </Section>
 
       <Section title="Account">
