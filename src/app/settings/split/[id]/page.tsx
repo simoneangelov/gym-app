@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronLeftIcon } from "@/components/icons";
+import { getViewer } from "@/lib/supabase/server";
+import { TemplateEditor, type TemplateItem } from "./template-editor";
+
+// The signed-in user's own data, read per request.
+export const instant = false;
+
+/** One workout of the split: its name, times per week, and template (the exercises it starts with). */
+export default async function SplitWorkoutPage({ params }: PageProps<"/settings/split/[id]">) {
+  const { id } = await params;
+  const { supabase, isVisitor } = await getViewer();
+  if (isVisitor) notFound();
+
+  const [{ data: type }, { data: rows }, { data: exercises }] = await Promise.all([
+    supabase.from("workout_types").select("id, name, per_week").eq("id", id).maybeSingle(),
+    supabase
+      .from("workout_type_exercises")
+      // "*" so this works before superset_key exists.
+      .select("*, exercises(name, equipment, description)")
+      .eq("workout_type_id", id)
+      .order("position")
+      .returns<
+        {
+          exercise_id: string;
+          superset_key?: string | null;
+          exercises: { name: string; equipment: string | null; description?: string | null } | null;
+        }[]
+      >(),
+    supabase.from("exercises").select("id, name, equipment").order("name"),
+  ]);
+  if (!type) notFound();
+
+  const items: TemplateItem[] = (rows ?? []).map((r) => ({
+    exerciseId: r.exercise_id,
+    name: r.exercises?.name ?? "Exercise",
+    equipment: r.exercises?.equipment ?? null,
+    description: r.exercises?.description ?? null,
+    supersetKey: r.superset_key ?? null,
+  }));
+
+  return (
+    <div className="space-y-4">
+      <Link
+        href="/settings"
+        className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
+      >
+        <ChevronLeftIcon className="h-5 w-5" /> Settings
+      </Link>
+      <TemplateEditor type={type} items={items} exercises={exercises ?? []} />
+    </div>
+  );
+}

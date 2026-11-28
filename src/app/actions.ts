@@ -120,9 +120,11 @@ export async function createWorkout(formData: FormData) {
   if (typeId) {
     const { data: template } = await supabase
       .from("workout_type_exercises")
-      .select("exercise_id")
+      // "*" so this works before superset_key exists.
+      .select("*")
       .eq("workout_type_id", typeId)
-      .order("position");
+      .order("position")
+      .returns<{ exercise_id: string; superset_key?: string | null }[]>();
     if (template?.length) {
       const start = Date.now();
       await supabase.from("workout_exercises").insert(
@@ -132,6 +134,16 @@ export async function createWorkout(formData: FormData) {
           created_at: new Date(start + i).toISOString(),
         })),
       );
+      // The template's supersets become the workout's (a new superset id per group of 2+).
+      const groups = new Map<string, string[]>();
+      for (const t of template) if (t.superset_key) groups.set(t.superset_key, [...(groups.get(t.superset_key) ?? []), t.exercise_id]);
+      const members = [...groups.values()]
+        .filter((ids) => ids.length > 1)
+        .flatMap((ids) => {
+          const superset_id = crypto.randomUUID();
+          return ids.map((exercise_id) => ({ workout_id: workout.id, exercise_id, superset_id }));
+        });
+      if (members.length) await supabase.from("superset_members").insert(members);
     }
   }
 
@@ -714,7 +726,7 @@ export async function addTemplateExercise(_: FormState, formData: FormData): Pro
       { onConflict: "workout_type_id,exercise_id", ignoreDuplicates: true },
     );
   if (error) return { error: error.message };
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return undefined;
 }
 
@@ -725,7 +737,7 @@ export async function removeTemplateExercise(formData: FormData) {
     .delete()
     .eq("workout_type_id", str(formData, "workout_type_id"))
     .eq("exercise_id", str(formData, "exercise_id"));
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
 }
 
 /** Moves a template exercise one place up or down (`direction` "up" | "down"). */
@@ -770,4 +782,99 @@ export async function logBodyWeight(_: FormState, formData: FormData): Promise<F
   if (error) return { error: error.message };
   revalidatePath("/settings");
   return { message: "Saved." };
+}
+
+/** Saves a template's order (exercise ids, first to last), e.g. after dragging. */
+export async function reorderTemplate(typeId: string, exerciseIds: string[]) {
+  const { supabase } = await requireUser();
+  await Promise.all(
+    exerciseIds.map((id, position) =>
+      supabase.from("workout_type_exercises").update({ position }).eq("workout_type_id", typeId).eq("exercise_id", id),
+    ),
+  );
+  revalidatePath("/settings", "layout");
+}
+
+/**
+ * Supersets two template exercises: `other_exercise_id` joins `exercise_id`'s group (or
+ * they start one), and moves to sit right after that group so the superset stays together.
+ */
+export async function linkTemplateExercises(formData: FormData) {
+  const { supabase } = await requireUser();
+  const typeId = str(formData, "workout_type_id");
+  const anchor = str(formData, "exercise_id");
+  const other = str(formData, "other_exercise_id");
+  if (!other || other === anchor) return;
+  const { data: rows } = await supabase
+    .from("workout_type_exercises")
+    .select("exercise_id, superset_key")
+    .eq("workout_type_id", typeId)
+    .order("position");
+  const list = rows ?? [];
+  const anchorRow = list.find((r) => r.exercise_id === anchor);
+  const otherRow = list.find((r) => r.exercise_id === other);
+  if (!anchorRow || !otherRow) return;
+  const key = anchorRow.superset_key ?? crypto.randomUUID();
+  // Everything already grouped with either one ends up in the same superset.
+  const joining = new Set(
+    list
+      .filter(
+        (r) =>
+          r.exercise_id === anchor ||
+          r.exercise_id === other ||
+          (anchorRow.superset_key && r.superset_key === anchorRow.superset_key) ||
+          (otherRow.superset_key && r.superset_key === otherRow.superset_key),
+      )
+      .map((r) => r.exercise_id),
+  );
+  // New order: the group together, where the anchor's group was.
+  const ids = list.map((r) => r.exercise_id);
+  const firstAt = ids.findIndex((id) => joining.has(id));
+  const group = ids.filter((id) => joining.has(id));
+  const rest = ids.filter((id) => !joining.has(id));
+  const ordered = [...rest.slice(0, firstAt), ...group, ...rest.slice(firstAt)];
+  await Promise.all(
+    ordered.map((id, position) =>
+      supabase
+        .from("workout_type_exercises")
+        .update({ position, ...(joining.has(id) ? { superset_key: key } : {}) })
+        .eq("workout_type_id", typeId)
+        .eq("exercise_id", id),
+    ),
+  );
+  revalidatePath("/settings", "layout");
+}
+
+/** Takes a template exercise out of its superset; a group left with one is dissolved. */
+export async function unlinkTemplateExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  const typeId = str(formData, "workout_type_id");
+  const exerciseId = str(formData, "exercise_id");
+  const { data: row } = await supabase
+    .from("workout_type_exercises")
+    .select("superset_key")
+    .eq("workout_type_id", typeId)
+    .eq("exercise_id", exerciseId)
+    .maybeSingle();
+  if (!row?.superset_key) return;
+  await supabase
+    .from("workout_type_exercises")
+    .update({ superset_key: null })
+    .eq("workout_type_id", typeId)
+    .eq("exercise_id", exerciseId);
+  const { data: rest } = await supabase
+    .from("workout_type_exercises")
+    .select("exercise_id")
+    .eq("workout_type_id", typeId)
+    .eq("superset_key", row.superset_key);
+  if ((rest ?? []).length < 2) {
+    await supabase.from("workout_type_exercises").update({ superset_key: null }).eq("workout_type_id", typeId).eq("superset_key", row.superset_key);
+  }
+  revalidatePath("/settings", "layout");
+}
+
+/** Deletes a split workout from its template page, then goes back to Settings. */
+export async function deleteWorkoutTypeAndReturn(formData: FormData) {
+  await deleteWorkoutType(formData);
+  redirect("/settings");
 }

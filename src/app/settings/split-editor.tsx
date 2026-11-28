@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { addWorkoutType, deleteWorkoutType, updateWorkoutType } from "@/app/actions";
-import { ChevronDownIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
-import { Removable, RemoveForm } from "@/components/removable";
+import { addWorkoutType, updateWorkoutType } from "@/app/actions";
+import { ChevronDownIcon, PlusIcon } from "@/components/icons";
+import { Removable } from "@/components/removable";
 import { SubmitButton } from "@/components/submit-button";
-import type { ExerciseChoice } from "@/components/exercise-picker";
+import Link from "next/link";
 import type { WorkoutType } from "@/lib/supabase/server";
-import { TemplateEditor, type TemplateItem } from "./template-editor";
 
 const PER_WEEK = [1, 2, 3, 4, 5, 6, 7];
 
@@ -82,77 +81,37 @@ function SplitRowForm({
   );
 }
 
-/**
- * One workout in the split: name and times per week, with Edit (pencil) and Delete (trash).
- * Tapping the name opens its template, the exercises a workout of this type starts with.
- */
-function SplitRow({
-  type,
-  template,
-  exercises,
-}: {
-  type: WorkoutType;
-  template: TemplateItem[];
-  exercises: ExerciseChoice[];
-}) {
-  const [editing, setEditing] = useState(false);
-  const [open, setOpen] = useState(false);
-  if (editing) return <SplitRowForm type={type} onDone={() => setEditing(false)} />;
-
+/** One workout in the split: tap it to open its page (template, rename, delete). */
+function SplitRow({ type, exerciseCount }: { type: WorkoutType; exerciseCount: number }) {
   return (
     <li>
-    <div className="flex min-h-14 items-center gap-1">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="-ml-1 flex min-w-0 flex-1 items-center gap-1.5 rounded-lg py-1 pl-1 text-left active:bg-zinc-800/40"
+      <Link
+        href={`/settings/split/${type.id}`}
+        className="-mx-2 flex min-h-14 items-center gap-2 rounded-xl px-2 transition hover:bg-zinc-800/30 active:bg-zinc-800/50"
       >
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{type.name}</span>
           <span className="block text-xs text-zinc-500">
-            {type.per_week}× / week · {template.length} exercise{template.length === 1 ? "" : "s"}
+            {type.per_week}× / week · {exerciseCount} exercise{exerciseCount === 1 ? "" : "s"}
           </span>
         </span>
-        <ChevronDownIcon className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`} />
-      </button>
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        aria-label={`Edit ${type.name}`}
-        className="grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:text-zinc-100 active:scale-95 active:bg-zinc-800"
-      >
-        <PencilIcon className="h-[18px] w-[18px]" />
-      </button>
-      <RemoveForm action={deleteWorkoutType}>
-        <input type="hidden" name="id" value={type.id} />
-        <SubmitButton
-          className="grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:text-red-400 active:scale-95 active:bg-zinc-800"
-          confirmText={`Delete ${type.name} from your split? Workouts you already logged keep their name.`}
-          aria-label={`Delete ${type.name}`}
-        >
-          <TrashIcon className="h-[18px] w-[18px]" />
-        </SubmitButton>
-      </RemoveForm>
-    </div>
-    {open && <TemplateEditor typeId={type.id} typeName={type.name} items={template} exercises={exercises} />}
+        <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90 text-zinc-500" />
+      </Link>
     </li>
   );
 }
 
 /**
  * The Settings card for the training split: header with the weekly total and a + button
- * that adds a blank row at the bottom, then one row per workout type (each with a template).
+ * that adds a blank row at the bottom, then one row per workout type, each opening its page.
  */
 export function SplitEditor({
   types,
-  templates = {},
-  exercises = [],
+  exerciseCounts = {},
 }: {
   types: WorkoutType[];
-  /** Each workout type's template exercises, in order. */
-  templates?: Record<string, TemplateItem[]>;
-  exercises?: ExerciseChoice[];
+  /** How many template exercises each workout type has. */
+  exerciseCounts?: Record<string, number>;
 }) {
   const [adding, setAdding] = useState(types.length === 0);
   const total = types.reduce((n, t) => n + t.per_week, 0);
@@ -181,7 +140,7 @@ export function SplitEditor({
         <ul className="mt-2 divide-y divide-zinc-800/80">
           {types.map((t) => (
             <Removable key={t.id}>
-              <SplitRow type={t} template={templates[t.id] ?? []} exercises={exercises} />
+              <SplitRow type={t} exerciseCount={exerciseCounts[t.id] ?? 0} />
             </Removable>
           ))}
           {adding && <SplitRowForm onDone={() => setAdding(false)} />}

@@ -7,7 +7,6 @@ import { NameForm } from "./name-form";
 import { toUnit } from "@/lib/units";
 import { BodyWeightForm } from "./body-weight-form";
 import { SplitEditor } from "./split-editor";
-import type { TemplateItem } from "./template-editor";
 
 // The signed-in user's own settings, read per request.
 export const instant = false;
@@ -77,18 +76,12 @@ export default async function SettingsPage() {
   }
 
   const { supabase } = await getViewer();
-  const [profile, types, { data: templateRows }, { data: exerciseRows }, { data: bodyWeightRows }] = await Promise.all([
+  const [profile, types, { data: templateRows }, { data: bodyWeightRows }] = await Promise.all([
     getProfile(),
     getWorkoutTypes(),
-    // Templates: each split workout's starting exercises (empty until the table exists).
-    supabase
-      .from("workout_type_exercises")
-      .select("workout_type_id, exercise_id, position, exercises(name, equipment)")
-      .order("position")
-      .returns<
-        { workout_type_id: string; exercise_id: string; exercises: { name: string; equipment: string | null } | null }[]
-      >(),
-    supabase.from("exercises").select("id, name, equipment").order("name"),
+    // How many exercises each split workout's template has (none until the table exists).
+    supabase.from("workout_type_exercises").select("workout_type_id"),
+
     // Body-weight log (empty until the table exists).
     supabase.from("body_weights").select("measured_on, weight").order("measured_on"),
   ]);
@@ -96,14 +89,8 @@ export default async function SettingsPage() {
     date: r.measured_on as string,
     weight: Math.round(toUnit(r.weight, profile.weightUnit) * 10) / 10,
   }));
-  const templates: Record<string, TemplateItem[]> = {};
-  for (const r of templateRows ?? []) {
-    (templates[r.workout_type_id] ??= []).push({
-      exerciseId: r.exercise_id,
-      name: r.exercises?.name ?? "Exercise",
-      equipment: r.exercises?.equipment ?? null,
-    });
-  }
+  const exerciseCounts: Record<string, number> = {};
+  for (const r of templateRows ?? []) exerciseCounts[r.workout_type_id] = (exerciseCounts[r.workout_type_id] ?? 0) + 1;
 
   return (
     <div className="space-y-4">
@@ -114,7 +101,7 @@ export default async function SettingsPage() {
       </Section>
 
       <section className="card p-4">
-        <SplitEditor types={types} templates={templates} exercises={exerciseRows ?? []} />
+        <SplitEditor types={types} exerciseCounts={exerciseCounts} />
       </section>
 
       <Section title="Workouts">
