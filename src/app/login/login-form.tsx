@@ -8,7 +8,7 @@ export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, undefined);
 
   return (
-    <form action={action} className="card mt-8 space-y-3 p-5">
+    <form action={action} className="card space-y-3 p-5">
       <label className="block space-y-1">
         <span className="text-sm text-zinc-400">Email</span>
         <input name="email" type="email" required autoComplete="email" className="field" />

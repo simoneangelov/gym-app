@@ -15,8 +15,6 @@ export default async function LoginPage() {
 
   return (
     <div className="mx-auto max-w-sm pt-10">
-      <h1 className="text-3xl font-bold tracking-tight">Track every rep.</h1>
-      <p className="mt-2 text-zinc-400">Log workouts, sets and weights — see your progress over time.</p>
       <LoginForm />
       <form action={viewAsVisitor} className="mt-4">
         <button className="btn-ghost w-full">View as a visitor</button>
