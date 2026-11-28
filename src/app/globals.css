@@ -144,6 +144,36 @@
   --snow: #a9c7dc;
 }
 
+/* BMW: carbon-black page, BMW blue accent, silver text and pills, and the M-stripe colors
+   (light blue, dark blue, red) for supersets and decorations (components/bmw-decor.tsx). */
+:root[data-theme="bmw"] {
+  color-scheme: dark;
+  --color-bg: #0b0d10;
+  --color-accent: #1f7ae0;
+  /* zinc-950 is text on the accent: white on blue. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #14181d;
+  --color-zinc-800: #232a33;
+  --color-zinc-700: #343d49;
+  --color-zinc-600: #4d5866;
+  --color-zinc-500: #7a8594;
+  --color-zinc-400: #a7b0bc;
+  --color-zinc-300: #cfd5dc;
+  --color-zinc-200: #e3e7ec;
+  --color-zinc-100: #f2f4f7;
+  --color-zinc-50: #fafbfc;
+  --color-done: #6fb1e1;
+  --color-on-done: #0b0d10;
+  /* Equipment pills in brushed silver. */
+  --pill-fg: #cfd5dc;
+  --pill-bg: color-mix(in oklab, #cfd5dc 13%, transparent);
+  /* Superset colors: M light blue, M dark blue (lifted to read on black), M red, silver. */
+  --ss-1: #6fb1e1;
+  --ss-2: #6d72e0;
+  --ss-3: #e22718;
+  --ss-4: #cfd5dc;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -291,6 +321,30 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
     display: none !important;
   }
 }
+/* BMW extras (components/bmw-decor.tsx): the M stripe under the header, livery stripes and
+   a sedan on the big cards, and a faint carbon-fiber weave behind the page. All static. */
+/* Hidden outside the theme; inside it, each element keeps its own display (flex, block…). */
+:root:not([data-theme="bmw"]) .bmw-only,
+:root:not([data-theme="bmw"]) .bmw-carbon {
+  display: none;
+}
+.bmw-carbon {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  opacity: 0.5;
+  background-color: #0b0d10;
+  background-image:
+    linear-gradient(45deg, #11151a 25%, transparent 25%, transparent 75%, #11151a 75%),
+    linear-gradient(45deg, #11151a 25%, transparent 25%, transparent 75%, #11151a 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+}
+:root[data-theme="bmw"] .card {
+  background-color: var(--color-zinc-900);
+}
+
 /* White Christmas extras (components/christmas-decor.tsx and snow.tsx): bigger ❄ flakes, a
    faint snowflake-and-holly pattern behind everything, lights under the header and
    candy-cane stripes on the big red cards. */

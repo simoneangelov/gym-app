@@ -6,6 +6,7 @@ import { createWorkout } from "@/app/actions";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { doneThisWeek } from "@/lib/this-week";
+import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
 import { CalendarIcon, CheckIcon, PlayIcon, PlusIcon } from "./icons";
@@ -80,6 +81,8 @@ function UpNextButton({ type, eyebrow, note }: { type: WorkoutType; eyebrow: str
     >
       <Glow sheen={false} />
       <CandyStripe />
+      <LiveryStripes />
+      <CardCar />
       {/* Barbie theme: a faint monogram sticker, like the live banner's. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={96} sparkle={false} />

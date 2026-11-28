@@ -53,6 +53,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Snow />
         {/* White Christmas: a faint snowflake-and-holly pattern behind everything. */}
         <div aria-hidden className="wc-pattern" />
+        {/* BMW: a faint carbon-fiber weave behind everything. */}
+        <div aria-hidden className="bmw-carbon" />
         <MonogramPattern />
         <Charms />
       </body>

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { leaveComment } from "@/app/actions";
+import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
 import { CheckIcon, MessageIcon } from "./icons";
@@ -30,6 +31,8 @@ export function CommentBox({ member, workout, memberName }: { member: string; wo
     >
       <Glow sheen={false} />
       <CandyStripe />
+      <LiveryStripes />
+      <CardCar />
       <input type="hidden" name="member" value={member} />
       {workout && <input type="hidden" name="workout" value={workout} />}
       <h2 className="relative flex items-center gap-2 text-lg font-black tracking-tight">
