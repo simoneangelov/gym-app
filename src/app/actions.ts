@@ -168,6 +168,7 @@ export async function updateWorkout(formData: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath(`/workouts/${id}`);
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
 }
@@ -189,6 +190,7 @@ export async function deleteWorkout(formData: FormData) {
   const { error } = await supabase.from("workouts").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
   redirect("/history");
@@ -253,6 +255,9 @@ export async function addExerciseToWorkout(_: FormState, formData: FormData): Pr
   revalidatePath("/");
   revalidatePath("/history");
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   return undefined;
 }
 
@@ -267,6 +272,7 @@ export async function removeExerciseFromWorkout(formData: FormData) {
   }
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
 }
@@ -335,6 +341,7 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
 
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
   return undefined;
@@ -368,6 +375,7 @@ export async function updateSet(_: FormState, formData: FormData): Promise<FormS
 
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
   return undefined;
@@ -379,6 +387,7 @@ export async function deleteSet(formData: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath(`/workouts/${str(formData, "workout_id")}`);
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
 }
@@ -441,6 +450,9 @@ export async function supersetWith(_: FormState, formData: FormData): Promise<Fo
   revalidatePath("/");
   revalidatePath("/history");
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   return undefined;
 }
 
@@ -465,6 +477,8 @@ export async function unlinkSuperset(formData: FormData) {
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/");
   revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
 }
 
 /** Undoes a whole superset (given any of its exercises): its exercises go back to separate cards. */
@@ -481,6 +495,8 @@ export async function breakUpSuperset(formData: FormData) {
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/");
   revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
 }
 
 // The column holds up to 9999.99 lb.
@@ -659,8 +675,15 @@ export async function deleteExercise(formData: FormData) {
   const { error } = await supabase.from("exercises").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
   revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
+}
+
+/** Delete from the exercise's own page, then back to the Exercises list. */
+export async function deleteExerciseAndReturn(formData: FormData) {
+  await deleteExercise(formData);
+  redirect("/history/exercises");
 }
 
 /**
@@ -951,6 +974,8 @@ export async function addCardioEntry(_: FormState, formData: FormData): Promise<
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/");
   revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   return undefined;
 }
 
@@ -964,6 +989,8 @@ export async function updateCardioEntry(_: FormState, formData: FormData): Promi
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/");
   revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   return undefined;
 }
 
@@ -974,4 +1001,6 @@ export async function deleteCardioEntry(formData: FormData) {
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/");
   revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
 }

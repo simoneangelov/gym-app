@@ -34,11 +34,11 @@ export function withBodyWeight(sessions: TrendSession[], log: BodyWeight[]): Tre
 export const e1rm = (weight: number, reps: number) => (reps <= 1 ? weight : weight * (1 + reps / 30));
 
 /** Sets that count toward progress: not warm-ups or drop sets, and with reps. */
-const working = (sets: TrendSet[]) => sets.filter((s) => s.reps > 0 && s.set_type !== "warmup" && s.set_type !== "drop");
+export const workingSets = (sets: TrendSet[]) => sets.filter((s) => s.reps > 0 && s.set_type !== "warmup" && s.set_type !== "drop");
 
 /** A session's top set: heaviest weight, then most reps. */
 export function topSet(sets: TrendSet[]) {
-  return working(sets).reduce<TrendSet | null>(
+  return workingSets(sets).reduce<TrendSet | null>(
     (best, s) => (!best || s.weight > best.weight || (s.weight === best.weight && s.reps > best.reps) ? s : best),
     null,
   );
@@ -72,7 +72,7 @@ export type Trend = {
  */
 export function analyzeTrend(input: TrendSession[], unit: WeightUnit, today: string): Trend {
   const sessions = input
-    .filter((s) => working(s.sets).length > 0)
+    .filter((s) => workingSets(s.sets).length > 0)
     .sort((a, b) => b.date.localeCompare(a.date));
   const last = sessions[0] ?? null;
 
@@ -80,7 +80,7 @@ export function analyzeTrend(input: TrendSession[], unit: WeightUnit, today: str
   let heaviest: Trend["heaviest"] = null;
   let bestIndex = -1;
   sessions.forEach((s, i) => {
-    for (const set of working(s.sets)) {
+    for (const set of workingSets(s.sets)) {
       const est = e1rm(set.weight, set.reps);
       // Ties go to the older session, so "since best" counts sessions with no improvement.
       if (!best || est > best.e1rm || (est === best.e1rm && i > bestIndex)) {
@@ -95,7 +95,7 @@ export function analyzeTrend(input: TrendSession[], unit: WeightUnit, today: str
 
   const points = [...sessions]
     .reverse()
-    .map((s) => ({ date: s.date, value: Math.max(...working(s.sets).map((x) => e1rm(x.weight, x.reps))) }));
+    .map((s) => ({ date: s.date, value: Math.max(...workingSets(s.sets).map((x) => e1rm(x.weight, x.reps))) }));
 
   const sessionsSinceBest = bestIndex < 0 ? 0 : bestIndex;
   const weeksSinceBest = best ? weeksBetween((best as { date: string }).date, today) : 0;

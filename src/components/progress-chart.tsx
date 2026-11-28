@@ -15,8 +15,10 @@ const dayNum = (iso: string) => {
   return Date.UTC(y, m - 1, d) / 864e5;
 };
 
-const compact = (n: number) =>
-  n >= 10000 ? `${formatWeight(Math.round(n / 100) / 10)}k` : formatWeight(Math.round(n));
+const compact = (n: number, decimals = 0) =>
+  n >= 10000
+    ? `${formatWeight(Math.round(n / 100) / 10)}k`
+    : formatWeight(Math.round(n * 10 ** decimals) / 10 ** decimals);
 
 /**
  * Small single-series line chart. Hover with a mouse, or tap / drag sideways with a finger, to read a point.
@@ -26,11 +28,18 @@ export function ProgressChart({
   title,
   unit,
   points,
+  decimals = 0,
+  showTitle = true,
 }: {
   title: string;
   unit: string;
   points: ProgressPoint[];
+  /** Decimal places for values, e.g. 1 for miles. */
+  decimals?: number;
+  /** False when something above already names the chart (it still labels it for screen readers). */
+  showTitle?: boolean;
 }) {
+  const fmt = (n: number) => compact(n, decimals);
   const [hover, setHover] = useState<number | null>(null);
   const titleId = useId();
 
@@ -66,16 +75,16 @@ export function ProgressChart({
 
   return (
     <figure className="space-y-1">
-      <figcaption id={titleId} className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="font-medium text-zinc-300">{title}</span>
+      <figcaption id={titleId} className={`flex items-baseline gap-2 text-sm ${showTitle ? "justify-between" : "justify-end"}`}>
+        <span className={showTitle ? "font-medium text-zinc-300" : "sr-only"}>{title}</span>
         <span className="tabular-nums text-zinc-400">
           {active ? (
             <>
-              {formatDate(active.date)} · <span className="text-zinc-100">{compact(active.value)} {unit}</span>
+              {formatDate(active.date)} · <span className="text-zinc-100">{fmt(active.value)} {unit}</span>
             </>
           ) : (
             <>
-              latest <span className="text-zinc-100">{compact(last.value)} {unit}</span>
+              latest <span className="text-zinc-100">{fmt(last.value)} {unit}</span>
             </>
           )}
         </span>
@@ -94,7 +103,7 @@ export function ProgressChart({
           <g key={i}>
             <line x1={PAD.left} x2={W - PAD.right} y1={sy(t)} y2={sy(t)} stroke="var(--color-zinc-800)" strokeWidth={1} />
             <text x={PAD.left - 6} y={sy(t)} dy="0.32em" textAnchor="end" className="fill-zinc-500 text-[11px]">
-              {compact(t)}
+              {fmt(t)}
             </text>
           </g>
         ))}
@@ -137,7 +146,7 @@ export function ProgressChart({
             <tr key={p.date}>
               <th scope="row">{formatDate(p.date)}</th>
               <td>
-                {formatWeight(Math.round(p.value))} {unit}
+                {fmt(p.value)} {unit}
               </td>
             </tr>
           ))}
