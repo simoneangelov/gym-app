@@ -332,9 +332,7 @@ export function TemplateEditor({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-black tracking-tight break-words">{type.name}</h1>
-            <p className="text-sm text-zinc-500">
-              {type.per_week}× / week · {items.length} exercise{items.length === 1 ? "" : "s"}
-            </p>
+            <p className="text-sm text-zinc-500">{type.per_week}× / week</p>
           </div>
           <button
             type="button"
