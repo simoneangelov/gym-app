@@ -20,7 +20,6 @@ export default async function LoginPage() {
       <LoginForm />
       <form action={viewAsVisitor} className="mt-4">
         <button className="btn-ghost w-full">View as a visitor</button>
-        <p className="mt-2 text-center text-xs text-zinc-500">Look around read-only. Sign in to log or edit workouts.</p>
       </form>
     </div>
   );
