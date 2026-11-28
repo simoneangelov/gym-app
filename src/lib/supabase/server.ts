@@ -126,13 +126,15 @@ export async function getPlanChanges(): Promise<PlanChange[]> {
   const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
   const { data } = await supabase
     .from("week_plan")
-    .select("workout_type_id, week_start, slot, planned_on")
+    // "*" so this keeps working before the note column exists.
+    .select("*")
     .gte("week_start", since);
   return (data ?? []).map((r) => ({
     typeId: r.workout_type_id as string,
     weekStart: r.week_start as string,
     slot: r.slot as number,
     plannedOn: (r.planned_on as string | null) ?? null,
+    note: (r.note as string | null | undefined) ?? null,
   }));
 }
 

@@ -196,6 +196,7 @@ export function TodayStart({
     : up
       ? {
           typeId: up.item.typeId,
+          note: up.item.note,
           eyebrow:
             up.reason === "today"
               ? "Today's workout"

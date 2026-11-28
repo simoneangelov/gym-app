@@ -43,6 +43,8 @@ function DayCell({
   social,
   selected,
   onSelect,
+  onPickPlanned,
+  picked,
 }: {
   day: string | null;
   today: string | null;
@@ -54,6 +56,10 @@ function DayCell({
   social: boolean;
   selected: boolean;
   onSelect: (day: string) => void;
+  /** Tapping a planned day (one with no workout yet) picks it, e.g. to see what's planned. */
+  onPickPlanned?: (day: string) => void;
+  /** This planned day is the picked one. */
+  picked?: boolean;
 }) {
   if (!day) return <li aria-hidden className={social ? "h-11" : "h-9"} />;
   const isToday = day === today;
@@ -78,7 +84,7 @@ function DayCell({
                 : isFuture
                   ? "text-zinc-600"
                   : "text-zinc-300"
-      } ${inProgress ? "" : isToday ? "ring-2 ring-accent" : selected ? "ring-2 ring-zinc-500" : ""}`}
+      } ${inProgress ? "" : isToday ? "ring-2 ring-accent" : selected || picked ? "ring-2 ring-zinc-500" : ""}`}
     >
       {parse(day).getDate()}
     </span>
@@ -119,6 +125,16 @@ function DayCell({
         <Link href={`/workouts/${workouts[0].id}`} aria-label={label} className="rounded-full active:scale-95">
           {circle}
         </Link>
+      ) : planned?.length && onPickPlanned ? (
+        <button
+          type="button"
+          onClick={() => onPickPlanned(day)}
+          aria-label={label}
+          aria-pressed={picked}
+          className="rounded-full active:scale-95"
+        >
+          {circle}
+        </button>
       ) : (
         <span aria-label={label}>{circle}</span>
       )}
@@ -183,11 +199,19 @@ export function WeekStrip({
   workouts,
   others,
   planned,
+  pickedDay,
+  onPickPlanned,
+  details,
 }: {
   workouts: Workout[];
   others?: Member[];
   /** Split workouts planned per day (YYYY-MM-DD), marked with a dashed outline. */
   planned?: Record<string, string[]>;
+  /** The planned day picked (tapped), and what to do when one is tapped. */
+  pickedDay?: string | null;
+  onPickPlanned?: (day: string) => void;
+  /** Shown under the calendar, e.g. what's planned on the picked day. */
+  details?: React.ReactNode;
 }) {
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
@@ -214,6 +238,8 @@ export function WeekStrip({
       workouts={day ? byDay.get(day) : undefined}
       others={day ? othersByDay.get(day) : undefined}
       planned={day ? planned?.[day] : undefined}
+      onPickPlanned={social ? undefined : onPickPlanned}
+      picked={!!day && day === pickedDay}
       social={social}
       selected={!!day && day === selected}
       onSelect={setPicked}
@@ -280,6 +306,7 @@ export function WeekStrip({
           {week.map((day, i) => cell(day, day ?? `blank-${i}`))}
         </ol>
       )}
+      {details}
       {social && selected && (
         <DayDetails day={selected} workouts={byDay.get(selected) ?? []} others={othersByDay.get(selected) ?? []} />
       )}

@@ -112,9 +112,21 @@ export async function createWorkout(formData: FormData) {
     name = type.name;
   }
 
+  // A note left on this workout's plan for that day (History → This week) becomes its notes.
+  let notes: string | null = null;
+  if (typeId && performed_on) {
+    const { data: planned } = await supabase
+      .from("week_plan")
+      .select("*")
+      .eq("workout_type_id", typeId)
+      .eq("planned_on", performed_on)
+      .limit(1)
+      .maybeSingle();
+    notes = (planned?.note as string | null | undefined) ?? null;
+  }
   const { data: workout, error } = await supabase
     .from("workouts")
-    .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}) })
+    .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}), ...(notes ? { notes } : {}) })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
@@ -636,17 +648,53 @@ export async function planWorkout(input: {
   weekStart: string;
   slot: number;
   plannedOn: string | null | "reset";
+  /** With "reset" on a workout that has a note: its usual day, so the row (and note) stays. */
+  keepOn?: string | null;
 }): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   if (!userId) return { error: "You are signed out." };
-  const { typeId, weekStart, slot, plannedOn } = input;
+  const { typeId, weekStart, slot, keepOn } = input;
+  const plannedOn = input.plannedOn === "reset" && keepOn ? keepOn : input.plannedOn;
   const key = { workout_type_id: typeId, week_start: weekStart, slot };
+  // Only planned_on is written, so a note on the row stays.
   const { error } =
     plannedOn === "reset"
       ? await supabase.from("week_plan").delete().match(key)
       : await supabase
           .from("week_plan")
           .upsert({ user_id: userId, ...key, planned_on: plannedOn }, { onConflict: "user_id,workout_type_id,week_start,slot" });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/**
+ * A note on one planned workout (History → This week or a planned day on the calendar). It
+ * shows on Today's card that day and goes into the workout's notes when it's started. An
+ * empty note on a workout that's on its usual day removes the row.
+ */
+export async function setPlanNote(input: {
+  typeId: string;
+  weekStart: string;
+  slot: number;
+  plannedOn: string | null;
+  defaultOn: string | null;
+  skipped: boolean;
+  note: string;
+}): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const note = input.note.replace(/\s+$/, "").slice(0, 500) || null;
+  const key = { workout_type_id: input.typeId, week_start: input.weekStart, slot: input.slot };
+  const onUsualDay = !input.skipped && input.plannedOn === input.defaultOn;
+  const { error } =
+    !note && onUsualDay
+      ? await supabase.from("week_plan").delete().match(key)
+      : await supabase
+          .from("week_plan")
+          .upsert(
+            { user_id: userId, ...key, planned_on: input.skipped ? null : input.plannedOn, note },
+            { onConflict: "user_id,workout_type_id,week_start,slot" },
+          );
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
 }

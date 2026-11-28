@@ -6,7 +6,7 @@ import { weekDays } from "./format";
 
 export type ScheduleType = { id: string; name: string; per_week: number; days?: number[] | null };
 /** One week_plan row: in the week starting `weekStart`, slot moved to `plannedOn`, or skipped (null). */
-export type PlanChange = { typeId: string; weekStart: string; slot: number; plannedOn: string | null };
+export type PlanChange = { typeId: string; weekStart: string; slot: number; plannedOn: string | null; note?: string | null };
 export type DoneWorkout = { typeId: string; date: string };
 
 export type PlanItem = {
@@ -20,6 +20,8 @@ export type PlanItem = {
   skipped: boolean;
   /** When it was done this week, if it was. */
   doneOn: string | null;
+  /** A note left on it this week. */
+  note: string | null;
 };
 
 export const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -53,6 +55,7 @@ export function weekPlan(types: ScheduleType[], changes: PlanChange[], done: Don
         defaultOn,
         skipped: !!change && change.plannedOn === null,
         doneOn: null,
+        note: change?.note ?? null,
       };
     });
     const doneDates = done

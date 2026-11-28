@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
-import { planWorkout } from "@/app/actions";
+import { planWorkout, setPlanNote } from "@/app/actions";
 import { localISODate, weekDays } from "@/lib/format";
 import {
   DAY_LETTERS,
@@ -14,7 +14,7 @@ import {
 } from "@/lib/schedule";
 import type { MemberWorkout, WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
-import { CheckIcon } from "./icons";
+import { CheckIcon, XIcon } from "./icons";
 import { WeekStrip } from "./week-strip";
 
 const noop = () => () => {};
@@ -82,6 +82,56 @@ function whenLabel(item: PlanItem, today: string) {
 }
 
 /**
+ * A note on one planned workout ("go heavy", "gym closes at 6"). Saves when you leave the
+ * field. It shows on Today's card that day and becomes the workout's notes when started.
+ */
+function PlanNote({ item, weekStart }: { item: PlanItem; weekStart: string }) {
+  const [value, setValue] = useState(item.note ?? "");
+  const [saved, setSaved] = useState(item.note ?? "");
+  const [pending, start] = useTransition();
+  // A newer note from the server (saved elsewhere) replaces what's shown, unless you're editing.
+  const [seen, setSeen] = useState(item.note ?? "");
+  if ((item.note ?? "") !== seen) {
+    setSeen(item.note ?? "");
+    if (value === saved) {
+      setValue(item.note ?? "");
+      setSaved(item.note ?? "");
+    }
+  }
+
+  function save() {
+    if (value.trim() === saved.trim()) return;
+    const note = value.trim();
+    setSaved(note);
+    start(async () => {
+      await setPlanNote({
+        typeId: item.typeId,
+        weekStart,
+        slot: item.slot,
+        plannedOn: item.plannedOn,
+        defaultOn: item.defaultOn,
+        skipped: item.skipped,
+        note,
+      });
+    });
+  }
+
+  return (
+    <textarea
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      placeholder="Add a note"
+      rows={value.includes("\n") || value.length > 40 ? 3 : 1}
+      maxLength={500}
+      aria-label={`Note for ${item.name}`}
+      aria-busy={pending}
+      className="field min-h-11 resize-none py-2 text-sm"
+    />
+  );
+}
+
+/**
  * One planned workout in This week. Tap one that isn't done to move it to another day this
  * week (today or later), skip it this week, or put it back on its usual day.
  */
@@ -89,6 +139,7 @@ function PlanRow({
   item,
   today,
   week,
+  weekStart,
   open,
   onToggle,
   onPlan,
@@ -96,6 +147,7 @@ function PlanRow({
   item: PlanItem;
   today: string;
   week: string[];
+  weekStart: string;
   open: boolean;
   onToggle: () => void;
   onPlan: (plannedOn: string | null | "reset") => void;
@@ -112,7 +164,7 @@ function PlanRow({
         onClick={onToggle}
         disabled={!!item.doneOn}
         aria-expanded={open}
-        className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition ${
+        className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left text-sm transition ${
           item.doneOn
             ? "bg-accent/15 font-semibold"
             : isToday
@@ -129,7 +181,10 @@ function PlanRow({
         ) : (
           <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${isToday ? "border-accent" : "border-zinc-700"}`} />
         )}
-        <span className={`min-w-0 flex-1 truncate ${item.skipped ? "line-through" : ""}`}>{item.name}</span>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate ${item.skipped ? "line-through" : ""}`}>{item.name}</span>
+          {item.note && !open && <span className="block truncate text-xs font-normal text-zinc-500">{item.note}</span>}
+        </span>
         <span
           className={`shrink-0 text-xs ${
             isToday ? "font-bold text-accent" : missed ? "font-semibold text-amber-400" : "font-normal text-zinc-500"
@@ -141,6 +196,7 @@ function PlanRow({
 
       {open && !item.doneOn && (
         <div className="mt-2 mb-1 space-y-2 px-1">
+          {item.plannedOn && <PlanNote item={item} weekStart={weekStart} />}
           {/* This week's days; earlier days are past, so they can't be picked. */}
           <div role="group" aria-label={`Move ${item.name} to`} className="grid grid-cols-7 gap-1">
             {week.map((date, d) => {
@@ -194,6 +250,46 @@ function PlanRow({
   );
 }
 
+/** A planned day picked on the calendar: what's planned that day, each with its note. */
+function PlannedDay({
+  day,
+  plan,
+  onClose,
+}: {
+  day: string;
+  plan: ReturnType<typeof weekPlan>;
+  onClose: () => void;
+}) {
+  const items = plan.items.filter((i) => i.plannedOn === day && !i.doneOn && !i.skipped);
+  const [y, m, d] = day.split("-").map(Number);
+  return (
+    <div className="mt-3 border-t border-zinc-800 px-1 pt-3" aria-live="polite">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+          {new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+        </p>
+        <button type="button" onClick={onClose} aria-label="Close" className="-my-2 -mr-2 grid h-9 w-9 place-items-center rounded-full text-zinc-500 hover:text-zinc-200">
+          <XIcon className="h-4 w-4" />
+        </button>
+      </div>
+      {items.length === 0 ? (
+        <p className="text-sm text-zinc-500">Nothing planned.</p>
+      ) : (
+        <ul className="space-y-3">
+          {items.map((i) => (
+            <li key={`${i.typeId}:${i.slot}`} className="space-y-1.5">
+              <p className="flex items-center gap-2 font-semibold">
+                <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-zinc-400" /> {i.name}
+              </p>
+              <PlanNote item={i} weekStart={plan.weekStart} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * History's "mission control" for the week: how far through your split you are (a ring and
  * an upbeat headline that names what's left), the week's plan in day order (done ones
@@ -223,6 +319,7 @@ export function ThisWeek({
   ]);
   const [, start] = useTransition();
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
 
   const plan = today && types.length ? weekPlan(types, shownChanges, done, today) : null;
   const items = plan?.items ?? [];
@@ -252,8 +349,13 @@ export function ThisWeek({
     setOpenKey(null);
     const change = { typeId: item.typeId, weekStart: plan.weekStart, slot: item.slot };
     start(async () => {
-      applyChange({ ...change, plannedOn: plannedOn === "reset" ? null : plannedOn, reset: plannedOn === "reset" });
-      await planWorkout({ ...change, plannedOn });
+      applyChange({
+        ...change,
+        note: item.note,
+        plannedOn: plannedOn === "reset" ? item.defaultOn : plannedOn,
+        reset: plannedOn === "reset" && !item.note,
+      });
+      await planWorkout({ ...change, plannedOn, keepOn: plannedOn === "reset" && item.note ? item.defaultOn : null });
     });
   }
 
@@ -290,6 +392,7 @@ export function ThisWeek({
                     item={item}
                     today={today!}
                     week={weekDays(today!)}
+                    weekStart={plan.weekStart}
                     open={openKey === key}
                     onToggle={() => setOpenKey(openKey === key ? null : key)}
                     onPlan={(plannedOn) => onPlan(item, plannedOn)}
@@ -301,7 +404,17 @@ export function ThisWeek({
         </section>
       )}
 
-      <WeekStrip workouts={calendar} others={others} planned={planned} />
+      <WeekStrip
+        workouts={calendar}
+        others={others}
+        planned={planned}
+        pickedDay={pickedDay}
+        onPickPlanned={(day) => setPickedDay(pickedDay === day ? null : day)}
+        details={
+          pickedDay &&
+          today && <PlannedDay day={pickedDay} plan={weekPlan(types, shownChanges, done, pickedDay)} onClose={() => setPickedDay(null)} />
+        }
+      />
     </>
   );
 }

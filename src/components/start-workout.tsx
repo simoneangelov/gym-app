@@ -67,7 +67,7 @@ function TypeButton({
  * and a Start button. It's still: no pulsing dot or moving sheen, which mean "live" in this
  * app. The whole card starts it.
  */
-function UpNextButton({ type, eyebrow }: { type: WorkoutType; eyebrow: string }) {
+function UpNextButton({ type, eyebrow, note }: { type: WorkoutType; eyebrow: string; note?: string | null }) {
   const { pending, data } = useFormStatus();
   const mine = pending && data?.get("workout_type_id") === type.id;
   return (
@@ -88,6 +88,8 @@ function UpNextButton({ type, eyebrow }: { type: WorkoutType; eyebrow: string })
             <CalendarIcon className="h-3.5 w-3.5" /> {eyebrow}
           </span>
           <span className="mt-2 block text-3xl leading-none font-black tracking-tight break-words">{type.name}</span>
+          {/* A note left on it in History → This week. */}
+          {note && <span className="mt-2 line-clamp-2 block text-sm font-medium opacity-80">{note}</span>}
         </span>
         {/* Start: a pill with the play icon, so it reads as "not started yet". */}
         <span
@@ -162,7 +164,7 @@ export function StartWorkoutForm({
    * The workout for the big card and why ("Today", "Missed Thursday"). Left out: the first
    * one in the split not done as often as planned this week. null: no big card.
    */
-  featured?: { typeId: string; eyebrow: string } | null;
+  featured?: { typeId: string; eyebrow: string; note?: string | null } | null;
   /** Per workout, when it's planned this week ("Monday"), shown on its row. */
   notes?: Record<string, string>;
   /** The heading, e.g. "Let's get after it."; the date sits right under it. */
@@ -194,7 +196,7 @@ export function StartWorkoutForm({
         <DateField />
       </div>
 
-      {upNext && <UpNextButton type={upNext} eyebrow={featured?.eyebrow ?? "Up next"} />}
+      {upNext && <UpNextButton type={upNext} eyebrow={featured?.eyebrow ?? "Up next"} note={featured?.note} />}
 
       {types.length > 0 && (
         <div className="grid gap-2">
