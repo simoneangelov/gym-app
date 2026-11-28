@@ -39,6 +39,7 @@ function DayCell({
   today,
   workouts,
   others,
+  planned,
   social,
   selected,
   onSelect,
@@ -47,6 +48,8 @@ function DayCell({
   today: string | null;
   workouts?: Workout[];
   others?: Member[];
+  /** Split workouts planned that day (today or later, not done yet). */
+  planned?: string[];
   /** "Show other members" is on: days are selectable and list who trained below the grid. */
   social: boolean;
   selected: boolean;
@@ -59,6 +62,8 @@ function DayCell({
   // "done" circle.
   const inProgress = !!workouts && workouts.every((w) => w.ongoing);
 
+  // Planned and not done yet: a dashed outline (today keeps its solid accent ring).
+  const isPlanned = !workouts && !!planned?.length;
   const circle = (
     <span
       className={`grid h-9 w-9 place-items-center rounded-full text-sm tabular-nums ${
@@ -68,9 +73,11 @@ function DayCell({
             ? "bg-accent font-semibold text-zinc-950"
             : isToday
               ? "font-semibold text-accent"
-              : isFuture
-                ? "text-zinc-600"
-                : "text-zinc-300"
+              : isPlanned
+                ? "border-2 border-dashed border-zinc-500 font-semibold text-zinc-200"
+                : isFuture
+                  ? "text-zinc-600"
+                  : "text-zinc-300"
       } ${inProgress ? "" : isToday ? "ring-2 ring-accent" : selected ? "ring-2 ring-zinc-500" : ""}`}
     >
       {parse(day).getDate()}
@@ -82,7 +89,7 @@ function DayCell({
   ];
   const label = `${parse(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}${
     names.length ? ` (${names.join(", ")})` : ""
-  }${inProgress ? ", in progress" : ""}${isToday ? ", today" : ""}`;
+  }${inProgress ? ", in progress" : ""}${isPlanned ? `, planned: ${planned!.join(", ")}` : ""}${isToday ? ", today" : ""}`;
 
   if (social) {
     return (
@@ -172,7 +179,16 @@ function DayDetails({ day, workouts, others }: { day: string; workouts: Workout[
  * With `others` (the "Show other members" setting is on), days other members trained get
  * a dot, and tapping a day lists who trained and what they called it.
  */
-export function WeekStrip({ workouts, others }: { workouts: Workout[]; others?: Member[] }) {
+export function WeekStrip({
+  workouts,
+  others,
+  planned,
+}: {
+  workouts: Workout[];
+  others?: Member[];
+  /** Split workouts planned per day (YYYY-MM-DD), marked with a dashed outline. */
+  planned?: Record<string, string[]>;
+}) {
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
   const social = others !== undefined;
@@ -197,6 +213,7 @@ export function WeekStrip({ workouts, others }: { workouts: Workout[]; others?: 
       today={today}
       workouts={day ? byDay.get(day) : undefined}
       others={day ? othersByDay.get(day) : undefined}
+      planned={day ? planned?.[day] : undefined}
       social={social}
       selected={!!day && day === selected}
       onSelect={setPicked}

@@ -7,6 +7,7 @@ import { Removable } from "@/components/removable";
 import { SubmitButton } from "@/components/submit-button";
 import Link from "next/link";
 import type { WorkoutType } from "@/lib/supabase/server";
+import { DAY_SHORT, cleanDays } from "@/lib/schedule";
 
 const PER_WEEK = [1, 2, 3, 4, 5, 6, 7];
 
@@ -91,7 +92,9 @@ function SplitRow({ type }: { type: WorkoutType }) {
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{type.name}</span>
-          <span className="block text-xs text-zinc-500">{type.per_week}× / week</span>
+          <span className="block text-xs text-zinc-500">
+            {type.days?.length ? cleanDays(type.days).map((d) => DAY_SHORT[d]).join(" · ") : `${type.per_week}× / week`}
+          </span>
         </span>
         <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90 text-zinc-500" />
       </Link>

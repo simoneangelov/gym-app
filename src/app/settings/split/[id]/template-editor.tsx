@@ -16,6 +16,8 @@ import { ExercisePicker, type ExerciseChoice } from "@/components/exercise-picke
 import { DotsIcon, LinkIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon, XIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import { supersetColor } from "@/components/superset-colors";
+import { DAY_SHORT, cleanDays } from "@/lib/schedule";
+import { ScheduleDays } from "./schedule-days";
 
 export type TemplateItem = {
   exerciseId: string;
@@ -251,7 +253,7 @@ export function TemplateEditor({
   items: initial,
   exercises,
 }: {
-  type: { id: string; name: string; per_week: number };
+  type: { id: string; name: string; per_week: number; days: number[] };
   items: TemplateItem[];
   exercises: ExerciseChoice[];
 }) {
@@ -346,13 +348,18 @@ export function TemplateEditor({
               aria-label="Workout name"
               className="field"
             />
-            <select name="per_week" defaultValue={String(type.per_week)} aria-label="Times per week" className="field w-24 shrink-0 px-2">
-              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                <option key={n} value={n}>
-                  {n}× / wk
-                </option>
-              ))}
-            </select>
+            {/* With days picked, times per week follows them (set below), so no picker here. */}
+            {type.days.length ? (
+              <input type="hidden" name="per_week" value={type.per_week} />
+            ) : (
+              <select name="per_week" defaultValue={String(type.per_week)} aria-label="Times per week" className="field w-24 shrink-0 px-2">
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n}>
+                    {n}× / wk
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setEditingHeader(false)} className="btn-ghost">
@@ -367,7 +374,9 @@ export function TemplateEditor({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-black tracking-tight break-words">{type.name}</h1>
-            <p className="text-sm text-zinc-500">{type.per_week}× / week</p>
+            <p className="text-sm text-zinc-500">
+              {type.days.length ? cleanDays(type.days).map((d) => DAY_SHORT[d]).join(" · ") : `${type.per_week}× / week`}
+            </p>
           </div>
           {/* Edit (pencil) and delete (trash) side by side. */}
           <div className="-mr-2 flex shrink-0 items-center">
@@ -392,6 +401,8 @@ export function TemplateEditor({
           </div>
         </div>
       )}
+
+      <ScheduleDays typeId={type.id} days={type.days} />
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">Template</h2>

@@ -191,7 +191,7 @@ summary::-webkit-details-marker {
   }
 }
 
-/* This week's progress ring (split-progress.tsx): each done segment draws in from its start.
+/* This week's progress ring (this-week.tsx): each done segment draws in from its start.
    --c is the ring's circumference. */
 @keyframes ring-segment {
   from {

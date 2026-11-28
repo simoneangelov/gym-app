@@ -14,7 +14,8 @@ export default async function SplitWorkoutPage({ params }: PageProps<"/settings/
   if (isVisitor) notFound();
 
   const [{ data: type }, { data: rows }, { data: exercises }, { data: recentSets }] = await Promise.all([
-    supabase.from("workout_types").select("id, name, per_week").eq("id", id).maybeSingle(),
+    // "*" so this keeps working before the days column exists.
+    supabase.from("workout_types").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("workout_type_exercises")
       // "*" so this works before superset_key exists.
@@ -58,7 +59,11 @@ export default async function SplitWorkoutPage({ params }: PageProps<"/settings/
       >
         <ChevronLeftIcon className="h-5 w-5" /> Settings
       </Link>
-      <TemplateEditor type={type} items={items} exercises={library} />
+      <TemplateEditor
+        type={{ id: type.id, name: type.name, per_week: type.per_week, days: type.days ?? [] }}
+        items={items}
+        exercises={library}
+      />
     </div>
   );
 }

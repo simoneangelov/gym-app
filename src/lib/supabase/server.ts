@@ -1,3 +1,4 @@
+import type { PlanChange } from "@/lib/schedule";
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
@@ -96,7 +97,8 @@ export const getProfile = cache(async (): Promise<Profile> => {
   };
 });
 
-export type WorkoutType = { id: string; name: string; per_week: number };
+/** `days`: default weekdays (0 = Sunday … 6 = Saturday); empty or missing when not scheduled. */
+export type WorkoutType = { id: string; name: string; per_week: number; days?: number[] | null };
 
 /**
  * The split: workout types with how many times a week each is planned. For a visitor, the
@@ -107,11 +109,32 @@ export const getWorkoutTypes = cache(async (): Promise<WorkoutType[]> => {
   if (!userId && !isVisitor) return [];
   const { data } = await supabase
     .from("workout_types")
-    .select("id, name, per_week")
+    // "*" so this keeps working before the days column exists.
+    .select("*")
     .order("position")
     .order("created_at");
-  return data ?? [];
+  return (data ?? []).map((t) => ({ id: t.id, name: t.name, per_week: t.per_week, days: t.days ?? [] }));
 });
+
+/**
+ * This and last week's changes to the planned days (moved or skipped workouts). Empty before
+ * the week_plan table exists.
+ */
+export async function getPlanChanges(): Promise<PlanChange[]> {
+  const { supabase, userId, isVisitor } = await getViewer();
+  if (!userId && !isVisitor) return [];
+  const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const { data } = await supabase
+    .from("week_plan")
+    .select("workout_type_id, week_start, slot, planned_on")
+    .gte("week_start", since);
+  return (data ?? []).map((r) => ({
+    typeId: r.workout_type_id as string,
+    weekStart: r.week_start as string,
+    slot: r.slot as number,
+    plannedOn: (r.planned_on as string | null) ?? null,
+  }));
+}
 
 export type MemberWorkout = { member_name: string; member_emoji: string | null; performed_on: string; label: string };
 

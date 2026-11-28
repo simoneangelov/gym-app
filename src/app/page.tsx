@@ -5,7 +5,7 @@ import { TodayStart } from "@/components/today-start";
 import { daysAgoISO, localISODate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getPlanChanges, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 import { WorkoutView } from "./workouts/[id]/workout-view";
 
 // Everything here is the signed-in user's own data, read per request, so this route renders
@@ -38,7 +38,7 @@ export default async function TodayPage() {
 
   // Finished split workouts of the last week or so, for "Done Tuesday" on the choices (the
   // browser works out which of these are this week).
-  const [{ data: lastWeek }, types, { data: templateRows }] = await Promise.all([
+  const [{ data: lastWeek }, types, { data: templateRows }, changes] = await Promise.all([
     supabase
       .from("workouts")
       .select("performed_on, created_at, finished_at, workout_type_id")
@@ -51,6 +51,7 @@ export default async function TodayPage() {
       .select("workout_type_id, position, exercises(name)")
       .order("position")
       .returns<{ workout_type_id: string; exercises: { name: string } | null }[]>(),
+    getPlanChanges(),
   ]);
   const templates: Record<string, string[]> = {};
   for (const r of templateRows ?? []) {
@@ -70,6 +71,7 @@ export default async function TodayPage() {
       doneThisWeek={doneThisWeek}
       serverToday={serverToday}
       templates={templates}
+      changes={changes}
       recent={(recent ?? [])
         .filter((w) => !isOngoing(w))
         .map((w) => ({ id: w.id, name: w.name, performed_on: w.performed_on, sets: w.workout_sets.length }))}

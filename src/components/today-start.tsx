@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
-import { splitProgress } from "@/lib/this-week";
+import { hasSchedule, nextPlanned, upNext, weekPlan, weekdayOf, type PlanChange } from "@/lib/schedule";
 import { Celebrate } from "./confetti";
-import { CheckIcon, ChevronDownIcon } from "./icons";
+import { CheckIcon, ChevronDownIcon, MoonIcon } from "./icons";
 import { StartWorkoutForm } from "./start-workout";
 
 const noop = () => () => {};
@@ -104,10 +104,73 @@ function DoneToday({
  * "done" screen instead. "Today" is the viewer's own date; the server's guess (`serverToday`) is used until
  * the browser says otherwise, so the page doesn't jump in the usual case.
  */
+/**
+ * Today on a rest day (a split with days set, nothing planned today, nothing missed): calm,
+ * like the done screen, with a moon, what's next this week, and a small "Train anyway" link.
+ */
+function RestDay({
+  next,
+  weekComplete,
+  start,
+}: {
+  next: { name: string; day: string } | null;
+  weekComplete: boolean;
+  start: React.ReactNode;
+}) {
+  const [train, setTrain] = useState(false);
+  return (
+    <div className="space-y-6">
+      <section className="px-2 pt-8 pb-2 text-center" aria-label="Rest day">
+        <span className="mx-auto grid h-24 w-24 place-items-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300">
+          <MoonIcon className="h-11 w-11" />
+        </span>
+        <p className="mt-7 text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">
+          {weekComplete ? "Week complete" : "Rest day"}
+        </p>
+        <h1 className="mt-2 text-4xl leading-tight font-black tracking-tight">
+          {weekComplete ? "Every workout done." : "Nothing planned today."}
+        </h1>
+        <p className="mx-auto mt-3 max-w-xs text-base text-zinc-400">
+          {weekComplete ? "Enjoy the rest of the week. You earned it." : "Recovery is part of the plan. Eat well, sleep well."}
+        </p>
+        {next && (
+          <p className="mt-7 inline-flex min-h-10 items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/60 px-4 text-sm">
+            <span className="text-zinc-500">Next up</span>
+            <span className="font-semibold">{next.name}</span>
+            <span className="text-zinc-400">{next.day}</span>
+          </p>
+        )}
+      </section>
+      {train ? (
+        start
+      ) : (
+        <div className="pt-4 text-center">
+          <button
+            type="button"
+            onClick={() => setTrain(true)}
+            className="min-h-11 rounded-full px-4 text-sm text-zinc-500 underline-offset-4 transition hover:text-zinc-300 hover:underline"
+          >
+            Train anyway
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Today with no workout in progress. With days set for the split (Settings), it follows
+ * this week's plan: the big card is today's workout, or one you missed earlier this week;
+ * with nothing planned today, it's a calm rest-day screen. Without days, the big card is the
+ * next workout of the split not done yet this week. Once you've trained today, a calm "done"
+ * screen instead. "Today" is the viewer's own date; the server's guess (`serverToday`) is
+ * used until the browser says otherwise, so the page doesn't jump in the usual case.
+ */
 export function TodayStart({
   types,
   recent,
   doneThisWeek,
+  changes,
   serverToday,
   templates,
 }: {
@@ -118,28 +181,61 @@ export function TodayStart({
   recent: Recent[];
   /** Finished split workouts of the last week or so, for "Done Tuesday" on the choices. */
   doneThisWeek: { typeId: string; date: string }[];
+  /** This week's moved or skipped workouts (History → This week). */
+  changes: PlanChange[];
   serverToday: string;
 }) {
   const today = useSyncExternalStore(noop, () => localISODate(new Date()), () => serverToday);
   const done = recent.filter((w) => w.performed_on === today);
-  const week = types.length ? splitProgress(types, doneThisWeek, today) : null;
+  const scheduled = hasSchedule(types);
+  const plan = types.length ? weekPlan(types, changes, doneThisWeek, today) : null;
+  const counted = plan?.items.filter((i) => !i.skipped || i.doneOn) ?? [];
+  const weekComplete = counted.length > 0 && counted.every((i) => i.doneOn);
+
+  // With a schedule: today's planned workout, else a missed one, else one with no day.
+  const up = scheduled && plan ? upNext(plan.items, today) : null;
+  const featured = !scheduled
+    ? undefined
+    : up
+      ? {
+          typeId: up.item.typeId,
+          eyebrow:
+            up.reason === "today" ? "Today" : up.reason === "missed" ? `Missed ${weekdayOf(up.item.plannedOn!)}` : "Up next",
+        }
+      : null;
+  // When each of the others is planned this week, for their rows.
+  const notes: Record<string, string> = {};
+  for (const i of plan?.items ?? []) {
+    if (i.doneOn || i.skipped || !i.plannedOn || notes[i.typeId]) continue;
+    notes[i.typeId] =
+      i.plannedOn === today ? "Today" : i.plannedOn < today ? `Missed ${weekdayOf(i.plannedOn, true)}` : weekdayOf(i.plannedOn);
+  }
 
   const start = (
     <StartWorkoutForm
-      title={done.length ? "Start another" : HYPE[dayNumber(today) % HYPE.length]}
+      title={done.length ? "Start another" : up?.reason === "today" ? "Today's workout" : HYPE[dayNumber(today) % HYPE.length]}
       types={types}
       done={doneThisWeek}
       today={today}
       templates={templates}
+      featured={done.length ? null : featured}
+      notes={notes}
     />
   );
+  const next = plan ? nextPlanned(plan.items, today) : null;
 
   return (
     <>
       {/* Confetti right after finishing a workout. */}
       <Celebrate />
       {done.length > 0 ? (
-        <DoneToday today={today} done={done} weekComplete={!!week && week.left === 0} start={start} />
+        <DoneToday today={today} done={done} weekComplete={weekComplete} start={start} />
+      ) : scheduled && !up ? (
+        <RestDay
+          next={next?.plannedOn ? { name: next.name, day: weekdayOf(next.plannedOn) } : null}
+          weekComplete={weekComplete}
+          start={start}
+        />
       ) : (
         <div className="pt-2">{start}</div>
       )}

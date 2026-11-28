@@ -156,3 +156,10 @@ export const ReopenIcon = (p: P) => (
     <path d="M3 3v5h5" />
   </svg>
 );
+
+/** A crescent moon: a rest day. */
+export const MoonIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+  </svg>
+);

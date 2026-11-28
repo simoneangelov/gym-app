@@ -18,6 +18,7 @@ import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
 import { distanceUnitFor, parseDuration, toMeters } from "@/lib/cardio";
+import { cleanDays } from "@/lib/schedule";
 import { VISITOR_COOKIE } from "@/lib/visitor";
 import { CELEBRATE_COOKIE } from "@/lib/celebrate";
 
@@ -608,6 +609,45 @@ export async function updateWorkoutType(formData: FormData) {
     .update({ per_week: perWeek(formData), ...(name ? { name } : {}) })
     .eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/**
+ * The default weekdays of a split workout (0 = Sunday … 6 = Saturday). With days picked,
+ * times per week follows them.
+ */
+export async function setWorkoutDays(typeId: string, days: number[]): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const clean = cleanDays(days);
+  const { error } = await supabase
+    .from("workout_types")
+    .update({ days: clean, ...(clean.length ? { per_week: clean.length } : {}) })
+    .eq("id", typeId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Changes this week's plan for one workout (History → This week): move its slot to another
+ * day of the week, skip it this week (`plannedOn` null), or "reset" it to the default day.
+ */
+export async function planWorkout(input: {
+  typeId: string;
+  weekStart: string;
+  slot: number;
+  plannedOn: string | null | "reset";
+}): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const { typeId, weekStart, slot, plannedOn } = input;
+  const key = { workout_type_id: typeId, week_start: weekStart, slot };
+  const { error } =
+    plannedOn === "reset"
+      ? await supabase.from("week_plan").delete().match(key)
+      : await supabase
+          .from("week_plan")
+          .upsert({ user_id: userId, ...key, planned_on: plannedOn }, { onConflict: "user_id,workout_type_id,week_start,slot" });
+  if (error) return { error: error.message };
   revalidatePath("/", "layout");
 }
 
