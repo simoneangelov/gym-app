@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient, getWeightUnit, requireUser } from "@/lib/supabase/server";
 import {
   buildSetRows,
+  EQUIPMENT_LABELS,
   escapeLike,
   isEquipment,
   isSetType,
@@ -645,6 +646,38 @@ export async function setVisibleToVisitors(formData: FormData) {
 }
 
 // ---------- Exercises ----------
+
+/**
+ * A new exercise in your library (History → Exercises → +), not added to any workout.
+ * Returns its id, or an error if you already have one with that name and equipment.
+ */
+export async function createExercise(_: unknown, formData: FormData): Promise<{ error?: string; id?: string }> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const name = normalizeExerciseName(str(formData, "exercise_name")).slice(0, 80);
+  if (!name) return { error: "Type the exercise's name." };
+  const equipment = str(formData, "equipment");
+  if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+  const { data: existing } = await supabase
+    .from("exercises")
+    .select("id")
+    .ilike("name", escapeLike(name))
+    .eq("equipment", equipment)
+    .limit(1)
+    .maybeSingle();
+  if (existing) return { error: `You already have ${name} (${EQUIPMENT_LABELS[equipment]}).` };
+  const description = descriptionFrom(formData);
+  const { data, error } = await supabase
+    .from("exercises")
+    .insert({ name, equipment, ...(description ? { description } : {}) })
+    .select("id")
+    .single();
+  if (isUniqueViolation(error)) return { error: `You already have ${name} (${EQUIPMENT_LABELS[equipment]}).` };
+  if (error) return { error: error.message };
+  revalidatePath("/history/exercises");
+  revalidatePath("/settings", "layout");
+  return { id: data.id };
+}
 
 export async function renameExercise(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EquipmentTag } from "@/components/equipment";
 import { ChevronDownIcon } from "@/components/icons";
 import { exerciseMatches } from "@/lib/sets";
+import { NewExerciseButton } from "./new-exercise-button";
 
 export type ExerciseListRow = {
   id: string;
@@ -46,33 +47,68 @@ function Sparkline({ values }: { values: number[] }) {
 
 /**
  * History → Exercises: one row per exercise (name, equipment, last time, a small trend line
- * and the best set), most recent first. Each opens the exercise's own page. A search box
- * shows up once the list gets long.
+ * and the best set), most recent first. Each opens the exercise's own page. The + adds a new
+ * exercise to your library; a search box shows up once the list gets long.
  */
-export function ExerciseList({ rows }: { rows: ExerciseListRow[] }) {
+export function ExerciseList({
+  rows,
+  canAdd,
+  empty,
+}: {
+  rows: ExerciseListRow[];
+  /** Show the + for a new exercise (not for visitors). */
+  canAdd: boolean;
+  /** Shown when there are no exercises at all. */
+  empty: string;
+}) {
   const [query, setQuery] = useState("");
+  // A just-added exercise: scrolled to and briefly highlighted once it shows up in the list.
+  const [added, setAdded] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   const shown = query.trim() ? rows.filter((r) => exerciseMatches(r.name, query)) : rows;
+
+  useEffect(() => {
+    if (added) list.current?.querySelector(`[data-id="${added}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [added, rows]);
+
+  function onCreated(id: string) {
+    setQuery("");
+    setAdded(id);
+    setTimeout(() => setAdded((a) => (a === id ? null : a)), 2500);
+  }
 
   return (
     <div className="space-y-3">
-      {rows.length > 8 && (
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search"
-          aria-label="Search exercises"
-          autoComplete="off"
-          className="field"
-        />
+      {(canAdd || rows.length > 8) && (
+        <div className="flex items-center gap-2">
+          {rows.length > 8 && (
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search"
+              aria-label="Search exercises"
+              autoComplete="off"
+              className="field"
+            />
+          )}
+          {canAdd && (
+            <div className="ml-auto">
+              <NewExerciseButton onCreated={onCreated} />
+            </div>
+          )}
+        </div>
       )}
+      {rows.length === 0 && <p className="card p-6 text-center text-zinc-400">{empty}</p>}
       {shown.length > 0 && (
-        <ul className="card divide-y divide-zinc-800/70 px-4">
+        <ul ref={list} className="card divide-y divide-zinc-800/70 px-4">
           {shown.map((r) => (
-            <li key={r.id}>
+            <li key={r.id} data-id={r.id}>
               <Link
                 href={`/history/exercises/${r.id}`}
-                className="-mx-2 flex min-h-16 items-center gap-3 rounded-xl px-2 py-3 transition hover:bg-zinc-800/30 active:bg-zinc-800/50"
+                className={`-mx-2 flex min-h-16 items-center gap-3 rounded-xl px-2 py-3 transition duration-700 hover:bg-zinc-800/30 active:bg-zinc-800/50 ${
+                  added === r.id ? "bg-accent/15" : ""
+                }`}
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{r.name}</span>

@@ -126,13 +126,7 @@ export default async function ExercisesPage() {
     <div className="space-y-4">
       <HistoryTabs active="exercises" />
       {error && <p className="text-sm text-amber-400">{error.message}</p>}
-      {rows.length === 0 ? (
-        <p className="card p-6 text-center text-zinc-400">
-          {isVisitor ? "No exercises to show yet." : "Exercises appear here once you log a set in a workout."}
-        </p>
-      ) : (
-        <ExerciseList rows={rows} />
-      )}
+      <ExerciseList rows={rows} canAdd={!isVisitor} empty={isVisitor ? "No exercises to show yet." : "No exercises yet."} />
     </div>
   );
 }
