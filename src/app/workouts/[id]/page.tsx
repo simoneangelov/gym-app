@@ -5,7 +5,10 @@ import { WorkoutView } from "./workout-view";
 export const instant = false;
 
 export default async function WorkoutPage({ params, searchParams }: PageProps<"/workouts/[id]">) {
-  const [{ id }, { from }] = await Promise.all([params, searchParams]);
-  // Opened from Today: back and delete return there instead of to History.
-  return <WorkoutView id={id} fromToday={from === "today"} />;
+  const [{ id }, { from, member }] = await Promise.all([params, searchParams]);
+  // Opened from Today: back and delete return there instead of to History. A visitor goes
+  // back to the member they were looking at.
+  return (
+    <WorkoutView id={id} fromToday={from === "today"} member={typeof member === "string" ? member : undefined} />
+  );
 }

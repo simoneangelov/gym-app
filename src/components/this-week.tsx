@@ -142,6 +142,7 @@ function PlanRow({
   week,
   weekStart,
   open,
+  readOnly,
   onToggle,
   onPlan,
 }: {
@@ -149,6 +150,7 @@ function PlanRow({
   today: string;
   week: string[];
   weekStart: string;
+  readOnly: boolean;
   open: boolean;
   onToggle: () => void;
   onPlan: (plannedOn: string | null | "reset") => void;
@@ -163,7 +165,7 @@ function PlanRow({
       <button
         type="button"
         onClick={onToggle}
-        disabled={!!item.doneOn}
+        disabled={!!item.doneOn || readOnly}
         aria-expanded={open}
         className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left text-sm transition ${
           item.doneOn
@@ -172,7 +174,7 @@ function PlanRow({
               ? "border border-accent/60 bg-accent/10 font-semibold"
               : item.skipped
                 ? "text-zinc-500"
-                : "border border-dashed border-zinc-700 text-zinc-300 hover:border-zinc-500"
+                : `border border-dashed border-zinc-700 text-zinc-300 ${readOnly ? "" : "hover:border-zinc-500"}`
         }`}
       >
         {item.doneOn ? (
@@ -261,9 +263,13 @@ function PickedDay({
   workouts,
   plan,
   onClose,
+  readOnly,
+  workoutQuery,
 }: {
   day: string;
   today: string;
+  readOnly: boolean;
+  workoutQuery: string;
   workouts: { id: string; name: string; ongoing?: boolean }[];
   plan: ReturnType<typeof weekPlan>;
   onClose: () => void;
@@ -301,10 +307,10 @@ function PickedDay({
             </span>
             {/* An ongoing workout lives on Today. */}
             <Link
-              href={w.ongoing ? "/" : `/workouts/${w.id}`}
+              href={w.ongoing && !readOnly ? "/" : `/workouts/${w.id}${workoutQuery}`}
               className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-full border border-zinc-700 pr-2 pl-3 text-xs font-semibold text-zinc-200 transition hover:border-zinc-500 active:scale-95"
             >
-              {w.ongoing ? "Continue" : "See workout"}
+              {w.ongoing && !readOnly ? "Continue" : "See workout"}
               <ChevronDownIcon className="h-4 w-4 -rotate-90" />
             </Link>
           </li>
@@ -314,7 +320,11 @@ function PickedDay({
             <p className="flex items-center gap-2 font-semibold">
               <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-zinc-400" /> {i.name}
             </p>
-            <PlanNote item={i} weekStart={plan.weekStart} />
+            {readOnly ? (
+              i.note && <p className="pl-[18px] text-sm text-zinc-400">{i.note}</p>
+            ) : (
+              <PlanNote item={i} weekStart={plan.weekStart} />
+            )}
           </li>
         ))}
       </ul>
@@ -336,9 +346,15 @@ export function ThisWeek({
   done,
   calendar,
   others,
+  readOnly = false,
+  workoutQuery = "",
 }: {
   types: WorkoutType[];
   changes: PlanChange[];
+  /** A visitor: see the plan and notes, change nothing. */
+  readOnly?: boolean;
+  /** Added to workout links, e.g. "?member=…" for a visitor. */
+  workoutQuery?: string;
   /** Finished split workouts of the last week or so. */
   done: DoneWorkout[];
   /** The calendar's workouts. */
@@ -426,7 +442,8 @@ export function ThisWeek({
                     today={today!}
                     week={weekDays(today!)}
                     weekStart={plan.weekStart}
-                    open={openKey === key}
+                    open={!readOnly && openKey === key}
+                    readOnly={readOnly}
                     onToggle={() => setOpenKey(openKey === key ? null : key)}
                     onPlan={(plannedOn) => onPlan(item, plannedOn)}
                   />
@@ -452,6 +469,8 @@ export function ThisWeek({
               workouts={calendar.filter((w) => w.performed_on === pickedDay)}
               plan={weekPlan(types, shownChanges, done, pickedDay)}
               onClose={() => setPickedDay(null)}
+              readOnly={readOnly}
+              workoutQuery={workoutQuery}
             />
           )
         }

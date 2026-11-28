@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { TodayStart } from "@/components/today-start";
@@ -6,6 +5,7 @@ import { daysAgoISO, localISODate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getPlanChanges, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { VisitorHome } from "./visitor-home";
 import { WorkoutView } from "./workouts/[id]/workout-view";
 
 // Everything here is the signed-in user's own data, read per request, so this route renders
@@ -16,12 +16,16 @@ export const instant = false;
  * Today is about today's workout: with one in progress, this whole tab is that workout;
  * otherwise it's the start screen, or, once you've trained today, a calm "done for today"
  * screen. The bigger picture (calendar, this week's progress, every workout) is on History.
- * Visitors can't train, so they go to History.
+ * Visitors can't train: they get the visitor home instead (visitor-home.tsx).
  */
-export default async function TodayPage() {
+export default async function TodayPage({ searchParams }: PageProps<"/">) {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
-  if (isVisitor) redirect("/history");
+  // Visitors get their own home: pick a member, see their week and workouts.
+  if (isVisitor) {
+    const { member } = await searchParams;
+    return <VisitorHome member={typeof member === "string" ? member : undefined} />;
+  }
 
   const { data: recent } = await supabase
     .from("workouts")

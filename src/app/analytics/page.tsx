@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { AnalyticsView } from "@/components/analytics-view";
 import { SetupNotice } from "@/components/setup-notice";
 import { summarize, type AnalyticsSet, type AnalyticsWorkout } from "@/lib/analytics";
@@ -22,7 +23,9 @@ async function readAll<T>(query: (from: number, to: number) => PromiseLike<{ dat
 
 export default async function AnalyticsPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
-  const { supabase } = await getViewer();
+  const { supabase, isVisitor } = await getViewer();
+  // Visitors only get the visitor home.
+  if (isVisitor) redirect("/");
 
   const [unit, types, workouts, sets] = await Promise.all([
     getWeightUnit(),

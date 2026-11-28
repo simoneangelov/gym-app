@@ -1,4 +1,5 @@
-import { leaveVisitorMode, setShowMembers, setShowTimer, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
+import { redirect } from "next/navigation";
+import { setShowMembers, setShowTimer, setVisibleToVisitors, setWeightUnit, signOut } from "@/app/actions";
 import { SetupNotice } from "@/components/setup-notice";
 import { ThemePicker } from "@/components/theme-picker";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -61,19 +62,8 @@ export default async function SettingsPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { email, isVisitor } = await getViewer();
 
-  if (isVisitor) {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <div className="card space-y-3 p-6 text-center">
-          <p className="text-zinc-400">You&apos;re viewing as a visitor. Sign in to set up your own name and split.</p>
-          <form action={leaveVisitorMode}>
-            <button className="btn-primary w-full">Sign in</button>
-          </form>
-        </div>
-      </div>
-    );
-  }
+  // Visitors only get the visitor home.
+  if (isVisitor) redirect("/");
 
   const { supabase } = await getViewer();
   const [profile, types, { data: bodyWeightRows }] = await Promise.all([

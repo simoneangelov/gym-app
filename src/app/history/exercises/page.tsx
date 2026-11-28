@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { SetupNotice } from "@/components/setup-notice";
 import { HistoryTabs } from "@/components/history-tabs";
 import { distanceUnitFor, formatDistance, formatDuration, fromMeters } from "@/lib/cardio";
@@ -47,6 +48,8 @@ export const instant = false;
 export default async function ExercisesPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
+  // Visitors only get the visitor home.
+  if (isVisitor) redirect("/");
   // In parallel: each is a round trip to Supabase.
   const [unit, { data, error }, { data: bwRows }, { data: cardio }] = await Promise.all([
     getWeightUnit(),

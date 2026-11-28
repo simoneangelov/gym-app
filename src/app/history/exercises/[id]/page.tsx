@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { SetupNotice } from "@/components/setup-notice";
 import { localISODate } from "@/lib/format";
@@ -15,6 +15,8 @@ export default async function ExercisePage({ params }: PageProps<"/history/exerc
   const { id } = await params;
   await connection();
   const { supabase, isVisitor } = await getViewer();
+  // Visitors only get the visitor home.
+  if (isVisitor) redirect("/");
 
   const [unit, { data: exercise }, { data: rows }, { data: bwRows }, { data: cardioRows }] = await Promise.all([
     getWeightUnit(),

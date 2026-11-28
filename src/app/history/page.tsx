@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { deleteWorkout } from "@/app/actions";
 import { TrashIcon } from "@/components/icons";
@@ -32,6 +33,8 @@ export const instant = false;
 export default async function HistoryPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { supabase, isVisitor } = await getViewer();
+  // Visitors only get the visitor home.
+  if (isVisitor) redirect("/");
 
   const since = daysAgoISO(CALENDAR_MONTHS * 31 + 7);
   const until = daysAgoISO(-(CALENDAR_MONTHS_AHEAD * 31 + 7));

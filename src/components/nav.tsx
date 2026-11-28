@@ -37,21 +37,19 @@ function Title({ text, emoji }: { text: string; emoji?: string | null }) {
   );
 }
 
-/** "<Name>'s workouts" for the signed-in user (set in Settings), or for whoever a visitor is viewing. */
+/** "<Name>'s workouts" for the signed-in user (set in Settings); "Lift Log" otherwise. */
 async function HeaderContent() {
   if (!hasSupabaseEnv) return <Title text="Lift Log" />;
   const { userId, isVisitor } = await getViewer();
   if (!userId && !isVisitor) return <Title text="Lift Log" />;
 
-  const { name, emoji } = await getHeaderIdentity();
-  const title = name ? `${name}'s workouts` : isVisitor ? "Shared workouts" : "My workouts";
-
+  // Visitors: just the app's name, a Visitor badge and Sign in; no tabs (their home picks whose
+  // workouts to see).
   if (isVisitor) {
     return (
       <>
-        <Title text={title} emoji={emoji} />
-        <HeaderLinks />
-        <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+        <Title text="Lift Log" />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <span className="rounded-full border border-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-400">
             Visitor
           </span>
@@ -63,6 +61,8 @@ async function HeaderContent() {
     );
   }
 
+  const { name, emoji } = await getHeaderIdentity();
+  const title = name ? `${name}'s workouts` : "My workouts";
   const { theme } = await getProfile();
   return (
     <>
@@ -73,7 +73,7 @@ async function HeaderContent() {
   );
 }
 
-/** Bottom tab bar on phones. Hidden when signed out. */
+/** Bottom tab bar on phones. Hidden when signed out and for visitors. */
 export function TabBar() {
   return (
     <Suspense>
@@ -84,7 +84,8 @@ export function TabBar() {
 
 async function TabBarInner() {
   if (!hasSupabaseEnv) return null;
-  const { userId, isVisitor } = await getViewer();
-  if (!userId && !isVisitor) return null;
+  // Signed-in members only: visitors have a single page.
+  const { userId } = await getViewer();
+  if (!userId) return null;
   return <TabBarLinks />;
 }

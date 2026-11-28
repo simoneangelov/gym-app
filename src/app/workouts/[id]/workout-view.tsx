@@ -50,9 +50,12 @@ export async function WorkoutView({
   id,
   onToday = false,
   fromToday = false,
+  member,
 }: {
   id: string;
   onToday?: boolean;
+  /** A visitor's member (user id), for the back link to the visitor home. */
+  member?: string;
   /** Opened from the Today tab: the back link and delete go back to Today, not History. */
   fromToday?: boolean;
 }) {
@@ -180,6 +183,12 @@ export async function WorkoutView({
   // Logging (add sets and exercises, edit or remove them) only while it's live; a finished
   // workout is for looking back at, with "Continue workout" to reopen it.
   const canEdit = !isVisitor && live;
+  // Where the back link goes: Today, History, or (a visitor) the member on the visitor home.
+  const back = isVisitor
+    ? { href: member ? `/?member=${member}` : "/", label: "Back" }
+    : fromToday
+      ? { href: "/", label: "Today" }
+      : { href: "/history", label: "History" };
 
   // "＋ Add exercise": a dashed box under the last exercise card, like a superset's Add set.
   const addExercise = !canEdit ? null : (
@@ -195,7 +204,7 @@ export async function WorkoutView({
       startedAt={workout.created_at}
       notes={workout.notes}
       showTimer={showTimer}
-      backHref={onToday ? undefined : fromToday ? "/" : "/history"}
+      backHref={onToday ? undefined : back.href}
     />
   );
 
@@ -535,10 +544,10 @@ export async function WorkoutView({
         // Back to History (or Today); for your own finished workout, continue, edit and delete on the right.
         <div className="flex items-center justify-between">
           <Link
-            href={fromToday ? "/" : "/history"}
+            href={back.href}
             className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
           >
-            <ChevronLeftIcon className="h-5 w-5" /> {fromToday ? "Today" : "History"}
+            <ChevronLeftIcon className="h-5 w-5" /> {back.label}
           </Link>
           {!isVisitor && (
             <div className="-mr-2 flex items-center text-zinc-400">
