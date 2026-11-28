@@ -68,13 +68,13 @@ export default async function CommentsPage() {
             key={c.id}
             className={`card space-y-2 p-4 ${c.seen_at ? "" : "border-accent/50 bg-accent/8"}`}
           >
-            <div className="flex items-start justify-between gap-3">
-              <p className="flex min-w-0 items-center gap-2 text-sm">
+            {/* The date (with a dot when it's new) and delete. */}
+            <div className="flex items-center justify-between gap-3">
+              <p className="flex items-center gap-2 text-sm text-zinc-500">
                 {!c.seen_at && <span aria-label="New" className="h-2 w-2 shrink-0 rounded-full bg-accent" />}
-                <span className="truncate font-semibold">{c.author_name ?? "A visitor"}</span>
-                <span className="shrink-0 text-zinc-500">{formatDate(c.created_at.slice(0, 10))}</span>
+                {formatDate(c.created_at.slice(0, 10))}
               </p>
-              <form action={deleteComment} className="-mt-2 -mr-2">
+              <form action={deleteComment} className="-my-2 -mr-2">
                 <input type="hidden" name="id" value={c.id} />
                 <SubmitButton
                   className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:bg-zinc-800 hover:text-red-400"
@@ -85,28 +85,33 @@ export default async function CommentsPage() {
                 </SubmitButton>
               </form>
             </div>
+            {/* The message, signed with the visitor's name when they gave one. */}
             <p className="whitespace-pre-wrap text-base">{c.body}</p>
-            <div className="flex items-center justify-between gap-3">
-              {c.workouts && c.workout_id ? (
-                <Link
-                  href={`/workouts/${c.workout_id}`}
-                  className="inline-flex min-h-9 items-center gap-0.5 text-xs font-semibold text-zinc-400 hover:text-zinc-100"
-                >
-                  On {c.workouts.name} · {formatDate(c.workouts.performed_on)}
-                  <ChevronDownIcon className="h-4 w-4 -rotate-90" />
-                </Link>
-              ) : (
-                <span className="text-xs text-zinc-500">On your page</span>
-              )}
-              {!c.seen_at && (
-                <form action={markCommentsSeen}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <SubmitButton className="min-h-9 rounded-full border border-zinc-700 px-3 text-xs font-semibold hover:border-zinc-500">
-                    Mark as seen
-                  </SubmitButton>
-                </form>
-              )}
-            </div>
+            {c.author_name && <p className="text-sm text-zinc-400">— {c.author_name}</p>}
+            {/* The workout it's on (if any) and Mark as seen (while new). */}
+            {(c.workout_id || !c.seen_at) && (
+              <div className="flex items-center justify-between gap-3">
+                {c.workouts && c.workout_id ? (
+                  <Link
+                    href={`/workouts/${c.workout_id}`}
+                    className="inline-flex min-h-9 items-center gap-0.5 text-xs font-semibold text-zinc-400 hover:text-zinc-100"
+                  >
+                    {c.workouts.name} · {formatDate(c.workouts.performed_on)}
+                    <ChevronDownIcon className="h-4 w-4 -rotate-90" />
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                {!c.seen_at && (
+                  <form action={markCommentsSeen}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <SubmitButton className="min-h-9 rounded-full border border-zinc-700 px-3 text-xs font-semibold hover:border-zinc-500">
+                      Mark as seen
+                    </SubmitButton>
+                  </form>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>
