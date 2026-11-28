@@ -172,11 +172,8 @@ export function TodayStart({
   doneThisWeek,
   changes,
   serverToday,
-  templates,
 }: {
   types: WorkoutType[];
-  /** Each split workout's template exercise names, for the Up next card. */
-  templates: Record<string, string[]>;
   /** Recently finished workouts; the ones dated today count as done. */
   recent: Recent[];
   /** Finished split workouts of the last week or so, for "Done Tuesday" on the choices. */
@@ -200,7 +197,11 @@ export function TodayStart({
       ? {
           typeId: up.item.typeId,
           eyebrow:
-            up.reason === "today" ? "Today" : up.reason === "missed" ? `Missed ${weekdayOf(up.item.plannedOn!)}` : "Up next",
+            up.reason === "today"
+              ? "Today's workout"
+              : up.reason === "missed"
+                ? `Missed ${weekdayOf(up.item.plannedOn!)}`
+                : "Up next",
         }
       : null;
   // When each of the others is planned this week, for their rows.
@@ -213,11 +214,10 @@ export function TodayStart({
 
   const start = (
     <StartWorkoutForm
-      title={done.length ? "Start another" : up?.reason === "today" ? "Today's workout" : HYPE[dayNumber(today) % HYPE.length]}
+      title={done.length ? "Start another" : HYPE[dayNumber(today) % HYPE.length]}
       types={types}
       done={doneThisWeek}
       today={today}
-      templates={templates}
       featured={done.length ? null : featured}
       notes={notes}
     />

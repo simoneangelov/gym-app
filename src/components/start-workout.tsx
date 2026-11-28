@@ -61,19 +61,13 @@ function TypeButton({
   );
 }
 
-/** "Leg press · Front squat · Hip thrust · +2 more" from a template's exercise names. */
-function preview(names: string[]) {
-  const shown = names.slice(0, 3).join(" · ");
-  return names.length > 3 ? `${shown} · +${names.length - 3} more` : shown;
-}
-
 /**
  * The big accent card for the workout to do now (today's planned one, a missed one, or the
- * next one in your split), in the live banner's style: why it's up ("Today", "Missed
- * Thursday", "Up next"), its name, the exercises its template starts with, and a play
- * button. The whole card starts it.
+ * next one in your split): why it's up ("Today", "Missed Thursday", "Up next"), its name,
+ * and a Start button. It's still: no pulsing dot or moving sheen, which mean "live" in this
+ * app. The whole card starts it.
  */
-function UpNextButton({ type, exercises, eyebrow }: { type: WorkoutType; exercises: string[]; eyebrow: string }) {
+function UpNextButton({ type, eyebrow }: { type: WorkoutType; eyebrow: string }) {
   const { pending, data } = useFormStatus();
   const mine = pending && data?.get("workout_type_id") === type.id;
   return (
@@ -83,30 +77,29 @@ function UpNextButton({ type, exercises, eyebrow }: { type: WorkoutType; exercis
       disabled={pending}
       className="relative block w-full overflow-hidden rounded-3xl bg-accent p-5 text-left text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)] transition active:scale-[0.98] disabled:opacity-80"
     >
-      <Glow />
+      <Glow sheen={false} />
       {/* Barbie theme: a faint monogram sticker, like the live banner's. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={96} sparkle={false} />
       </span>
-      <span className="relative flex items-end justify-between gap-4">
+      <span className="relative flex items-center justify-between gap-4">
         <span className="min-w-0">
-          <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] opacity-80">
-            <span className="h-2 w-2 rounded-full bg-zinc-950 motion-safe:animate-pulse" /> {eyebrow}
+          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] opacity-75">
+            <CalendarIcon className="h-3.5 w-3.5" /> {eyebrow}
           </span>
           <span className="mt-2 block text-3xl leading-none font-black tracking-tight break-words">{type.name}</span>
-          {exercises.length > 0 && (
-            <span className="mt-2.5 block text-sm font-medium opacity-80">{preview(exercises)}</span>
-          )}
         </span>
+        {/* Start: a pill with the play icon, so it reads as "not started yet". */}
         <span
           aria-hidden
-          className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-zinc-950 text-accent shadow-lg"
+          className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-zinc-950 pr-5 pl-4 text-sm font-bold text-accent shadow-lg"
         >
           {mine ? (
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           ) : (
-            <PlayIcon className="ml-0.5 h-6 w-6" />
+            <PlayIcon className="h-4 w-4" />
           )}
+          {mine ? "Starting" : "Start"}
         </span>
       </span>
       <span className="sr-only">{mine ? "Starting…" : `Start ${type.name}`}</span>
@@ -162,7 +155,6 @@ export function StartWorkoutForm({
   types,
   done = [],
   today = null,
-  templates = {},
   featured,
   notes = {},
 }: {
@@ -176,8 +168,6 @@ export function StartWorkoutForm({
   /** The heading, e.g. "Let's get after it."; the date sits right under it. */
   title: string;
   types: WorkoutType[];
-  /** Each split workout's template exercise names, in order, for the Up next card. */
-  templates?: Record<string, string[]>;
   /** Finished workouts of the split in the last week or so, to mark what's done this week. */
   done?: { typeId: string; date: string }[];
   /** The viewer's date (YYYY-MM-DD); null until the browser knows it. */
@@ -204,9 +194,7 @@ export function StartWorkoutForm({
         <DateField />
       </div>
 
-      {upNext && (
-        <UpNextButton type={upNext} exercises={templates[upNext.id] ?? []} eyebrow={featured?.eyebrow ?? "Up next"} />
-      )}
+      {upNext && <UpNextButton type={upNext} eyebrow={featured?.eyebrow ?? "Up next"} />}
 
       {types.length > 0 && (
         <div className="grid gap-2">
