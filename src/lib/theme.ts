@@ -1,4 +1,4 @@
-export const THEMES = ["dark", "light", "pink"] as const;
+export const THEMES = ["dark", "light", "pink", "christmas"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const DEFAULT_THEME: Theme = "dark";
@@ -9,7 +9,8 @@ export const THEME_COOKIE = "theme";
 export const THEME_LABELS: Record<Theme, string> = {
   dark: "Dark",
   light: "Light",
-  pink: "Pink",
+  pink: "Barbie",
+  christmas: "Christmas",
 };
 
 /** Page background per theme; also used for the browser's theme-color. */
@@ -17,6 +18,7 @@ export const THEME_BG: Record<Theme, string> = {
   dark: "#0b0b0c",
   light: "#f4f4f5",
   pink: "#ffe3f1",
+  christmas: "#0b2016",
 };
 
 export function isTheme(v: unknown): v is Theme {

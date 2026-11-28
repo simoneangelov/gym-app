@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { SetupNotice } from "@/components/setup-notice";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { viewAsVisitor } from "@/app/actions";
 import { requireUser } from "@/lib/supabase/server";
 import { LoginForm } from "./login-form";
 
@@ -13,10 +14,21 @@ export default async function LoginPage() {
   if (userId) redirect("/");
 
   return (
-    <div className="mx-auto max-w-sm pt-10">
-      <h1 className="text-3xl font-bold tracking-tight">Track every rep.</h1>
-      <p className="mt-2 text-zinc-400">Log workouts, sets and weights — see your progress over time.</p>
-      <LoginForm />
+    // Centered on the screen: one card with sign-in and, under an "or", the visitor option.
+    // Sign-ups are closed in Supabase; new members join by emailed invite.
+    <div className="mx-auto flex min-h-[calc(100dvh-10rem)] max-w-sm flex-col justify-center gap-4 py-6">
+      <div className="card space-y-5 p-5">
+        <LoginForm />
+        <div className="flex items-center gap-3 text-xs font-medium text-zinc-500" aria-hidden>
+          <span className="h-px flex-1 bg-zinc-800" />
+          or
+          <span className="h-px flex-1 bg-zinc-800" />
+        </div>
+        <form action={viewAsVisitor}>
+          <button className="btn-ghost h-12 w-full">View as a visitor</button>
+        </form>
+      </div>
+      <p className="text-center text-xs text-zinc-500">Invite-only. Ask the owner for an invite.</p>
     </div>
   );
 }

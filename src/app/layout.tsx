@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Lobster } from "next/font/google";
+import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, TabBar } from "@/components/nav";
+import { Charms } from "@/components/charms";
+import { MonogramPattern } from "@/components/monogram-pattern";
+import { Snow } from "@/components/snow";
 import { DEFAULT_THEME, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Script for the Barbie theme's monogram (an original mark, not a brand logo).
+const script = Lobster({ variable: "--font-lobster", weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Lift Log",
@@ -32,17 +38,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme={DEFAULT_THEME}
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full font-sans">
+        <AuthLinkHandler />
         <Nav />
         <main className="mx-auto w-full max-w-xl px-safe pt-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.5rem)] sm:pb-24">
           {children}
         </main>
         <TabBar />
+        <Snow />
+        <MonogramPattern />
+        <Charms />
       </body>
     </html>
   );

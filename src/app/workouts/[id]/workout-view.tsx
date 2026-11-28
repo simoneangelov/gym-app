@@ -1,0 +1,624 @@
+import { SetupNotice } from "@/components/setup-notice";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { deleteWorkout, resumeWorkout } from "@/app/actions";
+import { EditWorkoutDialog } from "@/components/edit-workout-dialog";
+import { AddExerciseButton } from "@/components/add-exercise-button";
+import { CommentBox } from "@/components/comment-box";
+import { AddSetButton } from "@/components/add-set-button";
+import { CardioLog, type CardioEntry } from "@/components/cardio";
+import { CollapsibleCard } from "@/components/collapsible-card";
+import { SetRow } from "@/components/set-row";
+import { ChevronLeftIcon, ReopenIcon, TrashIcon } from "@/components/icons";
+import { ExerciseMenu } from "@/components/exercise-menu";
+import { Removable } from "@/components/removable";
+import { supersetColor } from "@/components/superset-colors";
+import { SupersetMenu } from "@/components/superset-menu";
+import { FinishBar, LiveHero } from "@/components/live-cards";
+import { SubmitButton } from "@/components/submit-button";
+import { isOngoing } from "@/lib/live";
+import { formatDate, formatWeight } from "@/lib/format";
+import { getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
+import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges, setRounds } from "@/lib/sets";
+import { toUnit } from "@/lib/units";
+import { distanceUnitFor } from "@/lib/cardio";
+
+type SetRow = {
+  id: string;
+  created_at: string;
+  set_type?: string | null;
+  reps: number;
+  weight: number;
+  exercise_id: string;
+  exercises: { name: string; equipment?: string | null; description?: string | null } | null;
+};
+
+type PrevRow = {
+  exercise_id: string;
+  workout_id: string;
+  reps: number;
+  weight: number;
+  workouts: { performed_on: string } | null;
+};
+
+/**
+ * One workout: the live banner and logging tools while it's in progress, or its summary
+ * once finished. Shown at /workouts/[id], and as the whole Today tab ("/") while a workout
+ * is in progress there (`onToday`, which drops the back link).
+ */
+export async function WorkoutView({
+  id,
+  onToday = false,
+  fromToday = false,
+  member,
+}: {
+  id: string;
+  onToday?: boolean;
+  /** A visitor's member (user id), for the back link to the visitor home. */
+  member?: string;
+  /** Opened from the Today tab: the back link and delete go back to Today, not History. */
+  fromToday?: boolean;
+}) {
+  if (!hasSupabaseEnv) return <SetupNotice />;
+  const { supabase, isVisitor } = await getViewer();
+
+  const [
+    unit,
+    { data: workout },
+    { data: sets },
+    { data: allExercises },
+    { data: recentSets },
+    { data: supersetRows },
+    { data: added },
+    { data: cardioRows },
+  ] = await Promise.all([
+    getWeightUnit(),
+    // "*" rather than named columns, so the page still works before finished_at exists.
+    supabase.from("workouts").select("*").eq("id", id).maybeSingle(),
+    supabase
+      .from("workout_sets")
+      // "*" so this keeps working whether or not set_type exists yet.
+      .select("*, exercises(*)")
+      .eq("workout_id", id)
+      .order("created_at")
+      .returns<SetRow[]>(),
+    // For the add-exercise picker: every exercise, plus recent sets to sort by last use.
+    supabase.from("exercises").select("*").order("name"),
+    supabase
+      .from("workout_sets")
+      .select("created_at, exercise_id")
+      .order("created_at", { ascending: false })
+      .limit(300)
+      .returns<{ exercise_id: string }[]>(),
+    supabase.from("superset_members").select("exercise_id, superset_id").eq("workout_id", id),
+    // Exercises added to the workout by name, which may not have any sets yet.
+    supabase
+      .from("workout_exercises")
+      .select("exercise_id, created_at, exercises(*)")
+      .eq("workout_id", id)
+      .returns<{ exercise_id: string; created_at: string; exercises: { name: string; equipment?: string | null; description?: string | null } | null }[]>(),
+    // Cardio entries (runs, rides…); none until the table exists.
+    supabase
+      .from("cardio_entries")
+      .select("*, exercises(*)")
+      .eq("workout_id", id)
+      .order("created_at")
+      .returns<
+        (CardioEntry & {
+          exercise_id: string;
+          created_at: string;
+          exercises: { name: string; equipment?: string | null; description?: string | null } | null;
+        })[]
+      >(),
+  ]);
+  if (!workout) notFound();
+
+  // Which superset (if any) each exercise of this workout is in.
+  const supersetOf = new Map((supersetRows ?? []).map((r) => [r.exercise_id as string, r.superset_id as string]));
+
+  // Exercises for the picker, most recently used first, then the rest alphabetically.
+  const byId = new Map(
+    (allExercises ?? []).map((e) => [e.id as string, { id: e.id as string, name: e.name as string, equipment: (e.equipment ?? null) as string | null }]),
+  );
+  const exerciseChoices = [
+    ...new Set([...(recentSets ?? []).map((r) => r.exercise_id), ...byId.keys()]),
+  ].flatMap((id) => byId.get(id) ?? []);
+
+  // One card per exercise, in the order each was added or first logged. Exercises added by
+  // name start with no sets.
+  const events = [
+    ...(added ?? []).map((a) => ({ at: a.created_at, exerciseId: a.exercise_id, ex: a.exercises, set: null, cardio: null })),
+    ...(sets ?? []).map((s) => ({ at: s.created_at, exerciseId: s.exercise_id, ex: s.exercises, set: s, cardio: null })),
+    ...(cardioRows ?? []).map((c) => ({ at: c.created_at, exerciseId: c.exercise_id, ex: c.exercises, set: null, cardio: c })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const blocks = new Map<
+    string,
+    { name: string; equipment: string | null; description: string | null; sets: SetRow[]; cardio: CardioEntry[] }
+  >();
+  for (const e of events) {
+    const b = blocks.get(e.exerciseId) ?? {
+      name: e.ex?.name ?? "Exercise",
+      equipment: e.ex?.equipment ?? null,
+      description: e.ex?.description ?? null,
+      sets: [],
+      cardio: [],
+    };
+    if (e.set) b.sets.push(e.set);
+    if (e.cardio) b.cardio.push(e.cardio);
+    blocks.set(e.exerciseId, b);
+  }
+
+  // "Last time" for each exercise: the most recent earlier workout that had it.
+  const lastTime = new Map<string, { date: string; sets: PrevRow[] }>();
+  if (blocks.size) {
+    const { data: prev } = await supabase
+      .from("workout_sets")
+      .select("exercise_id, workout_id, reps, weight, workouts!inner(performed_on)")
+      .in("exercise_id", [...blocks.keys()])
+      .neq("workout_id", id)
+      .lte("workouts.performed_on", workout.performed_on)
+      .order("created_at", { ascending: false })
+      .limit(500)
+      .returns<PrevRow[]>();
+    const latestWorkout = new Map<string, { wid: string; date: string }>();
+    for (const p of prev ?? []) {
+      const date = p.workouts?.performed_on ?? "";
+      const cur = latestWorkout.get(p.exercise_id);
+      if (!cur || date > cur.date) latestWorkout.set(p.exercise_id, { wid: p.workout_id, date });
+    }
+    for (const [exId, { wid, date }] of latestWorkout) {
+      lastTime.set(exId, {
+        date,
+        sets: (prev ?? []).filter((p) => p.exercise_id === exId && p.workout_id === wid).reverse(),
+      });
+    }
+  }
+
+  const totalSets = sets?.length ?? 0;
+  const volume = (sets ?? []).reduce((v, s) => v + toUnit(s.weight, unit) * s.reps, 0);
+
+  // Started and not finished yet: the page switches to its "live" look.
+  const live = isOngoing(workout);
+  const { showTimer } = await getProfile();
+  // Logging (add sets and exercises, edit or remove them) only while it's live; a finished
+  // workout is for looking back at, with "Continue workout" to reopen it.
+  const canEdit = !isVisitor && live;
+  // A visitor's comment box says whose workout it is.
+  let visitorMemberName: string | null = null;
+  if (isVisitor) {
+    const { data: owner } = await supabase.from("profiles").select("*").eq("user_id", workout.user_id).maybeSingle();
+    visitorMemberName = typeof owner?.display_name === "string" && owner.display_name.trim() ? owner.display_name.trim() : null;
+  }
+  // Where the back link goes: Today, History, or (a visitor) the member on the visitor home.
+  const back = isVisitor
+    ? { href: member ? `/?member=${member}` : "/", label: "Back" }
+    : fromToday
+      ? { href: "/", label: "Today" }
+      : { href: "/history", label: "History" };
+
+  // "＋ Add exercise": a dashed box under the last exercise card, like a superset's Add set.
+  const addExercise = !canEdit ? null : (
+    <AddExerciseButton workoutId={workout.id} exercises={exerciseChoices} outlined />
+  );
+
+  const liveHero = (
+    <LiveHero
+      id={workout.id}
+      editable={!isVisitor}
+      name={workout.name}
+      date={workout.performed_on}
+      startedAt={workout.created_at}
+      notes={workout.notes}
+      showTimer={showTimer}
+      backHref={onToday ? undefined : back.href}
+    />
+  );
+
+  const heading = (
+    <div className="min-w-0">
+      <h1 className="text-2xl font-bold tracking-tight break-words">{workout.name}</h1>
+      <p className="text-sm text-zinc-500">
+        {formatDate(workout.performed_on)}
+        {/* Counts are for you; visitors just get the date. */}
+        {!isVisitor && <> · {totalSets} set{totalSets === 1 ? "" : "s"} · {formatWeight(Math.round(volume))} {unit} volume</>}
+      </p>
+      {workout.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-400">{workout.notes}</p>}
+    </div>
+  );
+
+  // Cards in order, with supersets kept together. During a live workout one of them (the
+  // exercise you're on, or the whole superset you're alternating) is "current": open and
+  // highlighted. It's the last one you've logged anything in, or added yourself during the
+  // workout. Exercises the workout started with from its template don't count until you log
+  // in them, so a template workout starts on its first exercise. Done ones above it fold and
+  // step back; the template's upcoming ones below it stay folded but look normal.
+  const runs = groupSupersets([...blocks.keys()], supersetOf);
+  const started = Date.parse(workout.created_at);
+  const fromTemplate = new Set(
+    (added ?? []).filter((a) => Date.parse(a.created_at) - started < 15_000).map((a) => a.exercise_id),
+  );
+  const logged = (exId: string) => {
+    const b = blocks.get(exId)!;
+    return b.sets.length > 0 || b.cardio.length > 0;
+  };
+  const active = runs.map((r) => r.ids.some((exId) => logged(exId) || !fromTemplate.has(exId)));
+  const currentIndex = Math.max(0, active.lastIndexOf(true));
+  const current = new Set(live ? (runs[currentIndex]?.ids ?? []) : []);
+  /** "current", "done" (logged in, not current) or "upcoming" (nothing logged yet). */
+  const stateOf = (exId: string) =>
+    current.has(exId) ? "current" : logged(exId) ? "done" : "upcoming";
+
+  // Styled after the live banner. The current card stands out; done ones step back.
+  const cardClass = (state: "current" | "done" | "upcoming") =>
+    `rounded-2xl border p-4 transition-colors ${
+      state === "current"
+        ? "border-accent bg-zinc-900 shadow-[0_14px_34px_-14px_var(--color-accent)]"
+        : live && state === "done"
+          ? "border-zinc-800/60 bg-zinc-900/40 opacity-75"
+          : "border-zinc-800/80 bg-zinc-900"
+    }`;
+
+  const equipmentPill = (equipment: string | null) =>
+    isEquipment(equipment) && (
+      <span className="shrink-0 rounded-full bg-(--pill-bg) px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)">
+        {EQUIPMENT_LABELS[equipment]}
+      </span>
+    );
+
+  const menuFor = (exId: string) => {
+    const block = blocks.get(exId)!;
+    return (
+      canEdit && (
+        <ExerciseMenu
+          workoutId={workout.id}
+          exerciseId={exId}
+          exerciseName={block.name}
+          equipment={block.equipment}
+          description={block.description}
+          setCount={block.sets.length}
+          inSuperset={supersetOf.has(exId)}
+          inWorkout={[...blocks]
+            .filter(([id]) => id !== exId)
+            .map(([id, b]) => ({
+              id,
+              name: b.name,
+              equipment: b.equipment,
+              sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
+            }))}
+          library={exerciseChoices}
+        />
+      )
+    );
+  };
+
+  // Faded hints for a new set: the last set here, or for a fresh exercise the last set from last time.
+  const hintsFor = (exId: string) => {
+    const block = blocks.get(exId)!;
+    const from = block.sets.at(-1) ?? lastTime.get(exId)?.sets.at(-1);
+    return {
+      hintReps: from?.reps,
+      hintWeight: from ? Number(formatWeight(toUnit(from.weight, unit))) : undefined,
+    };
+  };
+
+  const renderCard = (exId: string) => {
+    const block = blocks.get(exId)!;
+    const badges = setBadges(block.sets.map((x) => x.set_type));
+    const prev = lastTime.get(exId);
+    return (
+      <Removable key={exId}>
+      <CollapsibleCard
+        className={cardClass(stateOf(exId))}
+        title={
+          // Equipment pill first, then the name, on one row.
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {equipmentPill(block.equipment)}
+            <span className="min-w-0 text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
+          </span>
+        }
+        subtitle={block.description && <p className="mt-1 text-sm text-zinc-500">{block.description}</p>}
+        current={live ? current.has(exId) : undefined}
+        actions={menuFor(exId)}
+      >
+        {block.equipment === "cardio" ? (
+          // Cardio (runs, rides…): entries with time, distance, effort and notes, not sets.
+          <CardioLog
+            workoutId={workout.id}
+            exerciseId={exId}
+            exerciseName={block.name}
+            unit={distanceUnitFor(unit)}
+            entries={block.cardio}
+            readOnly={!canEdit}
+          />
+        ) : (
+        <>
+        {/* "Last time" helps while you log; visitors just see this workout. */}
+        {prev && !isVisitor && (
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Last time ({formatDate(prev.date)}):{" "}
+            <span className="tabular-nums text-zinc-400">
+              {prev.sets.map((s) => `${formatWeight(toUnit(s.weight, unit))}×${s.reps}`).join(", ")}
+            </span>
+          </p>
+        )}
+        <ol className="mt-3 space-y-1">
+          {block.sets.map((s, i) => (
+            <Removable key={s.id}>
+            <SetRow
+              id={s.id}
+              workoutId={workout.id}
+              exercise={block.name}
+              exerciseId={exId}
+              badge={badges[i]}
+              setType={s.set_type}
+              reps={s.reps}
+              weight={toUnit(s.weight, unit)}
+              unit={unit}
+              readOnly={!canEdit}
+              bodyweight={block.equipment === "bodyweight"}
+            />
+            </Removable>
+          ))}
+        </ol>
+        {canEdit && (
+          <div className="mt-3">
+            <AddSetButton
+              // A fresh button after each new set, so its hints update and it starts closed.
+              key={block.sets.length}
+              outlined
+              workoutId={workout.id}
+              unit={unit}
+              exercise={block.name}
+              exerciseId={exId}
+              {...hintsFor(exId)}
+              ghostBadge={String(badges.filter((b) => /^\d+$/.test(b)).length + 1)}
+            />
+          </div>
+        )}
+        </>
+        )}
+      </CollapsibleCard>
+      </Removable>
+    );
+  };
+
+  /**
+   * A superset (2), triset (3) or giant set (4+) as one card. Each exercise has a color: a
+   * tinted strip behind each of its sets, with its name at the end of the row. Each set lists
+   * one strip per exercise, always in the same order. An exercise that's behind gets
+   * an "＋ Add" slot (dashed, in its color) in the round its next set will fill.
+   */
+  const renderSuperset = (run: { group: string; ids: string[] }) => {
+    const per = run.ids.map((id) => ({ id, block: blocks.get(id)!, rounds: setRounds(blocks.get(id)!.sets) }));
+    const count = Math.max(0, ...per.map((p) => p.rounds.length));
+    const complete = per.every((p) => p.rounds.length === count);
+    const isCurrent = current.has(run.ids[0]);
+    const label = run.ids.length === 2 ? "Superset" : run.ids.length === 3 ? "Triset" : `Giant set · ${run.ids.length}`;
+
+    return (
+      <CollapsibleCard
+        key={run.group}
+        className={cardClass(isCurrent ? "current" : run.ids.some(logged) ? "done" : "upcoming")}
+        title={<span className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{label}</span>}
+        actions={
+          canEdit && (
+            <SupersetMenu
+              workoutId={workout.id}
+              members={per.map((p) => ({
+                id: p.id,
+                name: p.block.name,
+                equipment: p.block.equipment,
+                description: p.block.description,
+                setCount: p.block.sets.length,
+              }))}
+              inWorkout={[...blocks]
+                .filter(([id]) => id !== run.ids[0])
+                .map(([id, b]) => ({
+                  id,
+                  name: b.name,
+                  equipment: b.equipment,
+                  sameSuperset: supersetOf.get(id) === run.group,
+                }))}
+              library={exerciseChoices}
+            />
+          )
+        }
+        // Folded, the card still says which exercises it holds.
+        collapsedSubtitle={
+          <p className="mt-1 truncate text-sm font-semibold text-zinc-400">
+            {per.map((p) => p.block.name).join(" · ")}
+          </p>
+        }
+        current={live ? isCurrent : undefined}
+      >
+        <ol className="mt-4 space-y-4">
+          {Array.from({ length: count }, (_, r) => (
+            <li key={r}>
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">Set {r + 1}</p>
+              <ul className="space-y-1">
+                {per.map((p, i) => {
+                  const round = p.rounds[r];
+                  const color = supersetColor(i);
+                  if (round)
+                    return (
+                      // This exercise's set (and any drop sets after it) on its color.
+                      <li
+                        key={p.id}
+                        className={`rounded-lg border-l-[3px] px-2 ${color.row}`}
+                        style={color.vars}
+                        aria-label={p.block.name}
+                      >
+                        <ul>
+                          {round.map(({ set, badge }) => (
+                            <Removable key={set.id}>
+                              <SetRow
+                                id={set.id}
+                                workoutId={workout.id}
+                                exercise={p.block.name}
+                                exerciseId={p.id}
+                                badge={badge}
+                                setType={set.set_type}
+                                reps={set.reps}
+                                weight={toUnit(set.weight, unit)}
+                                unit={unit}
+                                readOnly={!canEdit}
+                                // The set number is the round; only drop sets keep their "D".
+                                tag={set.set_type === "drop" ? undefined : null}
+                                bodyweight={p.block.equipment === "bodyweight"}
+                                note={
+                                  <>
+                                    {isEquipment(p.block.equipment) && (
+                                      <span className="shrink-0 rounded-full bg-current/10 px-2 py-1 text-[11px] leading-none font-bold uppercase tracking-[0.12em]">
+                                        {EQUIPMENT_LABELS[p.block.equipment]}
+                                      </span>
+                                    )}
+                                    <span className="truncate">{p.block.name}</span>
+                                  </>
+                                }
+                              />
+                            </Removable>
+                          ))}
+                        </ul>
+                      </li>
+                    );
+                  if (!canEdit || r !== p.rounds.length) return null;
+                  return (
+                    <li
+                      key={`${p.id}-add`}
+                      className={`rounded-lg border border-dashed px-2 ${color.slot}`}
+                      style={color.vars}
+                    >
+                      <AddSetButton
+                        key={p.block.sets.length}
+                        compact
+                        workoutId={workout.id}
+                        unit={unit}
+                        exercise={p.block.name}
+                        exerciseId={p.id}
+                        {...hintsFor(p.id)}
+                        label="Add"
+                        // Equipment and name at the end, like the logged rows.
+                        trailing={
+                          <>
+                            {isEquipment(p.block.equipment) && (
+                              <span className="shrink-0 rounded-full bg-current/10 px-2 py-1 text-[11px] leading-none font-bold uppercase tracking-[0.12em]">
+                                {EQUIPMENT_LABELS[p.block.equipment]}
+                              </span>
+                            )}
+                            <span className="truncate">{p.block.name}</span>
+                          </>
+                        }
+                        tone="text-current"
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ol>
+        {/* Every exercise has a set in the latest round: start the next one with the first exercise. */}
+        {canEdit && complete && (
+          <div className="mt-4">
+            <AddSetButton
+              key={count}
+              outlined
+              workoutId={workout.id}
+              unit={unit}
+              exercise={per[0].block.name}
+              exerciseId={per[0].id}
+              {...hintsFor(per[0].id)}
+            />
+          </div>
+        )}
+      </CollapsibleCard>
+    );
+  };
+
+  return (
+    // Live: at least a screen tall (above the tab bar), so Finish workout sits at the bottom.
+    <div
+      className={`space-y-4 ${
+        live ? "flex min-h-[calc(100dvh-2.5rem-var(--tabbar-h)-env(safe-area-inset-bottom))] flex-col sm:min-h-0" : ""
+      }`}
+    >
+      {live && (
+        // A wash of the accent color down the page while the workout is live.
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[70vh] bg-[radial-gradient(ellipse_at_top,var(--color-accent),transparent_70%)] opacity-25"
+        />
+      )}
+      {!live && (
+        // Back to History (or Today); for your own finished workout, continue, edit and delete on the right.
+        <div className="flex items-center justify-between">
+          <Link
+            href={back.href}
+            className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl pr-3 pl-1 text-sm text-zinc-400 hover:text-zinc-200 active:bg-zinc-900"
+          >
+            <ChevronLeftIcon className="h-5 w-5" /> {back.label}
+          </Link>
+          {!isVisitor && (
+            <div className="-mr-2 flex items-center text-zinc-400">
+              {/* Reopen it: live again, to add exercises and sets. */}
+              <form action={resumeWorkout}>
+                <input type="hidden" name="id" value={workout.id} />
+                <SubmitButton
+                  className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-zinc-800 hover:text-accent active:scale-95"
+                  confirmText={`Continue ${workout.name}? It goes back to being your live workout on Today.`}
+                  confirmLabel="Yes, continue"
+                  confirmTone="accent"
+                  aria-label="Continue workout"
+                >
+                  <ReopenIcon className="h-[18px] w-[18px]" />
+                </SubmitButton>
+              </form>
+              <EditWorkoutDialog
+                id={workout.id}
+                name={workout.name}
+                date={workout.performed_on}
+                notes={workout.notes ?? null}
+                className="hover:bg-zinc-800 hover:text-zinc-100"
+              />
+              <form action={deleteWorkout}>
+                <input type="hidden" name="id" value={workout.id} />
+                {fromToday && <input type="hidden" name="return_to" value="/" />}
+                <SubmitButton
+                  className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-zinc-800 hover:text-red-400 active:scale-95"
+                  confirmText={`Delete ${workout.name} and everything logged in it?`}
+                  aria-label="Delete workout"
+                >
+                  <TrashIcon className="h-[18px] w-[18px]" />
+                </SubmitButton>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Visitors: a comment box for the member, at the very top. */}
+      {isVisitor && <CommentBox member={workout.user_id} workout={workout.id} memberName={visitorMemberName ?? "them"} />}
+
+      {live ? liveHero : heading}
+
+      {isVisitor && blocks.size === 0 && (
+        <p className="card p-6 text-center text-zinc-400">No sets logged in this workout.</p>
+      )}
+
+      {runs.map((run) =>
+        run.group ? (
+          renderSuperset({ group: run.group, ids: run.ids })
+        ) : (
+          renderCard(run.ids[0])
+        ),
+      )}
+
+      {addExercise}
+
+      {/* Finishing is the quiet button at the end of the page. */}
+      {live && !isVisitor && <FinishBar id={workout.id} />}
+
+    </div>
+  );
+}

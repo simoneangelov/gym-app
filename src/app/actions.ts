@@ -4,9 +4,23 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient, getWeightUnit, requireUser } from "@/lib/supabase/server";
-import { buildSetRows, escapeLike, isUniqueViolation, normalizeExerciseName, parseSetInput } from "@/lib/sets";
+import {
+  buildSetRows,
+  EQUIPMENT_LABELS,
+  escapeLike,
+  isEquipment,
+  isSetType,
+  isUniqueViolation,
+  normalizeExerciseName,
+  parseSetInput,
+} from "@/lib/sets";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
-import { fromUnit, isWeightUnit, type WeightUnit } from "@/lib/units";
+import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
+import type { TrendSession } from "@/lib/trends";
+import { distanceUnitFor, parseDuration, toMeters } from "@/lib/cardio";
+import { cleanDays } from "@/lib/schedule";
+import { VISITOR_COOKIE } from "@/lib/visitor";
+import { CELEBRATE_COOKIE } from "@/lib/celebrate";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -24,25 +38,30 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
     password: str(formData, "password"),
   });
   if (error) return { error: error.message };
+  (await cookies()).delete(VISITOR_COOKIE);
   redirect("/");
+}
+
+/** "View as a visitor": browse read-only without an account. */
+export async function viewAsVisitor() {
+  (await cookies()).set(VISITOR_COOKIE, "1", {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+  redirect("/");
+}
+
+/** Leaves visitor mode for the sign-in page. */
+export async function leaveVisitorMode() {
+  (await cookies()).delete(VISITOR_COOKIE);
+  redirect("/login");
 }
 
 async function requestOrigin() {
   const h = await headers();
   return h.get("origin") ?? (h.get("host") ? `https://${h.get("host")}` : "");
-}
-
-export async function signUp(_: FormState, formData: FormData): Promise<FormState> {
-  const supabase = await createClient();
-  const origin = await requestOrigin();
-  const { data, error } = await supabase.auth.signUp({
-    email: str(formData, "email"),
-    password: str(formData, "password"),
-    options: origin ? { emailRedirectTo: `${origin}/auth/confirm` } : undefined,
-  });
-  if (error) return { error: error.message };
-  if (!data.session) return { error: "Check your email to confirm your account, then sign in." };
-  redirect("/");
 }
 
 export async function requestPasswordReset(_: FormState, formData: FormData): Promise<FormState> {
@@ -73,6 +92,7 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  (await cookies()).delete(VISITOR_COOKIE);
   redirect("/login");
 }
 
@@ -82,18 +102,71 @@ export async function createWorkout(formData: FormData) {
   const { supabase, userId } = await requireUser();
   if (!userId) redirect("/login");
 
-  const name = str(formData, "name") || "Workout";
   const performed_on = str(formData, "performed_on") || undefined;
+  // Either one of the user's split types (named after it) or "Other" with a typed name.
+  const typeId = str(formData, "workout_type_id") || null;
+  let name = str(formData, "workout_name") || "Workout";
+  if (typeId) {
+    const { data: type } = await supabase.from("workout_types").select("name").eq("id", typeId).maybeSingle();
+    if (!type) throw new Error("That workout type no longer exists.");
+    name = type.name;
+  }
 
-  const { data, error } = await supabase
+  // A note left on this workout's plan for that day (History → This week) becomes its notes.
+  let notes: string | null = null;
+  if (typeId && performed_on) {
+    const { data: planned } = await supabase
+      .from("week_plan")
+      .select("*")
+      .eq("workout_type_id", typeId)
+      .eq("planned_on", performed_on)
+      .limit(1)
+      .maybeSingle();
+    notes = (planned?.note as string | null | undefined) ?? null;
+  }
+  const { data: workout, error } = await supabase
     .from("workouts")
-    .insert({ name, performed_on })
+    .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}), ...(notes ? { notes } : {}) })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
 
+  // Start from the type's template: its exercises as empty cards, in order (each a
+  // millisecond apart, since cards are ordered by when they were added).
+  if (typeId) {
+    const { data: template } = await supabase
+      .from("workout_type_exercises")
+      // "*" so this works before superset_key exists.
+      .select("*")
+      .eq("workout_type_id", typeId)
+      .order("position")
+      .returns<{ exercise_id: string; superset_key?: string | null }[]>();
+    if (template?.length) {
+      const start = Date.now();
+      await supabase.from("workout_exercises").insert(
+        template.map((t, i) => ({
+          workout_id: workout.id,
+          exercise_id: t.exercise_id,
+          created_at: new Date(start + i).toISOString(),
+        })),
+      );
+      // The template's supersets become the workout's (a new superset id per group of 2+).
+      const groups = new Map<string, string[]>();
+      for (const t of template) if (t.superset_key) groups.set(t.superset_key, [...(groups.get(t.superset_key) ?? []), t.exercise_id]);
+      const members = [...groups.values()]
+        .filter((ids) => ids.length > 1)
+        .flatMap((ids) => {
+          const superset_id = crypto.randomUUID();
+          return ids.map((exercise_id) => ({ workout_id: workout.id, exercise_id, superset_id }));
+        });
+      if (members.length) await supabase.from("superset_members").insert(members);
+    }
+  }
+
   revalidatePath("/");
-  redirect(`/workouts/${data.id}`);
+  revalidatePath("/history");
+  // Today shows the workout in progress.
+  redirect("/");
 }
 
 export async function updateWorkout(formData: FormData) {
@@ -102,25 +175,134 @@ export async function updateWorkout(formData: FormData) {
   const { error } = await supabase
     .from("workouts")
     .update({
-      name: str(formData, "name") || "Workout",
+      name: str(formData, "workout_name") || "Workout",
       performed_on: str(formData, "performed_on") || undefined,
       notes: str(formData, "notes") || null,
     })
     .eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath(`/workouts/${id}`);
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
+  revalidatePath("/history");
+}
+
+/** Ends a live workout: it stops glowing and moves to Recent. */
+export async function finishWorkout(formData: FormData) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase
+    .from("workouts")
+    .update({ finished_at: new Date().toISOString() })
+    .eq("id", str(formData, "id"));
+  if (error) throw new Error(error.message);
+  // Confetti on the next page (<Celebrate /> on Today reads and clears it).
+  (await cookies()).set(CELEBRATE_COOKIE, "1", { path: "/", maxAge: 60, sameSite: "lax" });
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
+/** "Continue workout" on a finished one: it's live again (Today shows it) until finished again. */
+export async function resumeWorkout(formData: FormData) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("workouts").update({ finished_at: null }).eq("id", str(formData, "id"));
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect("/");
 }
 
 export async function deleteWorkout(formData: FormData) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("workouts").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
-  redirect("/");
+  revalidatePath("/history");
+  // Back where you opened it from: Today, or History (the default).
+  redirect(str(formData, "return_to") === "/" ? "/" : "/history");
 }
 
 // ---------- Sets ----------
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** The user's exercise with this name (case-insensitive), created if it doesn't exist yet. */
+/**
+ * The user's exercise with this name (case-insensitive) and equipment, created if it doesn't
+ * exist yet. With equipment null, an existing exercise of that name with any equipment counts.
+ */
+/** The optional one-sentence description from a form, tidied; null when blank. */
+function descriptionFrom(formData: FormData) {
+  return str(formData, "description").replace(/\s+/g, " ").trim().slice(0, 160) || null;
+}
+
+async function findOrCreateExercise(
+  supabase: Supabase,
+  name: string,
+  equipment: string | null = null,
+  description: string | null = null,
+): Promise<{ id: string } | { error: string }> {
+  let query = supabase.from("exercises").select("id").ilike("name", escapeLike(name));
+  if (equipment) query = query.eq("equipment", equipment);
+  const { data: existing } = await query.limit(1).maybeSingle();
+  if (existing) return { id: existing.id };
+  const { data: created, error } = await supabase
+    .from("exercises")
+    .insert({ name, ...(equipment ? { equipment } : {}), ...(description ? { description } : {}) })
+    .select("id")
+    .single();
+  if (error) return { error: error.message };
+  return { id: created.id };
+}
+
+/**
+ * Adds an exercise to a workout with no sets yet: an existing one by `exercise_id`, or a new
+ * one by name and (optional) equipment.
+ */
+export async function addExerciseToWorkout(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const workoutId = str(formData, "workout_id");
+  let exerciseId = str(formData, "exercise_id");
+  if (!exerciseId) {
+    const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+    if (!name) return { error: "Type the exercise's name." };
+    const equipment = str(formData, "equipment");
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    if ("error" in found) return { error: found.error };
+    exerciseId = found.id;
+  }
+  const { error } = await supabase
+    .from("workout_exercises")
+    .upsert({ workout_id: workoutId, exercise_id: exerciseId }, { onConflict: "workout_id,exercise_id", ignoreDuplicates: true });
+  if (error) return { error: error.message };
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  return undefined;
+}
+
+/** Takes an exercise out of a workout, with all of its sets in that workout. */
+export async function removeExerciseFromWorkout(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  const exerciseId = str(formData, "exercise_id");
+  for (const table of ["workout_sets", "superset_members", "workout_exercises"] as const) {
+    const { error } = await supabase.from(table).delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
+    if (error) throw new Error(error.message);
+  }
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/");
+  revalidatePath("/history");
+}
 
 export async function addSet(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
@@ -141,31 +323,54 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
   // The form takes weight in the user's unit; the column stores pounds.
   const input = { ...parsed.value, weight: fromUnit(parsed.value.weight, unit) };
 
-  // Find the exercise by case-insensitive name, or create it.
-  const { data: existing } = await supabase
-    .from("exercises")
-    .select("id")
-    .ilike("name", escapeLike(input.exerciseName))
-    .limit(1)
-    .maybeSingle();
-  let exerciseId: string = existing?.id;
-
-  if (!existing) {
-    const { data: created, error } = await supabase
-      .from("exercises")
-      .insert({ name: input.exerciseName })
-      .select("id")
-      .single();
-    if (error) return { error: error.message };
-    exerciseId = created.id;
+  // Cards send the exact exercise; otherwise find (or create) it by name.
+  let exerciseId = str(formData, "exercise_id");
+  if (!exerciseId) {
+    const found = await findOrCreateExercise(supabase, input.exerciseName);
+    if ("error" in found) return { error: found.error };
+    exerciseId = found.id;
   }
 
-  const rows = buildSetRows(workoutId, exerciseId, input);
+  // Normal sets leave set_type to its column default; warm-up, drop and failure sets say so.
+  const setType = str(formData, "set_type");
+
+  // A drop set added from a set's editor goes right after that set (sets are ordered by
+  // created_at), between it and whatever was logged next. Otherwise it's the newest set.
+  let createdAt: string | undefined;
+  const afterId = str(formData, "after_set_id");
+  if (afterId) {
+    // One query for the workout's sets in order, then the gap after that set.
+    const { data: ordered } = await supabase
+      .from("workout_sets")
+      .select("id, created_at")
+      .eq("workout_id", workoutId)
+      .order("created_at");
+    const at = ordered?.findIndex((r) => r.id === afterId) ?? -1;
+    const after = at >= 0 ? ordered![at] : null;
+    const next = at >= 0 ? ordered![at + 1] : null;
+    if (after && next) {
+      const a = Date.parse(after.created_at);
+      const b = Date.parse(next.created_at);
+      // Halfway between the two (they're normally seconds apart); with nothing after it, now.
+      if (Number.isFinite(a) && Number.isFinite(b) && b - a >= 2) {
+        createdAt = new Date(Math.floor((a + b) / 2)).toISOString();
+      }
+    }
+  }
+
+  const rows = buildSetRows(workoutId, exerciseId, input).map((r) => ({
+    ...r,
+    ...(isSetType(setType) && setType !== "normal" ? { set_type: setType } : {}),
+    ...(createdAt ? { created_at: createdAt } : {}),
+  }));
   const { error } = await supabase.from("workout_sets").insert(rows);
   if (error) return { error: error.message };
 
   revalidatePath(`/workouts/${workoutId}`);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/");
+  revalidatePath("/history");
   return undefined;
 }
 
@@ -185,14 +390,21 @@ export async function updateSet(_: FormState, formData: FormData): Promise<FormS
 
   const { data, error } = await supabase
     .from("workout_sets")
-    .update({ reps, weight: fromUnit(weightInput, unit) })
+    .update({
+      reps,
+      weight: fromUnit(weightInput, unit),
+      ...(isSetType(str(formData, "set_type")) ? { set_type: str(formData, "set_type") } : {}),
+    })
     .eq("id", id)
     .select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "That set no longer exists." };
 
   revalidatePath(`/workouts/${workoutId}`);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/");
+  revalidatePath("/history");
   return undefined;
 }
 
@@ -201,7 +413,117 @@ export async function deleteSet(formData: FormData) {
   const { error } = await supabase.from("workout_sets").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
   revalidatePath(`/workouts/${str(formData, "workout_id")}`);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/");
+  revalidatePath("/history");
+}
+
+// ---------- Supersets ----------
+
+/**
+ * Puts two exercises of a workout in the same superset. If either is already in one, the
+ * other joins that group; if they're in different groups, the groups merge.
+ */
+async function linkExercises(supabase: Supabase, workoutId: string, a: string, b: string) {
+  if (!a || !b || a === b) return null;
+  const { data: existing } = await supabase
+    .from("superset_members")
+    .select("exercise_id, superset_id")
+    .eq("workout_id", workoutId);
+  const groupOf = new Map((existing ?? []).map((r) => [r.exercise_id, r.superset_id]));
+  const target = groupOf.get(a) ?? groupOf.get(b) ?? crypto.randomUUID();
+  // Everyone already grouped with either exercise moves to the target group too.
+  const merging = new Set([groupOf.get(a), groupOf.get(b)].filter(Boolean));
+  const members = new Set([
+    a,
+    b,
+    ...(existing ?? []).filter((r) => merging.has(r.superset_id)).map((r) => r.exercise_id),
+  ]);
+  const { error } = await supabase.from("superset_members").upsert(
+    [...members].map((exercise_id) => ({ workout_id: workoutId, exercise_id, superset_id: target })),
+    { onConflict: "workout_id,exercise_id" },
+  );
+  return error;
+}
+
+/**
+ * Supersets an exercise of the workout with another: one already in the workout, any of
+ * yours (`other_exercise_id`), or a new one (name and equipment). Adds it to the workout too.
+ */
+export async function supersetWith(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const workoutId = str(formData, "workout_id");
+  const anchor = str(formData, "exercise_id");
+  let other = str(formData, "other_exercise_id");
+  if (!other) {
+    const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+    if (!name) return { error: "Type the exercise's name." };
+    const equipment = str(formData, "equipment");
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    if ("error" in found) return { error: found.error };
+    other = found.id;
+  }
+  if (other === anchor) return { error: "Pick a different exercise." };
+  const { error: addError } = await supabase
+    .from("workout_exercises")
+    .upsert({ workout_id: workoutId, exercise_id: other }, { onConflict: "workout_id,exercise_id", ignoreDuplicates: true });
+  if (addError) return { error: addError.message };
+  const linkError = await linkExercises(supabase, workoutId, anchor, other);
+  if (linkError) return { error: linkError.message };
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  return undefined;
+}
+
+/** Takes an exercise out of its superset; a group left with one exercise is dissolved. */
+export async function unlinkSuperset(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  const exerciseId = str(formData, "exercise_id");
+  const { data: row } = await supabase
+    .from("superset_members")
+    .select("superset_id")
+    .eq("workout_id", workoutId)
+    .eq("exercise_id", exerciseId)
+    .maybeSingle();
+  if (!row) return;
+  await supabase.from("superset_members").delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
+  const { data: rest } = await supabase
+    .from("superset_members")
+    .select("exercise_id")
+    .eq("superset_id", row.superset_id);
+  if ((rest ?? []).length < 2) await supabase.from("superset_members").delete().eq("superset_id", row.superset_id);
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+}
+
+/** Undoes a whole superset (given any of its exercises): its exercises go back to separate cards. */
+export async function breakUpSuperset(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  const { data: row } = await supabase
+    .from("superset_members")
+    .select("superset_id")
+    .eq("workout_id", workoutId)
+    .eq("exercise_id", str(formData, "exercise_id"))
+    .maybeSingle();
+  if (row) await supabase.from("superset_members").delete().eq("superset_id", row.superset_id);
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
 }
 
 // The column holds up to 9999.99 lb.
@@ -242,19 +564,243 @@ export async function setTheme(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** The name shown in the header as "<name>'s workouts". Empty clears it. */
+export async function setDisplayName(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const name = str(formData, "display_name").replace(/\s+/g, " ").slice(0, 40);
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({ user_id: userId, display_name: name || null, updated_at: new Date().toISOString() });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { message: "Saved." };
+}
+
+/** The emoji shown next to your name. Empty clears it. */
+export async function setEmoji(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const emoji = str(formData, "emoji");
+  // An emoji (even with skin tone or ZWJ sequence) is a few code units; refuse anything long.
+  if (emoji.length > 16) return;
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({ user_id: userId, emoji: emoji || null, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+// ---------- Split (workout types) ----------
+
+function perWeek(formData: FormData) {
+  const n = Math.round(Number(str(formData, "per_week")));
+  return Number.isFinite(n) ? Math.min(7, Math.max(1, n)) : 1;
+}
+
+export async function addWorkoutType(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const name = normalizeExerciseName(str(formData, "type_name")).slice(0, 40);
+  if (!name) return { error: "Give it a name, like Upper body or Running." };
+  const { count } = await supabase.from("workout_types").select("id", { count: "exact", head: true });
+  const { error } = await supabase
+    .from("workout_types")
+    .insert({ name, per_week: perWeek(formData), position: count ?? 0 });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { message: `Added ${name}.` };
+}
+
+/** Changes a type's times per week (and its name, when one is sent). */
+export async function updateWorkoutType(formData: FormData) {
+  const { supabase } = await requireUser();
+  const name = normalizeExerciseName(str(formData, "type_name")).slice(0, 40);
+  const { error } = await supabase
+    .from("workout_types")
+    .update({ per_week: perWeek(formData), ...(name ? { name } : {}) })
+    .eq("id", str(formData, "id"));
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/**
+ * The default weekdays of a split workout (0 = Sunday … 6 = Saturday). With days picked,
+ * times per week follows them.
+ */
+export async function setWorkoutDays(typeId: string, days: number[]): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const clean = cleanDays(days);
+  const { error } = await supabase
+    .from("workout_types")
+    .update({ days: clean, ...(clean.length ? { per_week: clean.length } : {}) })
+    .eq("id", typeId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Changes this week's plan for one workout (History → This week): move its slot to another
+ * day of the week, skip it this week (`plannedOn` null), or "reset" it to the default day.
+ */
+export async function planWorkout(input: {
+  typeId: string;
+  weekStart: string;
+  slot: number;
+  plannedOn: string | null | "reset";
+  /** With "reset" on a workout that has a note: its usual day, so the row (and note) stays. */
+  keepOn?: string | null;
+}): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const { typeId, weekStart, slot, keepOn } = input;
+  const plannedOn = input.plannedOn === "reset" && keepOn ? keepOn : input.plannedOn;
+  const key = { workout_type_id: typeId, week_start: weekStart, slot };
+  // Only planned_on is written, so a note on the row stays.
+  const { error } =
+    plannedOn === "reset"
+      ? await supabase.from("week_plan").delete().match(key)
+      : await supabase
+          .from("week_plan")
+          .upsert({ user_id: userId, ...key, planned_on: plannedOn }, { onConflict: "user_id,workout_type_id,week_start,slot" });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/**
+ * A note on one planned workout (History → This week or a planned day on the calendar). It
+ * shows on Today's card that day and goes into the workout's notes when it's started. An
+ * empty note on a workout that's on its usual day removes the row.
+ */
+export async function setPlanNote(input: {
+  typeId: string;
+  weekStart: string;
+  slot: number;
+  plannedOn: string | null;
+  defaultOn: string | null;
+  skipped: boolean;
+  note: string;
+}): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const note = input.note.replace(/\s+$/, "").slice(0, 500) || null;
+  const key = { workout_type_id: input.typeId, week_start: input.weekStart, slot: input.slot };
+  const onUsualDay = !input.skipped && input.plannedOn === input.defaultOn;
+  const { error } =
+    !note && onUsualDay
+      ? await supabase.from("week_plan").delete().match(key)
+      : await supabase
+          .from("week_plan")
+          .upsert(
+            { user_id: userId, ...key, planned_on: input.skipped ? null : input.plannedOn, note },
+            { onConflict: "user_id,workout_type_id,week_start,slot" },
+          );
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/** Removes a type from the split. Workouts already logged with it keep their name. */
+export async function deleteWorkoutType(formData: FormData) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("workout_types").delete().eq("id", str(formData, "id"));
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/** "Show other members on my calendar" in Settings. */
+export async function setShowMembers(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: userId,
+    show_members: str(formData, "value") === "true",
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/** "Workout timer" in Settings: a running timer on live workouts. */
+export async function setShowTimer(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: userId,
+    show_timer: str(formData, "value") === "true",
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/** Lets people without an account read (never edit) this account's workouts. */
+export async function setVisibleToVisitors(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: userId,
+    visible_to_visitors: str(formData, "visible") === "true",
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
 // ---------- Exercises ----------
+
+/**
+ * A new exercise in your library (History → Exercises → +), not added to any workout.
+ * Returns its id, or an error if you already have one with that name and equipment.
+ */
+export async function createExercise(_: unknown, formData: FormData): Promise<{ error?: string; id?: string }> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const name = normalizeExerciseName(str(formData, "exercise_name")).slice(0, 80);
+  if (!name) return { error: "Type the exercise's name." };
+  const equipment = str(formData, "equipment");
+  if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+  const { data: existing } = await supabase
+    .from("exercises")
+    .select("id")
+    .ilike("name", escapeLike(name))
+    .eq("equipment", equipment)
+    .limit(1)
+    .maybeSingle();
+  if (existing) return { error: `You already have ${name} (${EQUIPMENT_LABELS[equipment]}).` };
+  const description = descriptionFrom(formData);
+  const { data, error } = await supabase
+    .from("exercises")
+    .insert({ name, equipment, ...(description ? { description } : {}) })
+    .select("id")
+    .single();
+  if (isUniqueViolation(error)) return { error: `You already have ${name} (${EQUIPMENT_LABELS[equipment]}).` };
+  if (error) return { error: error.message };
+  revalidatePath("/history/exercises");
+  revalidatePath("/settings", "layout");
+  return { id: data.id };
+}
 
 export async function renameExercise(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  const name = normalizeExerciseName(str(formData, "name"));
+  const name = normalizeExerciseName(str(formData, "exercise_name"));
   if (!name) return { error: "Name can't be empty." };
-  const { error } = await supabase.from("exercises").update({ name }).eq("id", str(formData, "id"));
+  const equipment = str(formData, "equipment");
+  // Every exercise has equipment ("other" when none of the listed ones fit).
+  if (formData.has("equipment") && !isEquipment(equipment)) return { error: "Choose the equipment." };
+  const { error } = await supabase
+    .from("exercises")
+    .update({
+      name,
+      ...(isEquipment(equipment) ? { equipment } : {}),
+      ...(formData.has("description") ? { description: descriptionFrom(formData) } : {}),
+    })
+    .eq("id", str(formData, "id"));
   if (isUniqueViolation(error)) {
-    return { error: `You already have an exercise called "${name}". Pick another name, or delete one of them.` };
+    return { error: `You already have "${name}" with that equipment. Pick another name or equipment, or delete one of them.` };
   }
   if (error) return { error: error.message };
-  revalidatePath("/exercises");
-  revalidatePath("/");
+  // The name shows on workouts, Exercises and Analytics, so refresh them all.
+  revalidatePath("/", "layout");
   return { message: "Renamed." };
 }
 
@@ -262,6 +808,375 @@ export async function deleteExercise(formData: FormData) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("exercises").delete().eq("id", str(formData, "id"));
   if (error) throw new Error(error.message);
-  revalidatePath("/exercises");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
+  revalidatePath("/history");
+}
+
+/** Delete from the exercise's own page, then back to the Exercises list. */
+export async function deleteExerciseAndReturn(formData: FormData) {
+  await deleteExercise(formData);
+  redirect("/history/exercises");
+}
+
+/**
+ * Past sessions of one exercise for "See trends": each workout's sets (weights in the user's
+ * unit), leaving out `excludeWorkoutId` (the workout you're in). Read-only.
+ */
+export async function getExerciseTrend(
+  exerciseId: string,
+  excludeWorkoutId?: string,
+): Promise<{ unit: WeightUnit; sessions: TrendSession[]; bodyWeights: { date: string; weight: number }[] }> {
+  const { supabase } = await requireUser();
+  const unit = await getWeightUnit();
+  // Body-weight log, for relative strength and bodyweight exercises (empty if none yet).
+  const { data: bw } = await supabase.from("body_weights").select("measured_on, weight").order("measured_on");
+  const bodyWeights = (bw ?? []).map((r) => ({ date: r.measured_on as string, weight: Math.round(toUnit(r.weight, unit) * 10) / 10 }));
+  let query = supabase
+    .from("workout_sets")
+    .select("workout_id, reps, weight, set_type, created_at, workouts!inner(performed_on)")
+    .eq("exercise_id", exerciseId)
+    .order("created_at")
+    .limit(2000);
+  if (excludeWorkoutId) query = query.neq("workout_id", excludeWorkoutId);
+  const { data } = await query.returns<
+    { workout_id: string; reps: number; weight: number; set_type: string | null; workouts: { performed_on: string } }[]
+  >();
+
+  const byWorkout = new Map<string, TrendSession>();
+  for (const r of data ?? []) {
+    const session = byWorkout.get(r.workout_id) ?? { date: r.workouts.performed_on, workoutId: r.workout_id, sets: [] };
+    session.sets.push({ weight: Math.round(toUnit(r.weight, unit) * 100) / 100, reps: r.reps, set_type: r.set_type });
+    byWorkout.set(r.workout_id, session);
+  }
+  return { unit, sessions: [...byWorkout.values()], bodyWeights };
+}
+
+// ---------- Workout templates (Settings → split) ----------
+
+/** Adds an exercise (existing, or new by name and equipment) to the end of a split workout's template. */
+export async function addTemplateExercise(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const typeId = str(formData, "workout_type_id");
+  let exerciseId = str(formData, "exercise_id");
+  if (!exerciseId) {
+    const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+    if (!name) return { error: "Type the exercise's name." };
+    const equipment = str(formData, "equipment");
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    if ("error" in found) return { error: found.error };
+    exerciseId = found.id;
+  }
+  const { data: last } = await supabase
+    .from("workout_type_exercises")
+    .select("position")
+    .eq("workout_type_id", typeId)
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { error } = await supabase
+    .from("workout_type_exercises")
+    .upsert(
+      { workout_type_id: typeId, exercise_id: exerciseId, position: (last?.position ?? -1) + 1 },
+      { onConflict: "workout_type_id,exercise_id", ignoreDuplicates: true },
+    );
+  if (error) return { error: error.message };
+  revalidatePath("/settings", "layout");
+  return undefined;
+}
+
+export async function removeTemplateExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  await supabase
+    .from("workout_type_exercises")
+    .delete()
+    .eq("workout_type_id", str(formData, "workout_type_id"))
+    .eq("exercise_id", str(formData, "exercise_id"));
+  revalidatePath("/settings", "layout");
+}
+
+/** Moves a template exercise one place up or down (`direction` "up" | "down"). */
+export async function moveTemplateExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  const typeId = str(formData, "workout_type_id");
+  const exerciseId = str(formData, "exercise_id");
+  const { data: rows } = await supabase
+    .from("workout_type_exercises")
+    .select("exercise_id")
+    .eq("workout_type_id", typeId)
+    .order("position");
+  const ids = (rows ?? []).map((r) => r.exercise_id);
+  const i = ids.indexOf(exerciseId);
+  const j = str(formData, "direction") === "up" ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  // Renumber everything, so positions stay 0, 1, 2… whatever they were before.
+  await Promise.all(
+    ids.map((id, position) =>
+      supabase.from("workout_type_exercises").update({ position }).eq("workout_type_id", typeId).eq("exercise_id", id),
+    ),
+  );
+  revalidatePath("/settings");
+}
+
+// ---------- Body weight ----------
+
+/** Logs today's body weight (in the user's unit; one entry per day, a second save replaces it). */
+export async function logBodyWeight(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const unit = await getWeightUnit();
+  const value = Number(str(formData, "body_weight"));
+  if (!Number.isFinite(value) || value <= 0) return { error: "Type your body weight." };
+  const lb = fromUnit(value, unit);
+  if (lb >= 1500) return { error: "That's more than this app can store." };
+  const measured_on = str(formData, "measured_on") || undefined;
+  const { error } = await supabase
+    .from("body_weights")
+    .upsert({ user_id: userId, weight: lb, ...(measured_on ? { measured_on } : {}) }, { onConflict: "user_id,measured_on" });
+  if (error) return { error: error.message };
+  revalidatePath("/settings");
+  return { message: "Saved." };
+}
+
+/** Saves a template's order (exercise ids, first to last), e.g. after dragging. */
+export async function reorderTemplate(typeId: string, exerciseIds: string[]) {
+  const { supabase } = await requireUser();
+  await Promise.all(
+    exerciseIds.map((id, position) =>
+      supabase.from("workout_type_exercises").update({ position }).eq("workout_type_id", typeId).eq("exercise_id", id),
+    ),
+  );
+  revalidatePath("/settings", "layout");
+}
+
+/**
+ * Supersets two template exercises: `other` joins `anchor`'s group (or they start one), and
+ * moves to sit right after that group so the superset stays together.
+ */
+async function linkInTemplate(supabase: Supabase, typeId: string, anchor: string, other: string) {
+  const { data: rows } = await supabase
+    .from("workout_type_exercises")
+    .select("exercise_id, superset_key")
+    .eq("workout_type_id", typeId)
+    .order("position");
+  const list = rows ?? [];
+  const anchorRow = list.find((r) => r.exercise_id === anchor);
+  const otherRow = list.find((r) => r.exercise_id === other);
+  if (!anchorRow || !otherRow) return;
+  const key = anchorRow.superset_key ?? crypto.randomUUID();
+  // Everything already grouped with either one ends up in the same superset.
+  const joining = new Set(
+    list
+      .filter(
+        (r) =>
+          r.exercise_id === anchor ||
+          r.exercise_id === other ||
+          (anchorRow.superset_key && r.superset_key === anchorRow.superset_key) ||
+          (otherRow.superset_key && r.superset_key === otherRow.superset_key),
+      )
+      .map((r) => r.exercise_id),
+  );
+  // New order: the group together, where the anchor's group was.
+  const ids = list.map((r) => r.exercise_id);
+  const firstAt = ids.findIndex((id) => joining.has(id));
+  const group = ids.filter((id) => joining.has(id));
+  const rest = ids.filter((id) => !joining.has(id));
+  const ordered = [...rest.slice(0, firstAt), ...group, ...rest.slice(firstAt)];
+  const results = await Promise.all(
+    ordered.map((id, position) =>
+      supabase
+        .from("workout_type_exercises")
+        .update({ position, ...(joining.has(id) ? { superset_key: key } : {}) })
+        .eq("workout_type_id", typeId)
+        .eq("exercise_id", id),
+    ),
+  );
+  return results.find((r) => r.error)?.error ?? null;
+}
+
+/**
+ * "Superset with…" on a template exercise: another exercise of the template, any of yours
+ * (`other_exercise_id`), or a new one (name and equipment). One not yet in the template is
+ * added to it, then they're linked.
+ */
+export async function supersetTemplateExercise(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const typeId = str(formData, "workout_type_id");
+  const anchor = str(formData, "exercise_id");
+  let other = str(formData, "other_exercise_id");
+  if (!other) {
+    const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+    if (!name) return { error: "Type the exercise's name." };
+    const equipment = str(formData, "equipment");
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    if ("error" in found) return { error: found.error };
+    other = found.id;
+  }
+  if (other === anchor) return { error: "Pick a different exercise." };
+  const { error } = await supabase
+    .from("workout_type_exercises")
+    .upsert(
+      { workout_type_id: typeId, exercise_id: other, position: 9999 },
+      { onConflict: "workout_type_id,exercise_id", ignoreDuplicates: true },
+    );
+  if (error) return { error: error.message };
+  const linkError = await linkInTemplate(supabase, typeId, anchor, other);
+  revalidatePath("/settings", "layout");
+  // Surface a failed link (e.g. before the superset_key column exists) instead of failing quietly.
+  if (linkError) return { error: `Couldn't link them: ${linkError.message}` };
+  return undefined;
+}
+
+/** Takes a template exercise out of its superset; a group left with one is dissolved. */
+export async function unlinkTemplateExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  const typeId = str(formData, "workout_type_id");
+  const exerciseId = str(formData, "exercise_id");
+  const { data: row } = await supabase
+    .from("workout_type_exercises")
+    .select("superset_key")
+    .eq("workout_type_id", typeId)
+    .eq("exercise_id", exerciseId)
+    .maybeSingle();
+  if (!row?.superset_key) return;
+  await supabase
+    .from("workout_type_exercises")
+    .update({ superset_key: null })
+    .eq("workout_type_id", typeId)
+    .eq("exercise_id", exerciseId);
+  const { data: rest } = await supabase
+    .from("workout_type_exercises")
+    .select("exercise_id")
+    .eq("workout_type_id", typeId)
+    .eq("superset_key", row.superset_key);
+  if ((rest ?? []).length < 2) {
+    await supabase.from("workout_type_exercises").update({ superset_key: null }).eq("workout_type_id", typeId).eq("superset_key", row.superset_key);
+  }
+  revalidatePath("/settings", "layout");
+}
+
+/** Deletes a split workout from its template page, then goes back to Settings. */
+export async function deleteWorkoutTypeAndReturn(formData: FormData) {
+  await deleteWorkoutType(formData);
+  redirect("/settings");
+}
+
+// ---------- Visitor comments ----------
+
+/**
+ * A visitor's comment for a member who shares (on one of their workouts, or on their page).
+ * Goes through leave_visitor_comment(), which checks the member shares, the lengths and a
+ * flood limit. Signed-in members can't use it (it's for visitors).
+ */
+export async function leaveComment(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (userId) return { error: "Comments are for visitors." };
+  if ((await cookies()).get(VISITOR_COOKIE)?.value !== "1") return { error: "View as a visitor to comment." };
+  const body = str(formData, "body").trim().slice(0, 500);
+  if (!body) return { error: "Write a comment first." };
+  const { error } = await supabase.rpc("leave_visitor_comment", {
+    member: str(formData, "member"),
+    workout: str(formData, "workout") || null,
+    name: str(formData, "name").trim().slice(0, 40) || null,
+    body,
+  });
+  if (error) return { error: error.message };
+  return { message: "Sent" };
+}
+
+/** Marks one comment (`id`) as seen, or all of them (no id). */
+export async function markCommentsSeen(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return;
+  const id = str(formData, "id");
+  let query = supabase.from("visitor_comments").update({ seen_at: new Date().toISOString() }).is("seen_at", null);
+  if (id) query = query.eq("id", id);
+  await query;
+  revalidatePath("/", "layout");
+}
+
+/** Deletes one of your comments. */
+export async function deleteComment(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return;
+  await supabase.from("visitor_comments").delete().eq("id", str(formData, "id"));
+  revalidatePath("/", "layout");
+}
+
+// ---------- Cardio ----------
+
+/** The optional cardio fields from a form; at least duration or distance is required. */
+async function cardioFields(formData: FormData) {
+  const unit = distanceUnitFor(await getWeightUnit());
+  const durationText = str(formData, "duration");
+  const duration = durationText ? parseDuration(durationText) : null;
+  if (durationText && duration === null) return { error: "Type the time like 28:40 or 1:02:03." };
+  const distanceText = str(formData, "distance");
+  const distance = distanceText ? Number(distanceText) : null;
+  if (distanceText && (!Number.isFinite(distance) || distance! <= 0)) return { error: "Distance must be a positive number." };
+  if (!duration && !distance) return { error: "Add a time or a distance." };
+  const hrText = str(formData, "avg_heart_rate");
+  const hr = hrText ? Math.round(Number(hrText)) : null;
+  if (hrText && (!hr || hr < 30 || hr > 250)) return { error: "Heart rate should be between 30 and 250." };
+  const effortText = str(formData, "effort");
+  const effort = effortText ? Number(effortText) : null;
+  return {
+    fields: {
+      duration_seconds: duration,
+      distance_m: distance ? Math.round(toMeters(distance, unit) * 10) / 10 : null,
+      avg_heart_rate: hr,
+      effort: effort && effort >= 1 && effort <= 10 ? effort : null,
+      notes: str(formData, "notes").trim().slice(0, 500) || null,
+    },
+  };
+}
+
+export async function addCardioEntry(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const parsed = await cardioFields(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  const workoutId = str(formData, "workout_id");
+  const { error } = await supabase
+    .from("cardio_entries")
+    .insert({ workout_id: workoutId, exercise_id: str(formData, "exercise_id"), ...parsed.fields });
+  if (error) return { error: error.message };
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  return undefined;
+}
+
+export async function updateCardioEntry(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const parsed = await cardioFields(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  const workoutId = str(formData, "workout_id");
+  const { error } = await supabase.from("cardio_entries").update(parsed.fields).eq("id", str(formData, "id"));
+  if (error) return { error: error.message };
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  return undefined;
+}
+
+export async function deleteCardioEntry(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  await supabase.from("cardio_entries").delete().eq("id", str(formData, "id"));
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
 }

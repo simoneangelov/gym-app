@@ -2,18 +2,27 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartIcon, DumbbellIcon } from "./icons";
+import { BarChartIcon, CalendarIcon, DumbbellIcon, SettingsIcon } from "./icons";
 
 const LINKS = [
-  { href: "/", label: "Workouts", Icon: DumbbellIcon, match: (p: string) => p === "/" || p.startsWith("/workouts") },
-  { href: "/exercises", label: "Exercises", Icon: ChartIcon, match: (p: string) => p.startsWith("/exercises") },
+  // Today: start a workout, or the workout in progress.
+  { href: "/", label: "Today", Icon: DumbbellIcon, match: (p: string) => p === "/" },
+  // History: every past workout (and its calendar) plus the exercise catalog.
+  {
+    href: "/history",
+    label: "History",
+    Icon: CalendarIcon,
+    match: (p: string) => p.startsWith("/history") || p.startsWith("/workouts") || p.startsWith("/exercises"),
+  },
+  { href: "/analytics", label: "Analytics", Icon: BarChartIcon, match: (p: string) => p.startsWith("/analytics") },
+  { href: "/settings", label: "Settings", Icon: SettingsIcon, match: (p: string) => p.startsWith("/settings") },
 ];
 
 /** Inline links in the header, shown on tablet and desktop widths. */
 export function HeaderLinks() {
   const path = usePathname();
   return (
-    <nav className="hidden items-center gap-1 text-sm sm:flex" aria-label="Main">
+    <nav className="ml-auto hidden items-center gap-1 text-sm sm:flex" aria-label="Main">
       {LINKS.map(({ href, label, match }) => (
         <Link
           key={href}
@@ -28,31 +37,43 @@ export function HeaderLinks() {
   );
 }
 
-/** Bottom tab bar for phones, where the thumb already is. */
+function TabLink({ href, label, Icon, active }: (typeof LINKS)[number] & { active: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition active:scale-95 ${
+        active ? "text-accent" : "text-zinc-500"
+      }`}
+    >
+      <Icon className="h-[22px] w-[22px]" />
+      {label}
+      <span
+        aria-hidden
+        className={`absolute bottom-1.5 h-1 w-1 rounded-full bg-accent transition-opacity ${active ? "opacity-100" : "opacity-0"}`}
+      />
+    </Link>
+  );
+}
+
+/** Floating bottom tab bar for phones, where the thumb already is: Today, History, Analytics, Settings. */
 export function TabBarLinks() {
   const path = usePathname();
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-800/80 bg-bg pb-[env(safe-area-inset-bottom)] sm:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-safe pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:hidden"
     >
-      <div className="mx-auto grid h-(--tabbar-h) max-w-xl grid-cols-2 px-safe">
-        {LINKS.map(({ href, label, Icon, match }) => {
-          const active = match(path);
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition active:scale-95 ${
-                active ? "text-accent" : "text-zinc-500"
-              }`}
-            >
-              <Icon className="h-6 w-6" />
-              {label}
-            </Link>
-          );
-        })}
+      {/* Cards scrolling under the bar fade into the page color, so the bar stands clear. A
+          gradient, not a backdrop blur, which is costly to repaint while scrolling. */}
+      <div
+        aria-hidden
+        className="absolute inset-x-0 -top-10 bottom-0 bg-gradient-to-t from-bg from-45% via-bg/80 to-transparent"
+      />
+      <div className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-4 items-center rounded-[1.75rem] border border-zinc-800 bg-zinc-900 px-1 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.3)]">
+        {LINKS.map((l) => (
+          <TabLink key={l.href} {...l} active={l.match(path)} />
+        ))}
       </div>
     </nav>
   );

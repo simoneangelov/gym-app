@@ -2,10 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   buildSetRows,
   escapeLike,
+  exerciseMatches,
+  exerciseRank,
+  exerciseWords,
+  sameExerciseName,
+  setRounds,
+  splitEquipment,
   isUniqueViolation,
   MAX_SETS_PER_ADD,
   normalizeExerciseName,
+  groupSupersets,
   parseSetInput,
+  setBadges,
 } from "./sets";
 
 const base = { exercise: "Bench Press", reps: "5", weight: "135", count: "3" };
@@ -89,5 +97,126 @@ describe("parseSetInput maxWeight", () => {
   });
   it("rejects weights over a custom limit (e.g. kg)", () => {
     expect(parseSetInput(fields, { maxWeight: 4500 })).toEqual({ ok: false, error: "Weight looks off." });
+  });
+});
+
+describe("setBadges", () => {
+  it("numbers working sets and marks warm-ups and drop sets", () => {
+    expect(setBadges(["warmup", "normal", "normal", "drop", "drop", "failure"])).toEqual([
+      "W",
+      "1",
+      "2",
+      "D",
+      "D",
+      "3",
+    ]);
+  });
+
+  it("treats a missing type as a normal set", () => {
+    expect(setBadges([undefined, null, "normal"])).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("groupSupersets", () => {
+  it("keeps a superset's exercises together at the first one's position", () => {
+    const groups = new Map([
+      ["b", "g1"],
+      ["d", "g1"],
+    ]);
+    expect(groupSupersets(["a", "b", "c", "d"], groups)).toEqual([
+      { group: null, ids: ["a"] },
+      { group: "g1", ids: ["b", "d"] },
+      { group: null, ids: ["c"] },
+    ]);
+  });
+
+  it("shows a group with one exercise left as a normal card", () => {
+    expect(groupSupersets(["a", "b"], new Map([["a", "g1"]]))).toEqual([
+      { group: null, ids: ["a"] },
+      { group: null, ids: ["b"] },
+    ]);
+  });
+});
+
+describe("exercise search", () => {
+  it("normalizes words: case, plurals and shorthand", () => {
+    expect(exerciseWords("BB Squats")).toEqual(["barbell", "squat"]);
+    expect(exerciseWords("DB bench presses")).toEqual(["dumbbell", "bench", "press"]);
+    expect(exerciseWords("RDL")).toEqual(["romanian", "deadlift"]);
+    expect(exerciseWords("Glutes")).toEqual(["glute"]);
+  });
+
+  it("finds every squat variation from 'squats'", () => {
+    const names = ["Squat", "BB squats", "Front squat", "Barbell back squat", "Leg press"];
+    expect(names.filter((n) => exerciseMatches(n, "squats"))).toEqual([
+      "Squat",
+      "BB squats",
+      "Front squat",
+      "Barbell back squat",
+    ]);
+  });
+
+  it("matches shorthand both ways and partial words", () => {
+    expect(exerciseMatches("BB squats", "barbell squat")).toBe(true);
+    expect(exerciseMatches("Barbell back squat", "bb squat")).toBe(true);
+    expect(exerciseMatches("Dumbbell bench press", "db pre")).toBe(true);
+    expect(exerciseMatches("Romanian deadlift", "rdl")).toBe(true);
+    expect(exerciseMatches("Leg press", "squat")).toBe(false);
+  });
+
+  it("keeps words that end in ss or us", () => {
+    expect(exerciseWords("Press")).toEqual(["press"]);
+    expect(exerciseWords("Gluteus")).toEqual(["gluteus"]);
+  });
+});
+
+describe("sameExerciseName", () => {
+  it("treats spelling variants as the same exercise", () => {
+    expect(sameExerciseName("BB squats", "Barbell squat")).toBe(true);
+    expect(sameExerciseName("Squats", "squat")).toBe(true);
+    expect(sameExerciseName("Squat", "Front squat")).toBe(false);
+  });
+});
+
+describe("equipment is a preference, not a requirement", () => {
+  it("'bb squa' still finds plain Squats, ranking barbell versions first", () => {
+    const names = ["Squats", "BB squats", "Leg press", "Front squat"];
+    const found = names.filter((n) => exerciseMatches(n, "bb squa"));
+    expect(found).toEqual(["Squats", "BB squats", "Front squat"]);
+    const ranked = [...found].sort((a, b) => exerciseRank(b, "bb squa") - exerciseRank(a, "bb squa"));
+    expect(ranked[0]).toBe("BB squats");
+  });
+
+  it("typing only an equipment word lists that equipment", () => {
+    expect(exerciseMatches("Dumbbell row", "db")).toBe(true);
+    expect(exerciseMatches("Squats", "db")).toBe(false);
+  });
+});
+
+describe("splitEquipment", () => {
+  it("moves a leading equipment word into the equipment field", () => {
+    expect(splitEquipment("BB squats")).toEqual({ name: "Squats", equipment: "barbell" });
+    expect(splitEquipment("dumbbell row")).toEqual({ name: "Row", equipment: "dumbbell" });
+    expect(splitEquipment("KB swings")).toEqual({ name: "Swings", equipment: "kettlebell" });
+  });
+
+  it("leaves other names alone", () => {
+    expect(splitEquipment("Goblet squat")).toEqual({ name: "Goblet squat", equipment: null });
+    expect(splitEquipment("Barbell")).toEqual({ name: "Barbell", equipment: null });
+  });
+});
+
+describe("setRounds", () => {
+  it("starts a round at each normal or warm-up set and keeps drop sets with their set", () => {
+    const rounds = setRounds([
+      { id: "a", set_type: "normal" },
+      { id: "b", set_type: "drop" },
+      { id: "c", set_type: null },
+      { id: "d", set_type: "warmup" },
+    ]);
+    expect(rounds.map((r) => r.map((x) => `${x.set.id}:${x.badge}`))).toEqual([["a:1", "b:D"], ["c:2"], ["d:W"]]);
+  });
+  it("puts a leading drop set in its own round", () => {
+    expect(setRounds([{ set_type: "drop" }]).length).toBe(1);
   });
 });

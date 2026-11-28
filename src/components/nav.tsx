@@ -1,64 +1,79 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { setWeightUnit } from "@/app/actions";
+import { leaveVisitorMode } from "@/app/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getProfile, requireUser } from "@/lib/supabase/server";
-import { AccountMenu } from "./account-menu";
+import { getHeaderIdentity, getProfile, getViewer } from "@/lib/supabase/server";
+import { Monogram } from "./monogram";
 import { ThemeSync } from "./theme-picker";
 import { HeaderLinks, TabBarLinks } from "./nav-links";
 
 export function Nav() {
   return (
-    <header className="sticky top-0 z-20 border-b border-zinc-900 bg-bg pt-safe">
+    // data-site-header: hidden on a live workout, where the pink banner takes its place.
+    <header data-site-header className="sticky top-0 z-20 border-b border-zinc-900 bg-bg pt-safe">
       <div className="mx-auto flex h-14 max-w-xl items-center gap-3 px-safe">
-        <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold tracking-tight">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-zinc-950">L</span>
-          Lift Log
-        </Link>
-        <Suspense>
-          <HeaderControls />
+        <Suspense fallback={<span className="h-6 w-44 animate-pulse rounded-lg bg-zinc-900" />}>
+          <HeaderContent />
         </Suspense>
       </div>
     </header>
   );
 }
 
-async function HeaderControls() {
-  const email = hasSupabaseEnv ? (await requireUser()).email : null;
-  if (!email) return null;
-  const { weightUnit: unit, theme } = await getProfile();
+function Title({ text, emoji }: { text: string; emoji?: string | null }) {
+  return (
+    <Link href="/" className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
+      {emoji && (
+        <span aria-hidden className="not-barbie shrink-0 text-2xl leading-none">
+          {emoji}
+        </span>
+      )}
+      {/* Barbie theme: a hot-pink script monogram of the name's first letter instead of the emoji. */}
+      <span className="barbie-only">
+        <Monogram letter={text.trim().charAt(0).toUpperCase() || "S"} size={30} />
+      </span>
+      <span className="truncate">{text}</span>
+    </Link>
+  );
+}
+
+/** "<Name>'s workouts" for the signed-in user (set in Settings); "Lift Log" otherwise. */
+async function HeaderContent() {
+  if (!hasSupabaseEnv) return <Title text="Lift Log" />;
+  const { userId, isVisitor } = await getViewer();
+  if (!userId && !isVisitor) return <Title text="Lift Log" />;
+
+  // Visitors: just the app's name, a Visitor badge and Sign in; no tabs (their home picks whose
+  // workouts to see).
+  if (isVisitor) {
+    return (
+      <>
+        <Title text="Lift Log" />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <span className="rounded-full border border-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-400">
+            Visitor
+          </span>
+          <form action={leaveVisitorMode}>
+            <button className="btn-primary min-h-9 px-3 py-1.5">Sign in</button>
+          </form>
+        </div>
+      </>
+    );
+  }
+
+  const { name, emoji } = await getHeaderIdentity();
+  const title = name ? `${name}'s workouts` : "My workouts";
+  const { theme } = await getProfile();
   return (
     <>
       <ThemeSync theme={theme} />
+      <Title text={title} emoji={emoji} />
       <HeaderLinks />
-      <div className="ml-auto flex items-center gap-1">
-        <form
-          action={setWeightUnit}
-          className="flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5 text-sm"
-          aria-label="Weight unit"
-        >
-          {(["lb", "kg"] as const).map((u) => (
-            <button
-              key={u}
-              name="unit"
-              value={u}
-              aria-pressed={u === unit}
-              title={`Show weights in ${u}`}
-              className={`h-9 min-w-11 rounded-[10px] px-2.5 font-medium transition ${
-                u === unit ? "bg-zinc-700 text-zinc-50" : "text-zinc-500 hover:text-zinc-200"
-              }`}
-            >
-              {u}
-            </button>
-          ))}
-        </form>
-        <AccountMenu email={email} theme={theme} />
-      </div>
     </>
   );
 }
 
-/** Bottom tab bar on phones. Hidden when signed out. */
+/** Bottom tab bar on phones. Hidden when signed out and for visitors. */
 export function TabBar() {
   return (
     <Suspense>
@@ -68,6 +83,9 @@ export function TabBar() {
 }
 
 async function TabBarInner() {
-  const signedIn = hasSupabaseEnv && Boolean((await requireUser()).userId);
-  return signedIn ? <TabBarLinks /> : null;
+  if (!hasSupabaseEnv) return null;
+  // Signed-in members only: visitors have a single page.
+  const { userId } = await getViewer();
+  if (!userId) return null;
+  return <TabBarLinks />;
 }

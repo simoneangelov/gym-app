@@ -1,0 +1,208 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { breakUpSuperset, removeExerciseFromWorkout } from "@/app/actions";
+import { EditExerciseDialog } from "./edit-exercise-button";
+import type { ExerciseChoice } from "./exercise-picker";
+import { ChartIcon, DotsIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon } from "./icons";
+import { supersetColor } from "./superset-colors";
+import { SupersetDialog } from "./superset-button";
+import { TrendsDialog } from "./trends-dialog";
+
+type Member = {
+  id: string;
+  name: string;
+  equipment: string | null;
+  description: string | null;
+  setCount: number;
+};
+
+/**
+ * The one ⋯ menu on a superset card. Superset-wide items first (add an exercise, break it
+ * up), then each exercise's Edit and Remove under its letter, so it's clear what each affects.
+ */
+export function SupersetMenu({
+  workoutId,
+  members,
+  inWorkout,
+  library,
+}: {
+  workoutId: string;
+  members: Member[];
+  /** The workout's other exercises, as seen from the first member (its partners marked sameSuperset). */
+  inWorkout: (ExerciseChoice & { sameSuperset: boolean })[];
+  library: ExerciseChoice[];
+}) {
+  const [menu, setMenu] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [trends, setTrends] = useState<number | null>(null);
+  const [removing, setRemoving] = useState<number | null>(null);
+  const [pending, start] = useTransition();
+  const wrap = useRef<HTMLDivElement>(null);
+  const confirm = useRef<HTMLDialogElement>(null);
+
+  // Close the menu on a tap outside it or Escape.
+  useEffect(() => {
+    if (!menu) return;
+    const outside = (e: Event) => !wrap.current?.contains(e.target as Node) && setMenu(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
+
+  // "Are you sure?" opens once an exercise is picked for removal.
+  useEffect(() => {
+    if (removing !== null && !confirm.current?.open) confirm.current?.showModal();
+  }, [removing]);
+
+  const pick = (action: () => void) => () => {
+    setMenu(false);
+    action();
+  };
+
+  const breakUp = () => {
+    const fd = new FormData();
+    fd.set("workout_id", workoutId);
+    fd.set("exercise_id", members[0].id);
+    start(async () => {
+      await breakUpSuperset(fd);
+    });
+  };
+
+  const item =
+    "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition hover:bg-zinc-800 active:bg-zinc-800";
+  const doomed = removing === null ? null : members[removing];
+
+  return (
+    <div ref={wrap} className="relative">
+      <button
+        type="button"
+        onClick={() => setMenu((m) => !m)}
+        aria-haspopup="menu"
+        aria-expanded={menu}
+        aria-label="Superset options"
+        className={`grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition hover:text-zinc-100 active:scale-95 ${
+          pending ? "animate-pulse" : ""
+        }`}
+      >
+        <DotsIcon className="h-5 w-5" />
+      </button>
+
+      {menu && (
+        <div
+          role="menu"
+          className="card absolute top-full right-0 z-30 mt-1 w-64 bg-zinc-900 p-1 shadow-xl shadow-black/20"
+        >
+          <button type="button" role="menuitem" className={item} onClick={pick(() => setAdding(true))}>
+            <PlusIcon className="h-[18px] w-[18px] text-zinc-400" />
+            Add exercise to superset…
+          </button>
+          <button type="button" role="menuitem" className={item} onClick={pick(breakUp)}>
+            <UnlinkIcon className="h-[18px] w-[18px] text-zinc-400" />
+            Break up superset
+          </button>
+          {members.map((m, i) => (
+            <div key={m.id} className="mt-1 border-t border-zinc-800 pt-1">
+              <p className="flex items-center gap-2 px-3 pt-1.5 pb-1 text-xs font-semibold text-zinc-500">
+                <span aria-hidden className={`h-3 w-3 shrink-0 rounded-sm ${supersetColor(i).swatch}`} />
+                <span className="truncate">{m.name}</span>
+              </p>
+              <button type="button" role="menuitem" className={item} onClick={pick(() => setTrends(i))}>
+                <ChartIcon className="h-[18px] w-[18px] text-zinc-400" />
+                See trends
+              </button>
+              <button type="button" role="menuitem" className={item} onClick={pick(() => setEditing(i))}>
+                <PencilIcon className="h-[18px] w-[18px] text-zinc-400" />
+                Edit
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={`${item} text-red-400`}
+                onClick={pick(() => setRemoving(i))}
+              >
+                <TrashIcon className="h-[18px] w-[18px]" />
+                Remove from workout
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Dialogs stay mounted outside the menu, which unmounts when it closes. */}
+      <SupersetDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        workoutId={workoutId}
+        exerciseId={members[0].id}
+        exerciseName={members.map((m) => m.name).join(" + ")}
+        inWorkout={inWorkout}
+        library={library}
+        inSuperset={false}
+      />
+      {members.map((m, i) => (
+        <TrendsDialog
+          key={`trends-${m.id}`}
+          open={trends === i}
+          onClose={() => setTrends(null)}
+          exerciseId={m.id}
+          exerciseName={m.name}
+          workoutId={workoutId}
+          bodyweight={m.equipment === "bodyweight"}
+        />
+      ))}
+      {members.map((m, i) => (
+        <EditExerciseDialog
+          key={m.id}
+          open={editing === i}
+          onClose={() => setEditing(null)}
+          id={m.id}
+          name={m.name}
+          equipment={m.equipment}
+          description={m.description}
+        />
+      ))}
+      <dialog
+        ref={confirm}
+        aria-label="Remove exercise"
+        onClose={() => setRemoving(null)}
+        onClick={(e) => e.target === e.currentTarget && confirm.current?.close()}
+        className="m-auto w-[calc(100%-2rem)] max-w-xs rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      >
+        {doomed && (
+          <form
+            action={async (fd) => {
+              confirm.current?.close();
+              await removeExerciseFromWorkout(fd);
+            }}
+            className="space-y-4 p-5"
+          >
+            <input type="hidden" name="workout_id" value={workoutId} />
+            <input type="hidden" name="exercise_id" value={doomed.id} />
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-bold tracking-tight">Are you sure?</h2>
+              <p className="text-sm text-zinc-400">
+                {doomed.setCount
+                  ? `Remove ${doomed.name} and its ${doomed.setCount} set${doomed.setCount === 1 ? "" : "s"} from this workout?`
+                  : `Remove ${doomed.name} from this workout?`}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" autoFocus onClick={() => confirm.current?.close()} className="btn-ghost h-12">
+                No
+              </button>
+              <button className="btn h-12 bg-red-400 font-semibold text-zinc-950 hover:brightness-110">
+                Yes, remove
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+    </div>
+  );
+}

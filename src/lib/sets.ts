@@ -66,3 +66,171 @@ export function buildSetRows(workoutId: string, exerciseId: string, input: SetIn
 export function isUniqueViolation(error: { code?: string } | null | undefined) {
   return error?.code === "23505";
 }
+
+// ---------- Set types ----------
+
+export const SET_TYPES = ["normal", "warmup", "drop", "failure"] as const;
+export type SetType = (typeof SET_TYPES)[number];
+
+export const SET_TYPE_LABELS: Record<SetType, string> = {
+  normal: "Normal",
+  warmup: "Warm-up",
+  drop: "Drop set",
+  failure: "To failure",
+};
+
+export function isSetType(v: unknown): v is SetType {
+  return typeof v === "string" && (SET_TYPES as readonly string[]).includes(v);
+}
+
+/**
+ * The badge for each set, in order: warm-ups show "W", drop sets "D", and working sets
+ * (normal or to failure) are numbered 1, 2, 3… Unknown types count as normal.
+ */
+export function setBadges(types: (string | null | undefined)[]) {
+  let n = 0;
+  return types.map((t) => (t === "warmup" ? "W" : t === "drop" ? "D" : String(++n)));
+}
+
+// ---------- Supersets ----------
+
+/**
+ * One superset exercise's sets in rounds, for the paired superset card: each normal or
+ * warm-up set starts a round and its drop sets ride along with it. Badges as in setBadges.
+ */
+export function setRounds<T extends { set_type?: string | null }>(sets: T[]) {
+  const badges = setBadges(sets.map((s) => s.set_type));
+  const rounds: { set: T; badge: string }[][] = [];
+  sets.forEach((set, i) => {
+    if (set.set_type === "drop" && rounds.length) rounds[rounds.length - 1].push({ set, badge: badges[i] });
+    else rounds.push([{ set, badge: badges[i] }]);
+  });
+  return rounds;
+}
+
+/**
+ * Orders a workout's exercise cards so each superset's exercises sit together, at the spot
+ * of its first exercise. `ids` is the exercises in logged order; `groupOf` maps an exercise
+ * to its superset. Returns runs: a superset (group id + its exercises) or a lone exercise.
+ */
+export function groupSupersets(ids: string[], groupOf: Map<string, string>) {
+  const runs: { group: string | null; ids: string[] }[] = [];
+  const seen = new Set<string>();
+  for (const id of ids) {
+    const group = groupOf.get(id) ?? null;
+    if (!group) {
+      runs.push({ group: null, ids: [id] });
+      continue;
+    }
+    if (seen.has(group)) continue;
+    seen.add(group);
+    const members = ids.filter((x) => groupOf.get(x) === group);
+    // A group with only one exercise left on the page shows as a normal card.
+    runs.push(members.length > 1 ? { group, ids: members } : { group: null, ids: members });
+  }
+  return runs;
+}
+
+// ---------- Exercise search ----------
+
+/** Common gym shorthand, expanded on both sides so "BB squat" and "barbell squats" meet. */
+const ABBREVIATIONS: Record<string, string> = {
+  bb: "barbell",
+  db: "dumbbell",
+  kb: "kettlebell",
+  bw: "bodyweight",
+  ohp: "overhead press",
+  rdl: "romanian deadlift",
+  sldl: "stiff leg deadlift",
+  sl: "single leg",
+  ghr: "glute ham raise",
+};
+
+/** Lowercase words with shorthand expanded and plurals made singular: "BB Squats" → ["barbell", "squat"]. */
+export function exerciseWords(text: string) {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .flatMap((w) => (ABBREVIATIONS[w] ?? w).split(" "))
+    .map(singular);
+}
+
+/** "squats" → "squat", "presses" → "press"; leaves "press", "gluteus" and short words alone. */
+function singular(w: string) {
+  if (w.length <= 3 || /(ss|us)$/.test(w)) return w;
+  if (/(sh|ch|x|ss)es$/.test(w)) return w.slice(0, -2);
+  return w.endsWith("s") ? w.slice(0, -1) : w;
+}
+
+/** Same exercise once case, plurals and shorthand are ignored ("BB squats" = "barbell squat"). */
+export function sameExerciseName(a: string, b: string) {
+  return exerciseWords(a).join(" ") === exerciseWords(b).join(" ");
+}
+
+/** Equipment words: a preference when searching, not a requirement ("BB squat" still finds "Squats"). */
+const EQUIPMENT = new Set(["barbell", "dumbbell", "kettlebell", "bodyweight", "machine", "cable", "smith", "band", "ez", "trap"]);
+
+/**
+ * Does this exercise name match what's typed? Every typed word must start some word of the
+ * name, ignoring case, plurals and shorthand, except equipment words (BB, DB, cable…), which
+ * only rank results. So "squats" finds "Squat", "BB squats" and "Front squat", and
+ * "bb squa" still finds plain "Squats".
+ */
+export function exerciseMatches(name: string, query: string) {
+  const want = exerciseWords(query);
+  const core = want.filter((w) => !EQUIPMENT.has(w));
+  const required = core.length ? core : want;
+  if (!required.length) return true;
+  const have = exerciseWords(name);
+  return required.every((q) => have.some((h) => h.startsWith(q)));
+}
+
+/**
+ * How well a matching name fits what's typed, for ordering results: the same exercise
+ * first, then names with the typed equipment, then names that start with the typed text.
+ */
+export function exerciseRank(name: string, query: string) {
+  const want = exerciseWords(query);
+  const have = exerciseWords(name);
+  let score = 0;
+  if (want.join(" ") === have.join(" ")) score += 100;
+  for (const w of want) if (EQUIPMENT.has(w) && have.includes(w)) score += 10;
+  if (want.length && have[0]?.startsWith(want[0])) score += 1;
+  return score;
+}
+
+// ---------- Equipment ----------
+
+export const EQUIPMENT_TYPES = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "bodyweight", "cardio", "other"] as const;
+export type Equipment = (typeof EQUIPMENT_TYPES)[number];
+
+export const EQUIPMENT_LABELS: Record<Equipment, string> = {
+  barbell: "Barbell",
+  dumbbell: "Dumbbell",
+  kettlebell: "Kettlebell",
+  machine: "Machine",
+  cable: "Cable",
+  bodyweight: "Bodyweight",
+  cardio: "Cardio",
+  other: "Other",
+};
+
+export function isEquipment(v: unknown): v is Equipment {
+  return typeof v === "string" && (EQUIPMENT_TYPES as readonly string[]).includes(v);
+}
+
+/**
+ * Splits equipment off a typed name for a new exercise: "BB squats" → Squats + barbell,
+ * "Dumbbell row" → Row + dumbbell. Names without a leading equipment word are unchanged.
+ */
+export function splitEquipment(typed: string): { name: string; equipment: Equipment | null } {
+  const name = normalizeExerciseName(typed);
+  const [first, ...rest] = name.split(" ");
+  const expanded = ABBREVIATIONS[first.toLowerCase()] ?? first.toLowerCase();
+  if (rest.length && isEquipment(expanded) && expanded !== "other") {
+    const movement = rest.join(" ");
+    return { name: movement.charAt(0).toUpperCase() + movement.slice(1), equipment: expanded };
+  }
+  return { name, equipment: null };
+}

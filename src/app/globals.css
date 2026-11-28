@@ -3,6 +3,7 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-monogram: var(--font-lobster);
 }
 
 /*
@@ -16,12 +17,24 @@
 @theme {
   --color-bg: #0b0b0c;
   --color-accent: #c6f432;
+  /* "Done for today" on Today: a calm green, and the color of text/icons on it. */
+  --color-done: #4ade80;
+  --color-on-done: #052e16;
 }
 
 :root {
   color-scheme: dark;
-  /* Height of the bottom tab bar, not counting the home-indicator safe area. */
-  --tabbar-h: 4rem;
+  /* Space the floating bottom tab bar takes (bar + its gap below), not counting the home-indicator safe area. */
+  --tabbar-h: 5rem;
+  /* Superset exercise colors, in order (components/superset-colors.ts): berry, lavender,
+     peach, teal. Themes can swap them (Christmas does). */
+  --ss-1: #a21caf;
+  --ss-2: #8b5cf6;
+  --ss-3: #fb923c;
+  --ss-4: #14b8a6;
+  /* Equipment pills (Barbell, Dumbbell…): accent text on a light accent tint. */
+  --pill-fg: var(--color-accent);
+  --pill-bg: color-mix(in oklab, var(--color-accent) 12%, transparent);
 }
 
 /* Light: zinc scale flipped, accent darkened so it reads on white. */
@@ -29,6 +42,8 @@
   color-scheme: light;
   --color-bg: #f4f4f5;
   --color-accent: #4d7c0f;
+  --color-done: #16a34a;
+  --color-on-done: #ffffff;
   --color-zinc-950: #ffffff;
   --color-zinc-900: #ffffff;
   --color-zinc-800: #e4e4e7;
@@ -50,6 +65,9 @@
   color-scheme: light;
   --color-bg: #ffe3f1;
   --color-accent: #e0218a;
+  /* Done for today stays on-brand: the hot pink. */
+  --color-done: #e0218a;
+  --color-on-done: #ffffff;
   --color-zinc-950: #ffffff;
   --color-zinc-900: #fff6fb;
   --color-zinc-800: #f8c4de;
@@ -66,6 +84,33 @@
   --color-red-950: #fecaca;
 }
 
+/* Christmas: deep pine page, candy-cane red accent, cream text, and snow (see .snow). */
+:root[data-theme="christmas"] {
+  color-scheme: dark;
+  --color-bg: #0b2016;
+  --color-accent: #ef4444;
+  /* zinc-950 is only used on the accent (text, the round + on the banner): cream on red. */
+  --color-zinc-950: #fff8ec;
+  --color-zinc-900: #11301f;
+  --color-zinc-800: #1e4631;
+  --color-zinc-700: #2d5c44;
+  --color-zinc-600: #4d7a62;
+  --color-zinc-500: #80a28d;
+  --color-zinc-400: #aac4b2;
+  --color-zinc-300: #d2e2d6;
+  --color-zinc-200: #eaf1eb;
+  --color-zinc-100: #fbf6ea;
+  --color-zinc-50: #fffdf6;
+  /* Equipment pills in gold, which reads better on pine than red does. */
+  --pill-fg: #f2c14e;
+  --pill-bg: color-mix(in oklab, #f2c14e 15%, transparent);
+  /* Superset colors: holly red, gold, mint, silver. */
+  --ss-1: #ef4444;
+  --ss-2: #eab308;
+  --ss-3: #4ade80;
+  --ss-4: #cbd5e1;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -77,6 +122,8 @@ body {
   /* No grey flash on tap in iOS/Android; buttons get their own :active feedback. */
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  /* Full-width banners use 100vw, which can be a scrollbar's width wider than the page. */
+  overflow-x: clip;
 }
 
 /* Removes the 300ms double-tap-zoom delay on every control. */
@@ -131,4 +178,119 @@ summary::-webkit-details-marker {
 @utility px-safe {
   padding-left: max(1rem, env(safe-area-inset-left));
   padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* The "done for today" check on Today breathes slowly: a calm glow in and out. */
+@keyframes done-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-done) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 18px color-mix(in oklab, var(--color-done) 0%, transparent);
+  }
+}
+
+/* This week's progress ring (this-week.tsx): each done segment draws in from its start.
+   --c is the ring's circumference. */
+@keyframes ring-segment {
+  from {
+    stroke-dasharray: 0 var(--c);
+  }
+}
+
+/* Live workout banner: a light sheen that sweeps across it. Off for people who prefer
+   reduced motion. */
+@keyframes live-sheen {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-20deg);
+  }
+}
+
+@utility animate-live-sheen {
+  animation: live-sheen 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-live-sheen {
+    animation: none;
+  }
+}
+
+/* On a live workout the full-width banner replaces the site header. Routes you navigated
+   away from stay in the DOM, hidden by React's <Activity> with an inline display: none, so
+   only a banner that is actually showing counts. */
+body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
+  display: none;
+}
+
+/* Christmas theme: falling snow (components/snow.tsx). Snow only moves (transform), so it
+   stays cheap to animate. */
+.snow {
+  display: none;
+}
+:root[data-theme="christmas"] .snow {
+  display: block;
+}
+.snowflake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: #fff;
+  animation: snowfall linear infinite;
+  will-change: transform;
+}
+@keyframes snowfall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(var(--drift, 0), calc(100vh + 24px), 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none !important;
+  }
+}
+
+/* Barbie theme (key "pink"): the monogram sticker (components/monogram.tsx) everywhere: tiled
+   faintly behind everything (.barbie-pattern), floating up the screen (.charms), on the live
+   banner and next to the name in place of the emoji (.barbie-only / .not-barbie). */
+.charms,
+.barbie-pattern,
+.barbie-only {
+  display: none;
+}
+:root[data-theme="pink"] .charms,
+:root[data-theme="pink"] .barbie-pattern {
+  display: block;
+}
+:root[data-theme="pink"] .barbie-only {
+  display: inline-block;
+}
+:root[data-theme="pink"] .not-barbie {
+  display: none;
+}
+.charm {
+  position: absolute;
+  bottom: -40px;
+  animation: charm-float linear infinite;
+  will-change: transform;
+}
+@keyframes charm-float {
+  from {
+    transform: translate3d(0, 0, 0) rotate(-8deg);
+  }
+  to {
+    transform: translate3d(var(--drift, 0), calc(-100vh - 80px), 0) rotate(8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .charms {
+    display: none !important;
+  }
 }

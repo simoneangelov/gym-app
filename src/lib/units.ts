@@ -19,3 +19,12 @@ export function fromUnit(value: number, unit: WeightUnit) {
   const lb = unit === "kg" ? value * LB_PER_KG : value;
   return Math.round(lb * 100) / 100;
 }
+
+/** The smallest common plate jump: 5 lb or 2.5 kg. */
+export const plateStep = (unit: WeightUnit) => (unit === "kg" ? 2.5 : 5);
+
+/** A drop set's weight: about 20% lighter than `weight`, rounded down to a plate step (never below 0). */
+export function dropSetWeight(weight: number, unit: WeightUnit) {
+  const step = plateStep(unit);
+  return Math.max(0, Math.floor((weight * 0.8) / step) * step);
+}
