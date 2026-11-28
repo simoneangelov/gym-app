@@ -13,13 +13,15 @@ export function doneThisWeek(dates: string[], today: string) {
   const [y, m, d] = today.split("-").map(Number);
   const yesterday = localISODate(new Date(y, m - 1, d - 1));
   const [ly, lm, ld] = last.split("-").map(Number);
+  const lastDate = new Date(ly, lm - 1, ld);
   const day =
-    last === today
-      ? "today"
-      : last === yesterday
-        ? "yesterday"
-        : new Date(ly, lm - 1, ld).toLocaleDateString("en-US", { weekday: "long" });
-  return { count: done.length, label: `Done ${day}` };
+    last === today ? "today" : last === yesterday ? "yesterday" : lastDate.toLocaleDateString("en-US", { weekday: "long" });
+  return {
+    count: done.length,
+    label: `Done ${day}`,
+    /** The day on its own, short: "Today", "Yesterday", "Thu". */
+    short: last === today ? "Today" : last === yesterday ? "Yesterday" : lastDate.toLocaleDateString("en-US", { weekday: "short" }),
+  };
 }
 
 /**

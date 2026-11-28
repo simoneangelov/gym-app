@@ -26,8 +26,8 @@ type WorkoutRow = {
 export const instant = false;
 
 /**
- * History → Workouts: the calendar (scrolls back a year; other members' days if turned on)
- * with this week's split progress under it, and
+ * History → Workouts: this week's split progress, the calendar (scrolls back a year; other
+ * members' days if turned on), and
  * Recent: every workout, newest first. A workout still in progress is marked and opens on Today.
  */
 export default async function HistoryPage() {
@@ -68,10 +68,12 @@ export default async function HistoryPage() {
     <div className="space-y-6">
       <HistoryTabs active="workouts" />
 
+      {/* This week first: how far through your split you are. Then the calendar, then every workout. */}
+      <SplitProgress types={types} done={doneThisWeek} />
+
       <WeekStrip
         workouts={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
         others={profile.showMembers ? members : undefined}
-        footer={types.length > 0 && <SplitProgress types={types} done={doneThisWeek} />}
       />
 
       {error && <p className="text-sm text-amber-400">{error.message}</p>}

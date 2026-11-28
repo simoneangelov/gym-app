@@ -3,12 +3,12 @@
 import { useSyncExternalStore } from "react";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
-import { progressMessage, splitProgress } from "@/lib/this-week";
+import { doneThisWeek, progressMessage, splitProgress } from "@/lib/this-week";
 import { CheckIcon } from "./icons";
 
 const noop = () => () => {};
 
-const SIZE = 68;
+const SIZE = 76;
 const STROKE = 7;
 const R = (SIZE - STROKE) / 2;
 const C = 2 * Math.PI * R;
@@ -60,10 +60,10 @@ function Ring({ done, total }: { done: number; total: number }) {
 }
 
 /**
- * This week's split (under the calendar on Today): a segmented ring and an upbeat line about
- * where you are ("Halfway there!", "One more to go!", "Week complete!") that names what's
- * left. Starts over every Sunday. "This week" is the viewer's own, so it fills in after
- * hydration.
+ * "This week" at the top of History: a segmented ring and an upbeat headline about where you
+ * are ("Halfway there!", "One more to go!", "Week complete!") that names what's left, then
+ * one chip per split workout: done ones filled with the day ("Thu"), the rest outlined.
+ * Starts over every Sunday. "This week" is the viewer's own, so it fills in after hydration.
  */
 export function SplitProgress({ types, done }: { types: WorkoutType[]; done: { typeId: string; date: string }[] }) {
   const today = useSyncExternalStore(noop, () => localISODate(new Date()), () => null);
@@ -75,20 +75,56 @@ export function SplitProgress({ types, done }: { types: WorkoutType[]; done: { t
   const complete = !!p && p.left === 0;
 
   return (
-    <div
-      className={`mt-3 flex items-center gap-4 rounded-2xl border p-3 pr-4 ${
-        complete ? "border-accent/50 bg-accent/15" : "border-accent/20 bg-accent/8"
-      }`}
-      role="status"
-      aria-label={p ? `${p.done} of ${total} workouts done this week` : undefined}
+    <section
+      aria-label="This week"
+      className={`rounded-3xl border p-4 ${complete ? "border-accent/50 bg-accent/15" : "border-accent/20 bg-accent/8"}`}
     >
-      <Ring done={p?.done ?? 0} total={total} />
-      <div className="min-w-0">
-        <p className={`text-lg leading-tight font-black tracking-tight ${complete ? "text-accent" : "text-zinc-100"}`}>
-          {message?.title ?? " "}
-        </p>
-        <p className="mt-0.5 text-sm text-zinc-400">{message?.sub ?? " "}</p>
+      <div className="flex items-center gap-4" role="status" aria-label={p ? `${p.done} of ${total} workouts done this week` : undefined}>
+        <Ring done={p?.done ?? 0} total={total} />
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">This week</p>
+          <p className={`mt-0.5 text-xl leading-tight font-black tracking-tight ${complete ? "text-accent" : "text-zinc-100"}`}>
+            {message?.title ?? "\u00a0"}
+          </p>
+          <p className="mt-0.5 text-sm text-zinc-400">{message?.sub ?? "\u00a0"}</p>
+        </div>
       </div>
-    </div>
+
+      {/* Each workout of the split: done (with the day) or still to do. */}
+      <ul className="mt-4 grid grid-cols-2 gap-2">
+        {types.map((t) => {
+          const status = today ? doneThisWeek(done.filter((d) => d.typeId === t.id).map((d) => d.date), today) : null;
+          const count = Math.min(status?.count ?? 0, t.per_week);
+          const finished = count >= t.per_week;
+          return (
+            <li
+              key={t.id}
+              className={`flex min-h-14 items-center gap-2.5 rounded-xl px-3 py-2 text-sm ${
+                finished
+                  ? "bg-accent/15 font-semibold text-zinc-100"
+                  : "border border-dashed border-zinc-700 text-zinc-400"
+              }`}
+            >
+              {finished ? (
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-zinc-950">
+                  <CheckIcon className="h-3 w-3" strokeWidth={3.5} />
+                </span>
+              ) : (
+                <span className="h-5 w-5 shrink-0 rounded-full border-2 border-zinc-700" />
+              )}
+              {/* The name gets the whole width; when (or how many of how many) goes under it. */}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate leading-tight">{t.name}</span>
+                {(status || t.per_week > 1) && (
+                  <span className="block text-xs leading-tight font-normal text-zinc-500">
+                    {t.per_week > 1 ? `${count} of ${t.per_week}${status ? ` · ${status.short}` : ""}` : status?.short}
+                  </span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
