@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { leaveComment } from "@/app/actions";
-import { CheckIcon } from "./icons";
+import { Glow } from "./glow";
+import { CheckIcon, MessageIcon } from "./icons";
 
 /**
  * For visitors: leave a comment for a member, on one of their workouts (`workout`) or on
@@ -21,11 +22,17 @@ export function CommentBox({ member, workout, memberName }: { member: string; wo
   const sent = state?.message === "Sent" && !body;
 
   return (
-    <form action={action} className="card space-y-3 p-4">
+    // Its own look, unlike the dark cards below: the accent color, with a soft glow.
+    <form
+      action={action}
+      className="relative space-y-3 overflow-hidden rounded-3xl bg-accent p-4 text-zinc-950 shadow-[0_18px_50px_-20px_var(--color-accent)]"
+    >
+      <Glow sheen={false} />
       <input type="hidden" name="member" value={member} />
       {workout && <input type="hidden" name="workout" value={workout} />}
-      <h2 className="text-sm font-semibold text-zinc-300">
-        {workout ? "Comment on this workout" : `Leave a comment for ${memberName}`}
+      <h2 className="relative flex items-center gap-2 text-lg font-black tracking-tight">
+        <MessageIcon className="h-5 w-5" strokeWidth={2.5} />
+        {workout ? "Comment on this workout" : `Leave ${memberName} a comment`}
       </h2>
       <textarea
         name="body"
@@ -36,9 +43,9 @@ export function CommentBox({ member, workout, memberName }: { member: string; wo
         rows={3}
         placeholder={workout ? "Nice work!" : "Keep it up!"}
         aria-label="Comment"
-        className="field resize-none"
+        className="relative block min-h-12 w-full resize-none rounded-xl border border-zinc-950/15 bg-white/25 px-3 py-2.5 text-base text-zinc-950 outline-none placeholder:text-zinc-950/50 focus:border-zinc-950/40"
       />
-      <div className="flex gap-2">
+      <div className="relative flex gap-2">
         <input
           name="name"
           value={name}
@@ -47,18 +54,21 @@ export function CommentBox({ member, workout, memberName }: { member: string; wo
           autoComplete="name"
           placeholder="Your name (optional)"
           aria-label="Your name"
-          className="field"
+          className="min-h-12 w-full rounded-xl border border-zinc-950/15 bg-white/25 px-3 text-base text-zinc-950 outline-none placeholder:text-zinc-950/50 focus:border-zinc-950/40"
         />
-        <button className="btn-primary h-12 shrink-0 px-5" disabled={pending}>
+        <button
+          className="h-12 shrink-0 rounded-xl bg-zinc-950 px-5 text-sm font-bold text-accent transition active:scale-95 disabled:opacity-60"
+          disabled={pending}
+        >
           {pending ? "Sending…" : "Send"}
         </button>
       </div>
       {sent && (
-        <p className="flex items-center gap-1.5 text-sm text-accent" role="status">
+        <p className="relative flex items-center gap-1.5 text-sm font-semibold" role="status">
           <CheckIcon className="h-4 w-4" strokeWidth={3} /> Sent to {memberName}
         </p>
       )}
-      {state?.error && <p className="text-sm text-amber-400">{state.error}</p>}
+      {state?.error && <p className="relative text-sm font-semibold">{state.error}</p>}
     </form>
   );
 }

@@ -597,6 +597,9 @@ export async function WorkoutView({
         </div>
       )}
 
+      {/* Visitors: a comment box for the member, at the very top. */}
+      {isVisitor && <CommentBox member={workout.user_id} workout={workout.id} memberName={visitorMemberName ?? "them"} />}
+
       {live ? liveHero : heading}
 
       {isVisitor && blocks.size === 0 && (
@@ -616,8 +619,6 @@ export async function WorkoutView({
       {/* Finishing is the quiet button at the end of the page. */}
       {live && !isVisitor && <FinishBar id={workout.id} />}
 
-      {/* Visitors can leave a comment on it for the member. */}
-      {isVisitor && <CommentBox member={workout.user_id} workout={workout.id} memberName={visitorMemberName ?? "them"} />}
     </div>
   );
 }

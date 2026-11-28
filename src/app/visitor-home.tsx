@@ -153,6 +153,9 @@ export function VisitorHomeView({
 }) {
   return (
     <div className="space-y-6">
+      {/* Comments first: the one thing a visitor can do here. */}
+      <CommentBox member={selected.id} memberName={selected.name} />
+
       {/* Whose workouts: one chip per member who shares (only when there's more than one). */}
       {members.length > 1 && (
         <nav
@@ -228,7 +231,6 @@ export function VisitorHomeView({
         })}
       </section>
 
-      <CommentBox member={selected.id} memberName={selected.name} />
     </div>
   );
 }

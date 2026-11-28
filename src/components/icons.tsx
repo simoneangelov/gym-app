@@ -171,3 +171,10 @@ export const BellIcon = (p: P) => (
     <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
   </svg>
 );
+
+/** A speech bubble: leave a comment. */
+export const MessageIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+  </svg>
+);
