@@ -209,18 +209,34 @@ export async function WorkoutView({
     </div>
   );
 
-  // Cards in order, with supersets kept together. During a live workout the bottom one (the
-  // exercise you're on now, or the whole superset you're alternating) stands out and the
-  // earlier ones step back.
+  // Cards in order, with supersets kept together. During a live workout one of them (the
+  // exercise you're on, or the whole superset you're alternating) is "current": open and
+  // highlighted. It's the last one you've logged anything in, or added yourself during the
+  // workout. Exercises the workout started with from its template don't count until you log
+  // in them, so a template workout starts on its first exercise. Done ones above it fold and
+  // step back; the template's upcoming ones below it stay folded but look normal.
   const runs = groupSupersets([...blocks.keys()], supersetOf);
-  const current = new Set(live ? (runs.at(-1)?.ids ?? []) : []);
+  const started = Date.parse(workout.created_at);
+  const fromTemplate = new Set(
+    (added ?? []).filter((a) => Date.parse(a.created_at) - started < 15_000).map((a) => a.exercise_id),
+  );
+  const logged = (exId: string) => {
+    const b = blocks.get(exId)!;
+    return b.sets.length > 0 || b.cardio.length > 0;
+  };
+  const active = runs.map((r) => r.ids.some((exId) => logged(exId) || !fromTemplate.has(exId)));
+  const currentIndex = Math.max(0, active.lastIndexOf(true));
+  const current = new Set(live ? (runs[currentIndex]?.ids ?? []) : []);
+  /** "current", "done" (logged in, not current) or "upcoming" (nothing logged yet). */
+  const stateOf = (exId: string) =>
+    current.has(exId) ? "current" : logged(exId) ? "done" : "upcoming";
 
-  // Styled after the live banner. The current card stands out; earlier ones step back.
-  const cardClass = (isCurrent: boolean) =>
+  // Styled after the live banner. The current card stands out; done ones step back.
+  const cardClass = (state: "current" | "done" | "upcoming") =>
     `rounded-2xl border p-4 transition-colors ${
-      isCurrent
+      state === "current"
         ? "border-accent bg-zinc-900 shadow-[0_14px_34px_-14px_var(--color-accent)]"
-        : live
+        : live && state === "done"
           ? "border-zinc-800/60 bg-zinc-900/40 opacity-75"
           : "border-zinc-800/80 bg-zinc-900"
     }`;
@@ -275,7 +291,7 @@ export async function WorkoutView({
     return (
       <Removable key={exId}>
       <CollapsibleCard
-        className={cardClass(current.has(exId))}
+        className={cardClass(stateOf(exId))}
         title={
           // Equipment pill first, then the name, on one row.
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -364,7 +380,7 @@ export async function WorkoutView({
     return (
       <CollapsibleCard
         key={run.group}
-        className={cardClass(isCurrent)}
+        className={cardClass(isCurrent ? "current" : run.ids.some(logged) ? "done" : "upcoming")}
         title={<span className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{label}</span>}
         actions={
           canEdit && (
