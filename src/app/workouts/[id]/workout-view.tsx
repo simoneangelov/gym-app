@@ -212,7 +212,9 @@ export async function WorkoutView({
     <div className="min-w-0">
       <h1 className="text-2xl font-bold tracking-tight break-words">{workout.name}</h1>
       <p className="text-sm text-zinc-500">
-        {formatDate(workout.performed_on)} · {totalSets} set{totalSets === 1 ? "" : "s"} · {formatWeight(Math.round(volume))} {unit} volume
+        {formatDate(workout.performed_on)}
+        {/* Counts are for you; visitors just get the date. */}
+        {!isVisitor && <> · {totalSets} set{totalSets === 1 ? "" : "s"} · {formatWeight(Math.round(volume))} {unit} volume</>}
       </p>
       {workout.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-400">{workout.notes}</p>}
     </div>
@@ -324,7 +326,8 @@ export async function WorkoutView({
           />
         ) : (
         <>
-        {prev && (
+        {/* "Last time" helps while you log; visitors just see this workout. */}
+        {prev && !isVisitor && (
           <p className="mt-0.5 text-xs text-zinc-500">
             Last time ({formatDate(prev.date)}):{" "}
             <span className="tabular-nums text-zinc-400">

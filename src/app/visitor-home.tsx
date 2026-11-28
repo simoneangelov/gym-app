@@ -221,12 +221,7 @@ export function VisitorHomeView({
               <p className="mt-1 truncate text-sm text-zinc-400">
                 {names.length ? names.join(" · ") : "No sets yet"}
               </p>
-              <p className="mt-2 text-xs text-zinc-500">
-                {isOngoing(w) ? "In progress · " : ""}
-                {names.length} exercise{names.length === 1 ? "" : "s"} ·{" "}
-                {w.workout_sets.length} set
-                {w.workout_sets.length === 1 ? "" : "s"}
-              </p>
+              {isOngoing(w) && <p className="mt-2 text-xs text-zinc-500">In progress</p>}
             </Link>
           );
         })}
