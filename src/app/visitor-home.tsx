@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CommentBox } from "@/components/comment-box";
 import { ThisWeek } from "@/components/this-week";
 import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
@@ -226,6 +227,8 @@ export function VisitorHomeView({
           );
         })}
       </section>
+
+      <CommentBox member={selected.id} memberName={selected.name} />
     </div>
   );
 }

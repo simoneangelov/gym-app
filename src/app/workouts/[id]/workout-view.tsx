@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { deleteWorkout, resumeWorkout } from "@/app/actions";
 import { EditWorkoutDialog } from "@/components/edit-workout-dialog";
 import { AddExerciseButton } from "@/components/add-exercise-button";
+import { CommentBox } from "@/components/comment-box";
 import { AddSetButton } from "@/components/add-set-button";
 import { CardioLog, type CardioEntry } from "@/components/cardio";
 import { CollapsibleCard } from "@/components/collapsible-card";
@@ -183,6 +184,12 @@ export async function WorkoutView({
   // Logging (add sets and exercises, edit or remove them) only while it's live; a finished
   // workout is for looking back at, with "Continue workout" to reopen it.
   const canEdit = !isVisitor && live;
+  // A visitor's comment box says whose workout it is.
+  let visitorMemberName: string | null = null;
+  if (isVisitor) {
+    const { data: owner } = await supabase.from("profiles").select("*").eq("user_id", workout.user_id).maybeSingle();
+    visitorMemberName = typeof owner?.display_name === "string" && owner.display_name.trim() ? owner.display_name.trim() : null;
+  }
   // Where the back link goes: Today, History, or (a visitor) the member on the visitor home.
   const back = isVisitor
     ? { href: member ? `/?member=${member}` : "/", label: "Back" }
@@ -608,6 +615,9 @@ export async function WorkoutView({
 
       {/* Finishing is the quiet button at the end of the page. */}
       {live && !isVisitor && <FinishBar id={workout.id} />}
+
+      {/* Visitors can leave a comment on it for the member. */}
+      {isVisitor && <CommentBox member={workout.user_id} workout={workout.id} memberName={visitorMemberName ?? "them"} />}
     </div>
   );
 }

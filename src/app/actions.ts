@@ -1067,6 +1067,48 @@ export async function deleteWorkoutTypeAndReturn(formData: FormData) {
   redirect("/settings");
 }
 
+// ---------- Visitor comments ----------
+
+/**
+ * A visitor's comment for a member who shares (on one of their workouts, or on their page).
+ * Goes through leave_visitor_comment(), which checks the member shares, the lengths and a
+ * flood limit. Signed-in members can't use it (it's for visitors).
+ */
+export async function leaveComment(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (userId) return { error: "Comments are for visitors." };
+  if ((await cookies()).get(VISITOR_COOKIE)?.value !== "1") return { error: "View as a visitor to comment." };
+  const body = str(formData, "body").trim().slice(0, 500);
+  if (!body) return { error: "Write a comment first." };
+  const { error } = await supabase.rpc("leave_visitor_comment", {
+    member: str(formData, "member"),
+    workout: str(formData, "workout") || null,
+    name: str(formData, "name").trim().slice(0, 40) || null,
+    body,
+  });
+  if (error) return { error: error.message };
+  return { message: "Sent" };
+}
+
+/** Marks one comment (`id`) as seen, or all of them (no id). */
+export async function markCommentsSeen(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return;
+  const id = str(formData, "id");
+  let query = supabase.from("visitor_comments").update({ seen_at: new Date().toISOString() }).is("seen_at", null);
+  if (id) query = query.eq("id", id);
+  await query;
+  revalidatePath("/", "layout");
+}
+
+/** Deletes one of your comments. */
+export async function deleteComment(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return;
+  await supabase.from("visitor_comments").delete().eq("id", str(formData, "id"));
+  revalidatePath("/", "layout");
+}
+
 // ---------- Cardio ----------
 
 /** The optional cardio fields from a form; at least duration or distance is required. */

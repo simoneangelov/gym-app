@@ -138,6 +138,17 @@ export async function getPlanChanges(): Promise<PlanChange[]> {
   }));
 }
 
+/** How many comments visitors left you, and how many you haven't seen. Zeros before the table exists. */
+export const getCommentCounts = cache(async (): Promise<{ total: number; unread: number }> => {
+  const { supabase, userId } = await getViewer();
+  if (!userId) return { total: 0, unread: 0 };
+  const [all, unseen] = await Promise.all([
+    supabase.from("visitor_comments").select("id", { count: "exact", head: true }),
+    supabase.from("visitor_comments").select("id", { count: "exact", head: true }).is("seen_at", null),
+  ]);
+  return { total: all.count ?? 0, unread: unseen.count ?? 0 };
+});
+
 export type MemberWorkout = { member_name: string; member_emoji: string | null; performed_on: string; label: string };
 
 /**
