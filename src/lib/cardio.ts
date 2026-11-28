@@ -1,6 +1,6 @@
 import type { WeightUnit } from "./units";
 
-// Cardio entries (runs, rides, rows…): optional duration, distance, heart rate, effort and
+// Cardio entries (runs, rides, rows…): optional duration, distance, effort and
 // notes. Distance is stored in meters and shown in miles (lb users) or kilometers (kg users).
 
 export type DistanceUnit = "mi" | "km";

@@ -18,7 +18,7 @@ export type CardioEntry = {
 /**
  * Log or edit one cardio entry. Every field is optional except that you need a time or a
  * distance; with both, pace and speed are worked out live. Effort is the 1–10 scale
- * (how hard it felt), heart rate is average bpm, and notes are for breaks, cramps, weather…
+ * (how hard it felt), and notes are for anything else (heart rate, breaks, weather…).
  */
 function CardioForm({
   workoutId,
@@ -56,7 +56,8 @@ function CardioForm({
           else onDone();
         })
       }
-      className="space-y-3 rounded-xl bg-zinc-800/30 p-3"
+      // No box of its own: it sits right in the exercise card.
+      className="space-y-3"
     >
       {entry && <input type="hidden" name="id" value={entry.id} />}
       <div className="grid grid-cols-2 gap-2">
@@ -108,7 +109,7 @@ function CardioForm({
               onClick={() => setEffort(effort === n ? null : n)}
               aria-pressed={effort === n}
               className={`h-9 rounded-lg text-sm font-semibold tabular-nums transition ${
-                effort === n ? "bg-accent text-zinc-950" : "bg-zinc-900 text-zinc-400 hover:text-zinc-100"
+                effort === n ? "bg-accent text-zinc-950" : "border border-zinc-800 text-zinc-400 hover:text-zinc-100"
               }`}
             >
               {n}
@@ -118,27 +119,13 @@ function CardioForm({
       </div>
 
       <label className="block space-y-1">
-        <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Avg heart rate (bpm)</span>
-        <input
-          name="avg_heart_rate"
-          defaultValue={entry?.avg_heart_rate ?? ""}
-          type="number"
-          min={30}
-          max={250}
-          inputMode="numeric"
-          placeholder="Optional"
-          className={field}
-        />
-      </label>
-
-      <label className="block space-y-1">
         <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Notes</span>
         <textarea
           name="notes"
           defaultValue={entry?.notes ?? ""}
           rows={2}
           maxLength={500}
-          placeholder="Breaks, how it felt, cramps, weather…"
+          placeholder="Heart rate, how it felt, weather…"
           className="field resize-none py-2"
         />
       </label>
@@ -156,7 +143,7 @@ function CardioForm({
   );
 }
 
-/** One logged cardio entry: summary line, effort / heart rate, notes. Tap to edit. */
+/** One logged cardio entry: summary line, effort, notes. Tap to edit. */
 function CardioRow({
   entry,
   workoutId,
@@ -188,9 +175,7 @@ function CardioRow({
       </li>
     );
 
-  const extra = [entry.effort ? `Effort ${entry.effort}/10` : null, entry.avg_heart_rate ? `${entry.avg_heart_rate} bpm` : null]
-    .filter(Boolean)
-    .join(" · ");
+  const extra = entry.effort ? `Effort ${entry.effort}/10` : "";
   const body = (
     <>
       <p className="text-base font-bold tabular-nums">{cardioSummary(entry, unit)}</p>
