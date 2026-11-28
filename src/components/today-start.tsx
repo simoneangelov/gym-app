@@ -98,16 +98,14 @@ function DoneToday({
 }
 
 /**
- * Today with no workout in progress. Nothing done yet today: this week's calendar (with your
- * split's progress) and the start screen. Already trained today: a calm "done" screen
- * instead. "Today" is the viewer's own date; the server's guess (`serverToday`) is used until
+ * Today with no workout in progress: the start screen, or, once you've trained today, a calm
+ * "done" screen instead. "Today" is the viewer's own date; the server's guess (`serverToday`) is used until
  * the browser says otherwise, so the page doesn't jump in the usual case.
  */
 export function TodayStart({
   types,
   recent,
   doneThisWeek,
-  calendar,
   serverToday,
 }: {
   types: WorkoutType[];
@@ -115,8 +113,6 @@ export function TodayStart({
   recent: Recent[];
   /** Finished split workouts of the last week or so, for "Done Tuesday" on the choices. */
   doneThisWeek: { typeId: string; date: string }[];
-  /** The week calendar, shown when you haven't trained yet today. */
-  calendar: React.ReactNode;
   serverToday: string;
 }) {
   const today = useSyncExternalStore(noop, () => localISODate(new Date()), () => serverToday);
@@ -139,10 +135,7 @@ export function TodayStart({
       {done.length > 0 ? (
         <DoneToday today={today} done={done} weekComplete={!!week && week.left === 0} start={start} />
       ) : (
-        <div className="space-y-6">
-          {calendar}
-          <section className="card p-4 sm:p-5">{start}</section>
-        </div>
+        <section className="card p-4 sm:p-5">{start}</section>
       )}
     </>
   );

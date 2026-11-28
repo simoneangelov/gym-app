@@ -42,7 +42,6 @@ function DayCell({
   social,
   selected,
   onSelect,
-  query,
 }: {
   day: string | null;
   today: string | null;
@@ -52,8 +51,6 @@ function DayCell({
   social: boolean;
   selected: boolean;
   onSelect: (day: string) => void;
-  /** Added to workout links, e.g. "?from=today". */
-  query: string;
 }) {
   if (!day) return <li aria-hidden className={social ? "h-11" : "h-9"} />;
   const isToday = day === today;
@@ -112,7 +109,7 @@ function DayCell({
   return (
     <li className="flex justify-center">
       {workouts ? (
-        <Link href={`/workouts/${workouts[0].id}${query}`} aria-label={label} className="rounded-full active:scale-95">
+        <Link href={`/workouts/${workouts[0].id}`} aria-label={label} className="rounded-full active:scale-95">
           {circle}
         </Link>
       ) : (
@@ -123,17 +120,7 @@ function DayCell({
 }
 
 /** Who trained on the selected day: you (links to your workout) and other members (label only). */
-function DayDetails({
-  day,
-  workouts,
-  others,
-  query,
-}: {
-  day: string;
-  workouts: Workout[];
-  others: Member[];
-  query: string;
-}) {
+function DayDetails({ day, workouts, others }: { day: string; workouts: Workout[]; others: Member[] }) {
   return (
     <div className="mt-3 border-t border-zinc-800 px-1 pt-3" aria-live="polite">
       <p className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
@@ -146,7 +133,7 @@ function DayDetails({
           {workouts.map((w) => (
             <li key={w.id}>
               <Link
-                href={`/workouts/${w.id}${query}`}
+                href={`/workouts/${w.id}`}
                 className="-mx-2 flex min-h-10 items-center justify-between gap-3 rounded-lg px-2 text-sm active:bg-zinc-800/60"
               >
                 <span className="flex items-center gap-2 font-semibold">
@@ -189,19 +176,15 @@ export function WeekStrip({
   workouts,
   others,
   footer,
-  from,
 }: {
   workouts: Workout[];
   others?: Member[];
-  /** "today" on the Today tab, so a workout opened from here goes back to Today. */
-  from?: "today";
   /** Shown at the bottom of the card, e.g. this week's split progress on Today. */
   footer?: React.ReactNode;
 }) {
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
   const social = others !== undefined;
-  const query = from ? `?from=${from}` : "";
   const [picked, setPicked] = useState<string | null>(null);
   const selected = picked ?? today;
   const scroller = useRef<HTMLDivElement>(null);
@@ -226,7 +209,6 @@ export function WeekStrip({
       social={social}
       selected={!!day && day === selected}
       onSelect={setPicked}
-      query={query}
     />
   );
 
@@ -292,12 +274,7 @@ export function WeekStrip({
       )}
       {footer}
       {social && selected && (
-        <DayDetails
-          day={selected}
-          workouts={byDay.get(selected) ?? []}
-          others={othersByDay.get(selected) ?? []}
-          query={query}
-        />
+        <DayDetails day={selected} workouts={byDay.get(selected) ?? []} others={othersByDay.get(selected) ?? []} />
       )}
     </section>
   );
