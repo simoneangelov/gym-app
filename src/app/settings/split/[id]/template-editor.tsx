@@ -334,14 +334,27 @@ export function TemplateEditor({
             <h1 className="text-2xl font-black tracking-tight break-words">{type.name}</h1>
             <p className="text-sm text-zinc-500">{type.per_week}× / week</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setEditingHeader(true)}
-            aria-label={`Rename ${type.name}`}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
-          >
-            <PencilIcon className="h-[18px] w-[18px]" />
-          </button>
+          {/* Edit (pencil) and delete (trash) side by side. */}
+          <div className="-mr-2 flex shrink-0 items-center">
+            <button
+              type="button"
+              onClick={() => setEditingHeader(true)}
+              aria-label={`Rename ${type.name}`}
+              className="grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
+            >
+              <PencilIcon className="h-[18px] w-[18px]" />
+            </button>
+            <form action={deleteWorkoutTypeAndReturn}>
+              <input type="hidden" name="id" value={type.id} />
+              <SubmitButton
+                className="grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-red-400 active:scale-95"
+                confirmText={`Delete ${type.name} from your split? Workouts you already logged keep their name.`}
+                aria-label={`Delete ${type.name}`}
+              >
+                <TrashIcon className="h-[18px] w-[18px]" />
+              </SubmitButton>
+            </form>
+          </div>
         </div>
       )}
 
@@ -410,16 +423,6 @@ export function TemplateEditor({
           Add exercise
         </button>
       </section>
-
-      <form action={deleteWorkoutTypeAndReturn} className="pt-4">
-        <input type="hidden" name="id" value={type.id} />
-        <SubmitButton
-          className="btn w-full text-sm text-red-400"
-          confirmText={`Delete ${type.name} from your split? Workouts you already logged keep their name.`}
-        >
-          Delete {type.name}
-        </SubmitButton>
-      </form>
 
       <dialog
         ref={addDialog}
