@@ -413,7 +413,7 @@ export function ThisWeek({
       {types.length > 0 && (
         <section
           aria-label="This week"
-          className={`rounded-3xl border p-4 ${complete ? "border-accent/50 bg-accent/15" : "border-accent/20 bg-accent/8"}`}
+          className={`wc-solid rounded-3xl border p-4 ${complete ? "border-accent/50 bg-accent/15" : "border-accent/20 bg-accent/8"}`}
         >
           <div
             className="flex items-center gap-4"

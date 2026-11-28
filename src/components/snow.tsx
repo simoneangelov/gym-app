@@ -20,9 +20,43 @@ const FLAKES = Array.from({ length: 36 }, (_, i) => {
   };
 });
 
+// White Christmas also gets bigger ❄ flakes, mixed in with the dots.
+const GLYPHS = Array.from({ length: 14 }, (_, i) => {
+  const r = (n: number) => {
+    const x = Math.sin((i + 41) * 12.9898 + n * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  return {
+    left: r(1) * 100,
+    size: 11 + r(2) * 9,
+    duration: 12 + r(3) * 10,
+    delay: -r(4) * 22,
+    drift: (r(5) - 0.5) * 90,
+    opacity: 0.45 + r(6) * 0.45,
+  };
+});
+
 export function Snow() {
   return (
     <div aria-hidden className="snow pointer-events-none fixed inset-0 z-30 overflow-hidden">
+      {GLYPHS.map((g, i) => (
+        <span
+          key={`g${i}`}
+          className="snowflake-glyph"
+          style={
+            {
+              left: `${g.left}%`,
+              fontSize: g.size,
+              opacity: g.opacity,
+              animationDuration: `${g.duration}s`,
+              animationDelay: `${g.delay}s`,
+              "--drift": `${g.drift}px`,
+            } as React.CSSProperties
+          }
+        >
+          ❄
+        </span>
+      ))}
       {FLAKES.map((f, i) => (
         <span
           key={i}

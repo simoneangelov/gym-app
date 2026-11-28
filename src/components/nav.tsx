@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { leaveVisitorMode } from "@/app/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getHeaderIdentity, getProfile, getViewer } from "@/lib/supabase/server";
+import { StringLights } from "./christmas-decor";
 import { Monogram } from "./monogram";
 import { ThemeSync } from "./theme-picker";
 import { HeaderLinks, TabBarLinks } from "./nav-links";
@@ -16,6 +17,8 @@ export function Nav() {
           <HeaderContent />
         </Suspense>
       </div>
+      {/* White Christmas: lights strung under the header. */}
+      <StringLights />
     </header>
   );
 }

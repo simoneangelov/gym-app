@@ -76,7 +76,7 @@ export default async function HistoryPage() {
       {comments.unread > 0 && (
         <Link
           href="/comments"
-          className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 text-sm font-semibold transition active:scale-[0.99]"
+          className="wc-solid flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 text-sm font-semibold transition active:scale-[0.99]"
         >
           <span>
             {comments.unread} new comment{comments.unread === 1 ? "" : "s"} from visitors

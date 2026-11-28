@@ -51,6 +51,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <TabBar />
         <Snow />
+        {/* White Christmas: a faint snowflake-and-holly pattern behind everything. */}
+        <div aria-hidden className="wc-pattern" />
         <MonogramPattern />
         <Charms />
       </body>

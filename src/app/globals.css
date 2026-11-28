@@ -291,6 +291,68 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
     display: none !important;
   }
 }
+/* White Christmas extras (components/christmas-decor.tsx and snow.tsx): bigger ❄ flakes, a
+   faint snowflake-and-holly pattern behind everything, lights under the header and
+   candy-cane stripes on the big red cards. */
+.wc-only,
+.wc-pattern,
+.snowflake-glyph {
+  display: none;
+}
+:root[data-theme="white-christmas"] .wc-only,
+:root[data-theme="white-christmas"] .wc-pattern,
+:root[data-theme="white-christmas"] .snowflake-glyph {
+  display: block;
+}
+.snowflake-glyph {
+  position: absolute;
+  top: -28px;
+  line-height: 1;
+  color: var(--snow, #fff);
+  animation: snowfall linear infinite;
+  will-change: transform;
+}
+.wc-pattern {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cg fill='none' stroke='%23a9c7dc' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M32 18v28M18 32h28M22 22l20 20M42 22L22 42M32 18l-3-4M32 18l3-4M32 46l-3 4M32 46l3 4M18 32l-4-3M18 32l-4 3M46 32l4-3M46 32l4 3'/%3E%3C/g%3E%3Cg transform='translate(104 104) rotate(-20)'%3E%3Cpath d='M0 0c4-7 13-8 18-3-5 0-6 4-9 5 3 1 4 4 3 7-4-4-9-4-12-9z' fill='%2315803d' fill-opacity='.55'/%3E%3Cpath d='M0 0c-4-7-13-8-18-3 5 0 6 4 9 5-3 1-4 4-3 7 4-4 9-4 12-9z' fill='%2315803d' fill-opacity='.55'/%3E%3Ccircle cx='-3' cy='4' r='3.2' fill='%23c8102e' fill-opacity='.7'/%3E%3Ccircle cx='3' cy='5' r='3.2' fill='%23c8102e' fill-opacity='.7'/%3E%3Ccircle cx='0' cy='-1' r='3.2' fill='%23c8102e' fill-opacity='.7'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 150px 150px;
+}
+/* Cards stay solid, so the pattern behind the page doesn't show through them (.wc-solid:
+   tinted panels like This week, kept tinted). */
+:root[data-theme="white-christmas"] .card {
+  background-color: #ffffff;
+}
+:root[data-theme="white-christmas"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 7%, #ffffff);
+}
+/* Room for the lights hanging under the header. */
+:root[data-theme="white-christmas"] main {
+  margin-top: 1.25rem;
+}
+.candy-stripe {
+  background: repeating-linear-gradient(-45deg, #ffffff 0 7px, #c8102e 7px 14px);
+}
+.wc-bulb {
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wc-bulb {
+    animation: none;
+  }
+}
 
 /* Barbie theme (key "pink"): the monogram sticker (components/monogram.tsx) everywhere: tiled
    faintly behind everything (.barbie-pattern), floating up the screen (.charms), on the live

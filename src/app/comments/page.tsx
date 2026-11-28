@@ -66,7 +66,7 @@ export default async function CommentsPage() {
         {comments.map((c) => (
           <li
             key={c.id}
-            className={`card space-y-2 p-4 ${c.seen_at ? "" : "border-accent/50 bg-accent/8"}`}
+            className={`card space-y-2 p-4 ${c.seen_at ? "" : "wc-solid border-accent/50 bg-accent/8"}`}
           >
             {/* The date (with a dot when it's new) and delete. */}
             <div className="flex items-center justify-between gap-3">

@@ -6,6 +6,7 @@ import { createWorkout } from "@/app/actions";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { doneThisWeek } from "@/lib/this-week";
+import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
 import { CalendarIcon, CheckIcon, PlayIcon, PlusIcon } from "./icons";
 import { Monogram } from "./monogram";
@@ -78,6 +79,7 @@ function UpNextButton({ type, eyebrow, note }: { type: WorkoutType; eyebrow: str
       className="relative block w-full overflow-hidden rounded-3xl bg-accent p-5 text-left text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)] transition active:scale-[0.98] disabled:opacity-80"
     >
       <Glow sheen={false} />
+      <CandyStripe />
       {/* Barbie theme: a faint monogram sticker, like the live banner's. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={96} sparkle={false} />
