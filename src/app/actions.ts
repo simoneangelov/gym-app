@@ -828,7 +828,7 @@ async function linkInTemplate(supabase: Supabase, typeId: string, anchor: string
   const group = ids.filter((id) => joining.has(id));
   const rest = ids.filter((id) => !joining.has(id));
   const ordered = [...rest.slice(0, firstAt), ...group, ...rest.slice(firstAt)];
-  await Promise.all(
+  const results = await Promise.all(
     ordered.map((id, position) =>
       supabase
         .from("workout_type_exercises")
@@ -837,6 +837,7 @@ async function linkInTemplate(supabase: Supabase, typeId: string, anchor: string
         .eq("exercise_id", id),
     ),
   );
+  return results.find((r) => r.error)?.error ?? null;
 }
 
 /**
@@ -867,8 +868,10 @@ export async function supersetTemplateExercise(_: FormState, formData: FormData)
       { onConflict: "workout_type_id,exercise_id", ignoreDuplicates: true },
     );
   if (error) return { error: error.message };
-  await linkInTemplate(supabase, typeId, anchor, other);
+  const linkError = await linkInTemplate(supabase, typeId, anchor, other);
   revalidatePath("/settings", "layout");
+  // Surface a failed link (e.g. before the superset_key column exists) instead of failing quietly.
+  if (linkError) return { error: `Couldn't link them: ${linkError.message}` };
   return undefined;
 }
 
