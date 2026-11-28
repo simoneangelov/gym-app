@@ -168,16 +168,17 @@ export function ExercisePicker({
           </li>
         ))}
         {typed && !exact && (
-          <li className={matches.length ? "mt-2 border-t border-zinc-800 pt-2" : ""}>
+          // px-2 undoes the list's -mx-2, so the box lines up with the search field above.
+          <li className={`px-2 ${matches.length ? "mt-3 border-t border-zinc-800 pt-3" : "mt-3"}`}>
             {/* Not in your exercises: make it (its equipment and description come next). */}
-            <p className="px-2 pb-1 text-xs font-medium uppercase tracking-wider text-zinc-500">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
               {matches.length ? "Or create a new one" : "Not in your exercises yet"}
             </p>
             <button
               type="button"
               onClick={startCreating}
               disabled={pending}
-              className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-dashed border-accent/40 px-3 text-left font-semibold text-accent active:bg-zinc-800"
+              className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-dashed border-accent/40 px-4 text-left font-semibold text-accent transition hover:bg-accent/8 active:bg-accent/12"
             >
               <PlusIcon className="h-4 w-4 shrink-0" strokeWidth={2.5} />
               <span className="min-w-0 truncate">Create “{typed}”</span>
