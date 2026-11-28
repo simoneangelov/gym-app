@@ -172,6 +172,14 @@ summary::-webkit-details-marker {
   padding-right: max(1rem, env(safe-area-inset-right));
 }
 
+/* This week's progress ring (split-progress.tsx): each done segment draws in from its start.
+   --c is the ring's circumference. */
+@keyframes ring-segment {
+  from {
+    stroke-dasharray: 0 var(--c);
+  }
+}
+
 /* Live workout banner: a light sheen that sweeps across it. Off for people who prefer
    reduced motion. */
 @keyframes live-sheen {

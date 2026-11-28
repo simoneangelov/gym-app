@@ -24,8 +24,8 @@ export function doneThisWeek(dates: string[], today: string) {
 
 /**
  * Progress through the split this week: planned workouts (each type's times per week),
- * how many of those are done (extra repeats of one type don't count twice), and whether
- * the latest one was today.
+ * how many of those are done (extra repeats of one type don't count twice), whether the
+ * latest one was today, and which are still to do.
  */
 export function splitProgress(
   types: { id: string; per_week: number }[],
@@ -35,17 +35,38 @@ export function splitProgress(
   const week = weekDays(today);
   const thisWeek = done.filter((d) => d.date >= week[0] && d.date <= today);
   const total = types.reduce((n, t) => n + t.per_week, 0);
-  const completed = types.reduce((n, t) => n + Math.min(t.per_week, thisWeek.filter((d) => d.typeId === t.id).length), 0);
+  const count = (id: string) => thisWeek.filter((d) => d.typeId === id).length;
+  const completed = types.reduce((n, t) => n + Math.min(t.per_week, count(t.id)), 0);
   const last = thisWeek.map((d) => d.date).sort().at(-1);
-  return { total, done: completed, left: total - completed, lastToday: last === today };
+  return {
+    total,
+    done: completed,
+    left: total - completed,
+    lastToday: last === today,
+    /** The split workouts not yet done as often as planned. */
+    leftIds: types.filter((t) => count(t.id) < t.per_week).map((t) => t.id),
+  };
 }
 
-/** "2 workouts left", "Halfway there · 2 left", "1 workout left", "Week done", … */
-export function progressLabel(p: ReturnType<typeof splitProgress>) {
-  if (p.total === 0) return "";
-  if (p.left === 0) return p.lastToday ? "Today's was the last one. Week done!" : "Week done!";
-  if (p.done === 0) return `${p.total} workout${p.total === 1 ? "" : "s"} this week`;
-  if (p.left === 1) return "1 workout left";
-  if (p.done * 2 === p.total) return `Halfway there · ${p.left} left`;
-  return `${p.left} workouts left`;
+/** "Quad & Glute", "Quad & Glute and Upper bod", "Legs, Push and Pull". */
+const names = (list: string[]) =>
+  list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+
+/**
+ * An upbeat headline and a line under it for the week's progress. `left` names the split
+ * workouts still to do (named when there are one or two).
+ */
+export function progressMessage(p: ReturnType<typeof splitProgress>, left: string[]) {
+  const more = p.left === 1 ? "1 more" : `${p.left} more`;
+  if (p.left === 0)
+    return {
+      title: "Week complete!",
+      sub: p.lastToday ? "Today's was the last one. Enjoy the rest." : "Every workout done. Nice work.",
+    };
+  const which = left.length && left.length <= 2 ? names(left) : null;
+  if (p.done === 0) return { title: "Fresh week", sub: `${p.total} workout${p.total === 1 ? "" : "s"} to go. Let's get it.` };
+  if (p.left === 1) return { title: "One more to go!", sub: which ? `Just ${which} and the week is yours.` : "Finish strong." };
+  if (p.done * 2 === p.total) return { title: "Halfway there!", sub: which ? `${which} to go.` : `${more} to go.` };
+  if (p.done * 2 > p.total) return { title: "Almost there", sub: which ? `${which} to go.` : `${more} to go.` };
+  return { title: "Off to a good start", sub: which ? `${which} to go.` : `${more} to go this week.` };
 }
