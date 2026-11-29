@@ -12,6 +12,7 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetRow } from "@/components/set-row";
 import { ChevronLeftIcon, ReopenIcon, TrashIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
+import { ExerciseNote } from "@/components/exercise-note";
 import { Removable } from "@/components/removable";
 import { supersetColor } from "@/components/superset-colors";
 import { SupersetMenu } from "@/components/superset-menu";
@@ -79,6 +80,7 @@ export async function WorkoutView({
     { data: supersetRows },
     { data: added },
     { data: cardioRows },
+    { data: noteRows },
   ] = await Promise.all([
     getWeightUnit(),
     // "*" rather than named columns, so the page still works before finished_at exists.
@@ -118,8 +120,16 @@ export async function WorkoutView({
           exercises: { name: string; equipment?: string | null; description?: string | null; unit?: string | null } | null;
         })[]
       >(),
+    // Notes on exercises in this workout only; none until the table exists.
+    supabase
+      .from("workout_exercise_notes")
+      .select("exercise_id, note")
+      .eq("workout_id", id)
+      .returns<{ exercise_id: string; note: string }[]>(),
   ]);
   if (!workout) notFound();
+  /** Each exercise's note in this workout. */
+  const noteOf = new Map((noteRows ?? []).map((n) => [n.exercise_id, n.note]));
 
   // Which superset (if any) each exercise of this workout is in.
   const supersetOf = new Map((supersetRows ?? []).map((r) => [r.exercise_id as string, r.superset_id as string]));
@@ -169,7 +179,7 @@ export async function WorkoutView({
   const unitOf = (exId: string): WeightUnit => blocks.get(exId)?.unit ?? unit;
 
   // "Last time" for each exercise: the most recent earlier workout that had it.
-  const lastTime = new Map<string, { date: string; sets: PrevRow[] }>();
+  const lastTime = new Map<string, { date: string; sets: PrevRow[]; note?: string }>();
   if (blocks.size) {
     const { data: prev } = await supabase
       .from("workout_sets")
@@ -191,6 +201,18 @@ export async function WorkoutView({
         date,
         sets: (prev ?? []).filter((p) => p.exercise_id === exId && p.workout_id === wid).reverse(),
       });
+    }
+    // The note you left on it last time, shown by "Last time" (not carried over).
+    if (latestWorkout.size) {
+      const { data: prevNotes } = await supabase
+        .from("workout_exercise_notes")
+        .select("workout_id, exercise_id, note")
+        .in("workout_id", [...new Set([...latestWorkout.values()].map((w) => w.wid))])
+        .returns<{ workout_id: string; exercise_id: string; note: string }[]>();
+      for (const n of prevNotes ?? []) {
+        const last = lastTime.get(n.exercise_id);
+        if (last && latestWorkout.get(n.exercise_id)?.wid === n.workout_id) last.note = n.note;
+      }
     }
   }
 
@@ -299,6 +321,7 @@ export async function WorkoutView({
           description={block.description}
           unit={unitOf(exId)}
           setCount={block.sets.length}
+          note={noteOf.get(exId) ?? null}
           inSuperset={supersetOf.has(exId)}
           inWorkout={[...blocks]
             .filter(([id]) => id !== exId)
@@ -339,7 +362,24 @@ export async function WorkoutView({
             <span className="min-w-0 text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
           </span>
         }
-        subtitle={block.description && <p className="mt-1 text-sm text-zinc-500">{block.description}</p>}
+        subtitle={
+          (block.description || noteOf.has(exId)) && (
+            <>
+              {block.description && <p className="mt-1 text-sm text-zinc-500">{block.description}</p>}
+              {/* This workout's note on it (⋯ → Add note); tap to edit while live. */}
+              {noteOf.has(exId) && (
+                <ExerciseNote
+                  workoutId={workout.id}
+                  exerciseId={exId}
+                  exerciseName={block.name}
+                  note={noteOf.get(exId)!}
+                  editable={canEdit}
+                  className="mt-1.5"
+                />
+              )}
+            </>
+          )
+        }
         current={live ? current.has(exId) : undefined}
         actions={menuFor(exId)}
       >
@@ -362,6 +402,8 @@ export async function WorkoutView({
             <span className="tabular-nums text-zinc-400">
               {prev.sets.map((s) => `${formatWeight(toUnit(s.weight, unitOf(exId)))}×${s.reps}`).join(", ")}
             </span>
+            {/* Last time's note on it, as a reminder. */}
+            {prev.note && <span className="block text-zinc-400 italic">“{prev.note}”</span>}
           </p>
         )}
         <ol className="mt-3 space-y-1">
@@ -408,13 +450,17 @@ export async function WorkoutView({
   /**
    * A superset (2), triset (3) or giant set (4+) as one card. Each exercise has a color: a
    * tinted strip behind each of its sets, with its name at the end of the row. Each set lists
-   * one strip per exercise, always in the same order. An exercise that's behind gets
-   * an "＋ Add" slot (dashed, in its color) in the round its next set will fill.
+   * one strip per exercise, always in the same order. Every exercise still to log in a round
+   * gets an "＋ Add" slot (dashed, in its color) there, so a new round shows one per exercise.
    */
   const renderSuperset = (run: { group: string; ids: string[] }) => {
     const per = run.ids.map((id) => ({ id, block: blocks.get(id)!, rounds: setRounds(blocks.get(id)!.sets) }));
     const count = Math.max(0, ...per.map((p) => p.rounds.length));
     const complete = per.every((p) => p.rounds.length === count);
+    // While logging, once every exercise has its set in the latest round (or before the
+    // first), the next round is shown too, with an Add slot for each exercise.
+    const shown = canEdit && complete ? count + 1 : count;
+    const notes = per.flatMap((p, i) => (noteOf.has(p.id) ? [{ ...p, i, note: noteOf.get(p.id)! }] : []));
     const isCurrent = current.has(run.ids[0]);
     const label = run.ids.length === 2 ? "Superset" : run.ids.length === 3 ? "Triset" : `Giant set · ${run.ids.length}`;
 
@@ -433,6 +479,7 @@ export async function WorkoutView({
                 equipment: p.block.equipment,
                 description: p.block.description,
                 setCount: p.block.sets.length,
+                note: noteOf.get(p.id) ?? null,
                 unit: unitOf(p.id),
               }))}
               inWorkout={[...blocks]
@@ -447,6 +494,26 @@ export async function WorkoutView({
             />
           )
         }
+        // This workout's notes on its exercises, each by its color.
+        subtitle={
+          notes.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {notes.map((n) => (
+                <li key={n.id} className="flex items-start gap-2">
+                  <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-sm ${supersetColor(n.i).swatch}`} style={supersetColor(n.i).vars} />
+                  <ExerciseNote
+                    workoutId={workout.id}
+                    exerciseId={n.id}
+                    exerciseName={n.block.name}
+                    note={n.note}
+                    prefix={n.block.name}
+                    editable={canEdit}
+                  />
+                </li>
+              ))}
+            </ul>
+          )
+        }
         // Folded, the card still says which exercises it holds.
         collapsedSubtitle={
           <p className="mt-1 truncate text-sm font-semibold text-zinc-400">
@@ -456,7 +523,7 @@ export async function WorkoutView({
         current={live ? isCurrent : undefined}
       >
         <ol className="mt-4 space-y-4">
-          {Array.from({ length: count }, (_, r) => (
+          {Array.from({ length: shown }, (_, r) => (
             <li key={r}>
               <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">Set {r + 1}</p>
               <ul className="space-y-1">
@@ -541,20 +608,6 @@ export async function WorkoutView({
             </li>
           ))}
         </ol>
-        {/* Every exercise has a set in the latest round: start the next one with the first exercise. */}
-        {canEdit && complete && (
-          <div className="mt-4">
-            <AddSetButton
-              key={count}
-              outlined
-              workoutId={workout.id}
-              unit={unitOf(per[0].id)}
-              exercise={per[0].block.name}
-              exerciseId={per[0].id}
-              {...hintsFor(per[0].id)}
-            />
-          </div>
-        )}
       </CollapsibleCard>
     );
   };

@@ -22,6 +22,8 @@ export type PlanItem = {
   doneOn: string | null;
   /** A note left on it this week. */
   note: string | null;
+  /** The day of a workout of it that's in progress right now (started, not finished), if any. */
+  liveOn: string | null;
 };
 
 export const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -39,7 +41,14 @@ export const hasSchedule = (types: ScheduleType[]) => types.some((t) => cleanDay
  * workout done on a slot's day fills that slot; others fill the earliest open slots). In day
  * order; slots with no day, then skipped ones, last.
  */
-export function weekPlan(types: ScheduleType[], changes: PlanChange[], done: DoneWorkout[], today: string) {
+export function weekPlan(
+  types: ScheduleType[],
+  changes: PlanChange[],
+  done: DoneWorkout[],
+  today: string,
+  /** Workouts of the split in progress right now: each marks the slot it's filling (`liveOn`). */
+  live: DoneWorkout[] = [],
+) {
   const week = weekDays(today);
   const items: PlanItem[] = [];
   for (const t of types) {
@@ -56,6 +65,7 @@ export function weekPlan(types: ScheduleType[], changes: PlanChange[], done: Don
         skipped: !!change && change.plannedOn === null,
         doneOn: null,
         note: change?.note ?? null,
+        liveOn: null,
       };
     });
     const doneDates = done
@@ -76,6 +86,14 @@ export function weekPlan(types: ScheduleType[], changes: PlanChange[], done: Don
     rest.forEach((date, i) => {
       if (open[i]) open[i].doneOn = date;
     });
+    // A workout in progress fills the slot planned that day, else the earliest open one.
+    for (const l of live.filter((l) => l.typeId === t.id && l.date >= week[0] && l.date <= week[6])) {
+      const free = slots.filter((s) => !s.doneOn && !s.liveOn);
+      const match =
+        free.find((s) => s.plannedOn === l.date) ??
+        free.sort((a, b) => (a.plannedOn ?? "9999").localeCompare(b.plannedOn ?? "9999"))[0];
+      if (match) match.liveOn = l.date;
+    }
     items.push(...slots);
   }
   const key = (i: PlanItem) => (i.doneOn ?? i.plannedOn ?? (i.skipped ? "99999" : "9999"));
@@ -83,18 +101,26 @@ export function weekPlan(types: ScheduleType[], changes: PlanChange[], done: Don
 }
 
 /**
- * What Today should offer: the workout planned for today, else one missed earlier this week,
- * else one with no day yet. Null when nothing's left for today (a rest day, or the week is done).
+ * What Today should recommend: the workout planned for today. Otherwise, only when the split
+ * is done in order (Settings: top to bottom is the order of the week), the first one in that
+ * order not done yet this week and not planned for a later day: one missed earlier, or one
+ * with no day. Null when there's nothing to recommend (a rest day, the week is done, or the
+ * split isn't in order and nothing is planned today). `order`: the split's type ids, top to bottom.
  */
-export function upNext(items: PlanItem[], today: string) {
-  const open = items.filter((i) => !i.doneOn && !i.skipped);
+export function upNext(items: PlanItem[], today: string, order: string[] | null = null) {
+  const open = items.filter((i) => !i.doneOn && !i.skipped && !i.liveOn);
   const planned = open.find((i) => i.plannedOn === today);
   if (planned) return { item: planned, reason: "today" as const };
-  const missed = open.find((i) => i.plannedOn && i.plannedOn < today);
-  if (missed) return { item: missed, reason: "missed" as const };
-  const free = open.find((i) => !i.plannedOn);
-  if (free) return { item: free, reason: "unscheduled" as const };
-  return null;
+  if (!order) return null;
+  const rank = (i: PlanItem) => {
+    const r = order.indexOf(i.typeId);
+    return r < 0 ? order.length : r;
+  };
+  const next = open
+    .filter((i) => !i.plannedOn || i.plannedOn < today)
+    .sort((a, b) => rank(a) - rank(b) || a.slot - b.slot)[0];
+  if (!next) return null;
+  return { item: next, reason: next.plannedOn ? ("missed" as const) : ("unscheduled" as const) };
 }
 
 /** The next planned workout after today this week (for the rest-day screen), if any. */

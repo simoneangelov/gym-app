@@ -52,16 +52,32 @@ describe("weekPlan", () => {
 });
 
 describe("upNext and nextPlanned", () => {
-  it("offers today's, then a missed one, then one with no day", () => {
-    const plan = (done: { typeId: string; date: string }[], today: string) => weekPlan(types, [], done, today).items;
-    expect(upNext(plan([], "2026-11-24"), "2026-11-24")).toMatchObject({ reason: "today", item: { name: "Push" } });
-    expect(upNext(plan([], "2026-11-25"), "2026-11-25")).toMatchObject({ reason: "missed", item: { name: "Legs" } });
+  const order = ["legs", "push", "run"];
+  const plan = (done: { typeId: string; date: string }[], today: string) => weekPlan(types, [], done, today).items;
+  it("in order: offers today's, then the first one left in split order", () => {
+    expect(upNext(plan([], "2026-11-24"), "2026-11-24", order)).toMatchObject({ reason: "today", item: { name: "Push" } });
+    expect(upNext(plan([], "2026-11-25"), "2026-11-25", order)).toMatchObject({ reason: "missed", item: { name: "Legs" } });
     const allMissedDone = [
       { typeId: "legs", date: "2026-11-23" },
       { typeId: "push", date: "2026-11-24" },
     ];
-    expect(upNext(plan(allMissedDone, "2026-11-25"), "2026-11-25")).toMatchObject({ reason: "unscheduled", item: { name: "Run" } });
+    expect(upNext(plan(allMissedDone, "2026-11-25"), "2026-11-25", order)).toMatchObject({ reason: "unscheduled", item: { name: "Run" } });
     expect(nextPlanned(plan(allMissedDone, "2026-11-25"), "2026-11-25")).toMatchObject({ name: "Push", plannedOn: "2026-11-26" });
+    // The split's order decides, not the day: Run first in the order comes before missed Legs.
+    expect(upNext(plan([], "2026-11-25"), "2026-11-25", ["run", "legs", "push"])).toMatchObject({ item: { name: "Run" } });
+  });
+  it("not in order: only what's planned today", () => {
+    expect(upNext(plan([], "2026-11-24"), "2026-11-24")).toMatchObject({ reason: "today", item: { name: "Push" } });
+    expect(upNext(plan([], "2026-11-25"), "2026-11-25")).toBeNull();
+  });
+});
+
+describe("weekPlan with a workout in progress", () => {
+  it("marks the slot it fills", () => {
+    const { items } = weekPlan(types, [], [], "2026-11-25", [{ typeId: "push", date: "2026-11-25" }]);
+    expect(items.filter((i) => i.liveOn).map((i) => [i.name, i.slot])).toEqual([["Push", 0]]);
+    // The one in progress isn't offered again.
+    expect(upNext(items, "2026-11-25", ["push", "legs"])).toMatchObject({ reason: "missed", item: { name: "Legs" } });
   });
 });
 

@@ -3,17 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
+import { ExerciseNoteDialog } from "./exercise-note";
 import { CardioTrendsDialog } from "./cardio-trends-dialog";
 import { TrendsDialog } from "./trends-dialog";
-import { ChartIcon, DotsIcon, LinkIcon, PencilIcon, TrashIcon } from "./icons";
+import { ChartIcon, DotsIcon, LinkIcon, NoteIcon, PencilIcon, TrashIcon } from "./icons";
 import { RemoveForm } from "./removable";
 import { SupersetDialog, type SupersetProps } from "./superset-button";
 import { UnitSwitchItem } from "./unit-switch-item";
 import type { WeightUnit } from "@/lib/units";
 
 /**
- * The ⋯ menu on an exercise card: See trends, Edit exercise, Use kilograms/pounds (this exercise
- * only), Superset with…, and Remove from workout
+ * The ⋯ menu on an exercise card: Add note (this workout only), See trends, Edit exercise, Use
+ * kilograms/pounds (this exercise only), Superset with…, and Remove from workout
  * (which asks first). Drop sets are added from a set's editor instead.
  */
 export function ExerciseMenu({
@@ -21,8 +22,11 @@ export function ExerciseMenu({
   equipment,
   description,
   unit,
+  note = null,
   ...superset
 }: SupersetProps & {
+  /** Its note in this workout, if any. */
+  note?: string | null;
   /** The unit this exercise's weights are in (its own or the account's); the menu can switch it. */
   unit: WeightUnit;
   /** The exercise's equipment, for Edit exercise. */
@@ -36,6 +40,7 @@ export function ExerciseMenu({
   const [supersetOpen, setSupersetOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [trendsOpen, setTrendsOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
 
@@ -74,6 +79,18 @@ export function ExerciseMenu({
           role="menu"
           className="card absolute top-full right-0 z-30 mt-1 w-56 bg-zinc-900 p-1 shadow-xl shadow-black/20"
         >
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setMenu(false);
+              setNoteOpen(true);
+            }}
+          >
+            <NoteIcon className="h-[18px] w-[18px] text-zinc-400" />
+            {note ? "Edit note" : "Add note"}
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -155,6 +172,14 @@ export function ExerciseMenu({
         name={exerciseName}
         equipment={equipment}
         description={description}
+      />
+      <ExerciseNoteDialog
+        open={noteOpen}
+        onClose={() => setNoteOpen(false)}
+        workoutId={workoutId}
+        exerciseId={exerciseId}
+        exerciseName={exerciseName}
+        note={note}
       />
       <SupersetDialog
         {...superset}

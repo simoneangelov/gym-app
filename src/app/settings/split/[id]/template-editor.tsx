@@ -13,7 +13,7 @@ import {
 import { EditExerciseDialog } from "@/components/edit-exercise-button";
 import { EQUIPMENT_LABELS, isEquipment } from "@/lib/sets";
 import { ExercisePicker, type ExerciseChoice } from "@/components/exercise-picker";
-import { DotsIcon, LinkIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon, XIcon } from "@/components/icons";
+import { DotsIcon, GripIcon, LinkIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon, XIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import { supersetColor } from "@/components/superset-colors";
 import { DAY_SHORT, cleanDays } from "@/lib/schedule";
@@ -45,15 +45,6 @@ function Pill({ equipment }: { equipment: string | null }) {
     <span className="shrink-0 rounded-full bg-(--pill-bg) px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-(--pill-fg)">
       {EQUIPMENT_LABELS[equipment]}
     </span>
-  );
-}
-
-/** Six dots: "grab here to drag". */
-function GripIcon(p: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
-      {[8, 16].map((x) => [6, 12, 18].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
-    </svg>
   );
 }
 

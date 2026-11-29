@@ -79,6 +79,8 @@ type Profile = {
   emoji: string | null;
   /** Shows a running timer on live workouts (off by default). */
   showTimer: boolean;
+  /** The split is done in order, top to bottom (on unless turned off; before the column exists too). */
+  splitInOrder: boolean;
 };
 
 export const getProfile = cache(async (): Promise<Profile> => {
@@ -91,6 +93,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
       displayName: null,
       emoji: null,
       showTimer: false,
+      splitInOrder: true,
     };
   }
   const { data } = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
@@ -101,6 +104,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
     displayName: typeof data?.display_name === "string" && data.display_name.trim() ? data.display_name.trim() : null,
     emoji: typeof data?.emoji === "string" && data.emoji.trim() ? data.emoji.trim() : null,
     showTimer: data?.show_timer === true,
+    splitInOrder: data?.split_in_order !== false,
   };
 });
 

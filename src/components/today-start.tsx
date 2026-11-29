@@ -159,11 +159,11 @@ function RestDay({
 }
 
 /**
- * Today with no workout in progress. With days set for the split (Settings), it follows
- * this week's plan: the big card is today's workout, or one you missed earlier this week;
- * with nothing planned today, it's a calm rest-day screen. Without days, the big card is the
- * next workout of the split not done yet this week. Once you've trained today, a calm "done"
- * screen instead. "Today" is the viewer's own date; the server's guess (`serverToday`) is
+ * Today with no workout in progress. The big "recommended" card only shows when there's a
+ * reason for it: a workout planned for today (days set in Settings, or moved in History), or,
+ * with the split done in order (Settings → Do them in order), the next one in that order not
+ * done yet this week. With days set and nothing to recommend, it's a calm rest-day screen;
+ * otherwise just the list to pick from. Once you've trained today, a calm "done" screen instead. "Today" is the viewer's own date; the server's guess (`serverToday`) is
  * used until the browser says otherwise, so the page doesn't jump in the usual case.
  */
 export function TodayStart({
@@ -172,7 +172,10 @@ export function TodayStart({
   doneThisWeek,
   changes,
   serverToday,
+  inOrder = true,
 }: {
+  /** The split is done in order, top to bottom (Settings). */
+  inOrder?: boolean;
   types: WorkoutType[];
   /** Recently finished workouts; the ones dated today count as done. */
   recent: Recent[];
@@ -189,10 +192,13 @@ export function TodayStart({
   const counted = plan?.items.filter((i) => !i.skipped || i.doneOn) ?? [];
   const weekComplete = counted.length > 0 && counted.every((i) => i.doneOn);
 
-  // With a schedule: today's planned workout, else a missed one, else one with no day.
-  const up = scheduled && plan ? upNext(plan.items, today) : null;
+  // With a schedule: today's planned workout, else (in order) the next one in split order.
+  const up = scheduled && plan ? upNext(plan.items, today, inOrder ? types.map((t) => t.id) : null) : null;
+  // Without days set: the next in split order (StartWorkoutForm picks it), or none at all.
   const featured = !scheduled
-    ? undefined
+    ? inOrder
+      ? undefined
+      : null
     : up
       ? {
           typeId: up.item.typeId,

@@ -37,3 +37,17 @@ describe("splitProgress and progressMessage", () => {
     expect(progressMessage(splitProgress(types, [], "2026-11-28"), ["A", "B", "C"]).title).toBe("Fresh week");
   });
 });
+
+describe("progressMessage with a workout in progress", () => {
+  const p = { total: 4, done: 0, left: 4, lastToday: false, leftIds: [] };
+  it("says it's under way instead of counting it as to go", () => {
+    expect(progressMessage(p, ["Push", "Pull", "Legs"], "Push")).toEqual({
+      title: "Workout in progress",
+      sub: "Push now, then 3 more this week.",
+    });
+    expect(progressMessage({ ...p, done: 3, left: 1 }, ["Push"], "Push").sub).toBe("Push now. It's the last one this week!");
+    expect(progressMessage({ ...p, done: 2, left: 2 }, ["Push", "Legs"], "Push").sub).toBe("Push now, then Legs this week.");
+    // Not part of the split: nothing to subtract.
+    expect(progressMessage({ ...p, done: 3, left: 1 }, ["Legs"], "Stretch").sub).toBe("Stretch now, then Legs this week.");
+  });
+});

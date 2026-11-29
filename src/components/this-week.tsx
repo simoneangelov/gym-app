@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
-import { planWorkout, setPlanNote } from "@/app/actions";
+import { createWorkout, planWorkout, setPlanNote } from "@/app/actions";
 import { localISODate, weekDays } from "@/lib/format";
 import {
   DAY_LETTERS,
@@ -15,7 +15,8 @@ import {
 import type { WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
 import Link from "next/link";
-import { CheckIcon, ChevronDownIcon, XIcon } from "./icons";
+import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "./icons";
+import { SubmitButton } from "./submit-button";
 import { WeekStrip } from "./week-strip";
 
 const noop = () => () => {};
@@ -30,7 +31,7 @@ const C = 2 * Math.PI * R;
  * accent color (drawing in one after another). The middle shows "2/4", or a check once the
  * week is complete.
  */
-function Ring({ done, total }: { done: number; total: number }) {
+function Ring({ done, total, live = false }: { done: number; total: number; live?: boolean }) {
   const n = Math.max(1, total);
   // With round caps each segment grows by the stroke width, so leave that plus a gap.
   const gap = n > 1 ? STROKE + 5 : 0;
@@ -51,7 +52,14 @@ function Ring({ done, total }: { done: number; total: number }) {
             strokeDasharray={`${seg} ${C - seg}`}
             // Start each segment half a gap past its slot's start, so the gaps sit evenly.
             strokeDashoffset={-(i * (C / n) + gap / 2)}
-            className={i < done ? "stroke-accent motion-safe:animate-[ring-segment_0.6s_ease-out_both]" : "stroke-zinc-800"}
+            className={
+              i < done
+                ? "stroke-accent motion-safe:animate-[ring-segment_0.6s_ease-out_both]"
+                : live && i === done
+                  ? // The one under way: a softer accent, gently pulsing.
+                    "stroke-accent/45 motion-safe:animate-pulse"
+                  : "stroke-zinc-800"
+            }
             style={i < done ? ({ "--c": C, animationDelay: `${i * 120}ms` } as React.CSSProperties) : undefined}
           />
         ))}
@@ -74,6 +82,7 @@ function Ring({ done, total }: { done: number; total: number }) {
 
 /** When a planned workout is (or was) on, for its row: "Done Thu", "Today", "Missed Mon", "Sat", "Any day", "Skipped". */
 function whenLabel(item: PlanItem, today: string) {
+  if (item.liveOn) return "In progress";
   if (item.doneOn) return item.doneOn === today ? "Done today" : `Done ${weekdayOf(item.doneOn, true)}`;
   if (item.skipped) return "Skipped";
   if (!item.plannedOn) return "Any day";
@@ -157,15 +166,17 @@ function PlanRow({
 }) {
   const label = whenLabel(item, today);
   const changed = item.skipped || item.plannedOn !== item.defaultOn;
-  const isToday = !item.doneOn && item.plannedOn === today;
-  const missed = !item.doneOn && !item.skipped && !!item.plannedOn && item.plannedOn < today;
+  const live = !!item.liveOn;
+  const isToday = !item.doneOn && (live || item.plannedOn === today);
+  const missed = !item.doneOn && !live && !item.skipped && !!item.plannedOn && item.plannedOn < today;
 
   return (
     <li>
       <button
         type="button"
         onClick={onToggle}
-        disabled={!!item.doneOn || readOnly}
+        // Done or under way: nothing to move.
+        disabled={!!item.doneOn || live || readOnly}
         aria-expanded={open}
         className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left text-sm transition ${
           item.doneOn
@@ -181,6 +192,9 @@ function PlanRow({
           <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-zinc-950">
             <CheckIcon className="h-3 w-3" strokeWidth={3.5} />
           </span>
+        ) : live ? (
+          // In progress: the dashed accent ring the calendar uses for it.
+          <span className="h-5 w-5 shrink-0 rounded-full border-2 border-dashed border-accent" />
         ) : (
           <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${isToday ? "border-accent" : "border-zinc-700"}`} />
         )}
@@ -197,7 +211,7 @@ function PlanRow({
         </span>
       </button>
 
-      {open && !item.doneOn && (
+      {open && !item.doneOn && !live && (
         <div className="mt-2 mb-1 space-y-2 px-1">
           {item.plannedOn && <PlanNote item={item} weekStart={weekStart} />}
           {/* This week's days; earlier days are past, so they can't be picked. */}
@@ -254,8 +268,73 @@ function PlanRow({
 }
 
 /**
- * A day picked on the calendar: the workouts done that day (each with See workout) and what's
- * still planned for it (each with its note).
+ * Log a workout on an earlier day (History is where the past lives): pick one of the split,
+ * or Other with a name. It opens on Today like any workout you're logging; finish it there.
+ */
+function LogPastWorkout({ day, types }: { day: string; types: WorkoutType[] }) {
+  const [open, setOpen] = useState(false);
+  const [other, setOther] = useState(types.length === 0);
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 text-sm font-semibold text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100 active:scale-[0.99]"
+      >
+        <PlusIcon className="h-4 w-4" strokeWidth={2.5} /> Log a workout this day
+      </button>
+    );
+  return (
+    <form action={createWorkout} className="mt-3 space-y-2">
+      <input type="hidden" name="performed_on" value={day} />
+      <p className="text-xs text-zinc-500">Which workout? It opens on Today to fill in; finish it when you&apos;re done.</p>
+      {types.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {types.map((t) => (
+            <SubmitButton
+              key={t.id}
+              name="workout_type_id"
+              value={t.id}
+              className="min-h-10 rounded-full border border-zinc-700 px-4 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 active:scale-95"
+            >
+              {t.name}
+            </SubmitButton>
+          ))}
+          {!other && (
+            <button
+              type="button"
+              onClick={() => setOther(true)}
+              className="min-h-10 rounded-full border border-dashed border-zinc-700 px-4 text-sm font-semibold text-zinc-400 transition hover:border-zinc-500 hover:text-zinc-100"
+            >
+              Other
+            </button>
+          )}
+        </div>
+      )}
+      {other && (
+        <div className="flex gap-2">
+          <input
+            name="workout_name"
+            placeholder="Name this workout"
+            autoFocus={types.length > 0}
+            autoComplete="off"
+            autoCapitalize="words"
+            aria-label="Workout name"
+            maxLength={80}
+            className="field"
+          />
+          <SubmitButton className="btn-primary shrink-0 px-5" pendingText="…">
+            Log
+          </SubmitButton>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/**
+ * A day picked on the calendar: the workouts done that day (each with See workout), what's
+ * still planned for it (each with its note), and, on an earlier day, Log a workout.
  */
 function PickedDay({
   day,
@@ -266,7 +345,9 @@ function PickedDay({
   readOnly,
   workoutBase,
   workoutQuery,
+  types,
 }: {
+  types: WorkoutType[];
   day: string;
   today: string;
   readOnly: boolean;
@@ -330,7 +411,10 @@ function PickedDay({
           </li>
         ))}
       </ul>
-      {workouts.length + planned.length === 0 && <p className="text-sm text-zinc-500">Nothing planned.</p>}
+      {workouts.length + planned.length === 0 && (
+        <p className="text-sm text-zinc-500">{day < today ? "No workout logged." : "Nothing planned."}</p>
+      )}
+      {!readOnly && day < today && <LogPastWorkout key={day} day={day} types={types} />}
     </div>
   );
 }
@@ -361,8 +445,8 @@ export function ThisWeek({
   workoutQuery?: string;
   /** Finished split workouts of the last week or so. */
   done: DoneWorkout[];
-  /** The calendar's workouts. */
-  calendar: { id: string; name: string; performed_on: string; ongoing?: boolean }[];
+  /** The calendar's workouts (`ongoing`: in progress right now). */
+  calendar: { id: string; name: string; performed_on: string; ongoing?: boolean; workout_type_id?: string | null }[];
 }) {
   const today = useSyncExternalStore(noop, () => localISODate(new Date()), () => null);
   const [shownChanges, applyChange] = useOptimistic(changes, (list, change: PlanChange & { reset?: boolean }) => [
@@ -373,14 +457,18 @@ export function ThisWeek({
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
 
-  const plan = today && types.length ? weekPlan(types, shownChanges, done, today) : null;
+  // Workouts in progress right now: on This week they're under way, not still to go.
+  const live = calendar.filter((w) => w.ongoing);
+  const liveSplit = live.flatMap((l) => (l.workout_type_id ? [{ typeId: l.workout_type_id, date: l.performed_on }] : []));
+  const plan = today && types.length ? weekPlan(types, shownChanges, done, today, liveSplit) : null;
   const items = plan?.items ?? [];
   const counted = items.filter((i) => !i.skipped || i.doneOn);
   const doneCount = counted.filter((i) => i.doneOn).length;
   const lastDone = counted.map((i) => i.doneOn ?? "").sort().at(-1);
   const progress = { total: counted.length, done: doneCount, left: counted.length - doneCount, lastToday: lastDone === today };
   const leftNames = [...new Set(counted.filter((i) => !i.doneOn).map((i) => i.name))];
-  const message = plan ? progressMessage({ ...progress, leftIds: [] }, leftNames) : null;
+  // A workout under way: say so, rather than "4 to go" while you're in one of them.
+  const message = plan ? progressMessage({ ...progress, leftIds: [] }, leftNames, live[0]?.name ?? null) : null;
   const complete = !!plan && progress.total > 0 && progress.left === 0;
 
   // Days to mark on the calendar: what's still planned this week, then the usual days ahead.
@@ -423,7 +511,11 @@ export function ThisWeek({
             role="status"
             aria-label={plan ? `${progress.done} of ${progress.total} workouts done this week` : undefined}
           >
-            <Ring done={progress.done} total={plan ? progress.total : types.reduce((n, t) => n + t.per_week, 0)} />
+            <Ring
+              done={progress.done}
+              total={plan ? progress.total : types.reduce((n, t) => n + t.per_week, 0)}
+              live={items.some((i) => i.liveOn)}
+            />
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">This week</p>
               <p className={`mt-0.5 text-xl leading-tight font-black tracking-tight ${complete ? "text-accent" : "text-zinc-100"}`}>
@@ -474,6 +566,7 @@ export function ThisWeek({
               readOnly={readOnly}
               workoutBase={workoutBase}
               workoutQuery={workoutQuery}
+              types={types}
             />
           )
         }

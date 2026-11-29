@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { breakUpSuperset, removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
+import { ExerciseNoteDialog } from "./exercise-note";
 import { UnitSwitchItem } from "./unit-switch-item";
 import type { WeightUnit } from "@/lib/units";
 import type { ExerciseChoice } from "./exercise-picker";
-import { ChartIcon, DotsIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon } from "./icons";
+import { ChartIcon, DotsIcon, NoteIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon } from "./icons";
 import { supersetColor } from "./superset-colors";
 import { SupersetDialog } from "./superset-button";
 import { TrendsDialog } from "./trends-dialog";
@@ -17,6 +18,8 @@ type Member = {
   equipment: string | null;
   description: string | null;
   setCount: number;
+  /** Its note in this workout, if any. */
+  note?: string | null;
   /** The unit its weights are in (its own or the account's); the menu can switch it. */
   unit?: WeightUnit;
 };
@@ -42,6 +45,7 @@ export function SupersetMenu({
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [trends, setTrends] = useState<number | null>(null);
+  const [noting, setNoting] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const wrap = useRef<HTMLDivElement>(null);
@@ -117,6 +121,10 @@ export function SupersetMenu({
                 <span aria-hidden className={`h-3 w-3 shrink-0 rounded-sm ${supersetColor(i).swatch}`} />
                 <span className="truncate">{m.name}</span>
               </p>
+              <button type="button" role="menuitem" className={item} onClick={pick(() => setNoting(i))}>
+                <NoteIcon className="h-[18px] w-[18px] text-zinc-400" />
+                {m.note ? "Edit note" : "Add note"}
+              </button>
               <button type="button" role="menuitem" className={item} onClick={pick(() => setTrends(i))}>
                 <ChartIcon className="h-[18px] w-[18px] text-zinc-400" />
                 See trends
@@ -154,6 +162,17 @@ export function SupersetMenu({
         library={library}
         inSuperset={false}
       />
+      {members.map((m, i) => (
+        <ExerciseNoteDialog
+          key={`note-${m.id}`}
+          open={noting === i}
+          onClose={() => setNoting(null)}
+          workoutId={workoutId}
+          exerciseId={m.id}
+          exerciseName={m.name}
+          note={m.note ?? null}
+        />
+      ))}
       {members.map((m, i) => (
         <TrendsDialog
           key={`trends-${m.id}`}
