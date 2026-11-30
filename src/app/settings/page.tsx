@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { setShowTimer, setWeightUnit, signOut } from "@/app/actions";
+import { setShowTimer, setSplitInOrder, setWeightUnit, signOut } from "@/app/actions";
 import Link from "next/link";
 import { ChevronDownIcon } from "@/components/icons";
 import { SetupNotice } from "@/components/setup-notice";
@@ -90,7 +90,22 @@ export default async function SettingsPage() {
       </Section>
 
       <section className="card p-4">
-        <SplitEditor types={types} />
+        <SplitEditor
+          types={types}
+          footer={
+            <SwitchRow
+              action={setSplitInOrder}
+              fields={{ value: String(!profile.splitInOrder) }}
+              on={profile.splitInOrder}
+              title="Do them in order"
+              help={
+                profile.splitInOrder
+                  ? "Today suggests the next one in this order when nothing's planned for the day."
+                  : "Today only suggests a workout on the days you've planned it."
+              }
+            />
+          }
+        />
       </section>
 
       <Section title="Workouts">

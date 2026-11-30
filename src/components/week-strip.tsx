@@ -44,7 +44,10 @@ function DayCell({
   workouts?: Workout[];
   /** Split workouts planned that day (today or later, not done yet). */
   planned?: string[];
-  /** Tapping a day with a workout or something planned picks it, e.g. to show that day under the calendar. */
+  /**
+   * Tapping a day with a workout or something planned, or any earlier day, picks it, e.g. to
+   * show that day under the calendar (and log a workout on a past day).
+   */
   onPickPlanned?: (day: string) => void;
   /** This planned day is the picked one. */
   picked?: boolean;
@@ -84,7 +87,7 @@ function DayCell({
 
   return (
     <li className="flex justify-center">
-      {(workouts || planned?.length) && onPickPlanned ? (
+      {(workouts || planned?.length || (!!today && day < today)) && onPickPlanned ? (
         <button
           type="button"
           onClick={() => onPickPlanned(day)}

@@ -310,6 +310,8 @@ export async function removeExerciseFromWorkout(formData: FormData) {
     const { error } = await supabase.from(table).delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
     if (error) throw new Error(error.message);
   }
+  // Its note in this workout goes too (no error before the notes table exists).
+  await supabase.from("workout_exercise_notes").delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/history/exercises");
   revalidatePath("/history/exercises/[id]", "page");
@@ -734,6 +736,48 @@ export async function setShowTimer(formData: FormData) {
   });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
+}
+
+/** "Do them in order" in Settings → Your split: Today recommends the next one in split order. */
+export async function setSplitInOrder(formData: FormData) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: userId,
+    split_in_order: str(formData, "value") === "true",
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+/** Saves the split's order (workout type ids, top to bottom), e.g. after dragging in Settings. */
+export async function reorderWorkoutTypes(typeIds: string[]) {
+  const { supabase } = await requireUser();
+  const results = await Promise.all(
+    typeIds.map((id, position) => supabase.from("workout_types").update({ position }).eq("id", id)),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  revalidatePath("/", "layout");
+}
+
+/**
+ * A note on one exercise in this workout only (⋯ → Add note). An empty note removes it.
+ * It shows on the exercise's card, and next to "Last time" the next time you do it.
+ */
+export async function setExerciseNote(workoutId: string, exerciseId: string, note: string) {
+  const { supabase } = await requireUser();
+  const text = note.trim().slice(0, 500);
+  const { error } = text
+    ? await supabase
+        .from("workout_exercise_notes")
+        .upsert({ workout_id: workoutId, exercise_id: exerciseId, note: text, updated_at: new Date().toISOString() })
+    : await supabase.from("workout_exercise_notes").delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/history/exercises/[id]", "page");
+  revalidatePath("/");
 }
 
 // ---------- Exercises ----------

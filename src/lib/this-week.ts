@@ -56,9 +56,24 @@ const names = (list: string[]) =>
 
 /**
  * An upbeat headline and a line under it for the week's progress. `left` names the split
- * workouts still to do (named when there are one or two).
+ * workouts still to do (named when there are one or two). `live`: the name of a workout in
+ * progress right now; it counts as under way, not as still to go.
  */
-export function progressMessage(p: ReturnType<typeof splitProgress>, left: string[]) {
+export function progressMessage(p: ReturnType<typeof splitProgress>, left: string[], live: string | null = null) {
+  if (live) {
+    // The one in progress is one of the `left` when it's part of the split.
+    const after = Math.max(0, p.left - (left.includes(live) ? 1 : 0));
+    const rest = left.filter((n) => n !== live);
+    return {
+      title: "Workout in progress",
+      sub:
+        after === 0
+          ? p.total > 0 && p.left <= 1 && left.includes(live)
+            ? `${live} now. It's the last one this week!`
+            : `${live} is under way.`
+          : `${live} now, then ${after === 1 && rest.length === 1 ? rest[0] : `${after} more`} this week.`,
+    };
+  }
   const more = p.left === 1 ? "1 more" : `${p.left} more`;
   if (p.left === 0)
     return {
