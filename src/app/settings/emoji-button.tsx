@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useRef, useState, useTransition } from "react";
-import { EmojiStyle, Theme as PickerTheme } from "emoji-picker-react";
+// Types only: a value import would pull the whole picker into the Settings page's first load
+// instead of loading it when opened.
+import type { EmojiStyle, Theme as PickerTheme } from "emoji-picker-react";
 import { setEmoji } from "@/app/actions";
 import { XIcon } from "@/components/icons";
 import type { Theme } from "@/lib/theme";
@@ -69,8 +71,8 @@ export function EmojiButton({ emoji, theme }: { emoji: string | null; theme: The
           {open && (
             <EmojiPicker
               onEmojiClick={(e) => save(e.emoji)}
-              emojiStyle={EmojiStyle.NATIVE}
-              theme={theme === "dark" ? PickerTheme.DARK : PickerTheme.LIGHT}
+              emojiStyle={"native" as EmojiStyle}
+              theme={(theme === "dark" ? "dark" : "light") as PickerTheme}
               width="100%"
               height={420}
               lazyLoadEmojis

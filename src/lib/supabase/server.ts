@@ -1,12 +1,19 @@
 import type { PlanChange } from "@/lib/schedule";
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { DEFAULT_THEME, isTheme, type Theme } from "@/lib/theme";
 import { isWeightUnit, type WeightUnit } from "@/lib/units";
 import { VISITOR_COOKIE } from "@/lib/visitor";
 import { supabaseKey, supabaseUrl } from "./env";
+import {
+  PROXY_AUTH_HEADER,
+  PROXY_EMAIL_HEADER,
+  PROXY_SESSION_HEADER,
+  PROXY_USER_HEADER,
+  sessionFingerprint,
+} from "./proxy-headers";
 
 // Create a new client per request — never share one across requests.
 export async function createClient() {
@@ -47,7 +54,22 @@ export const requireUser = cache(async () => {
   // The session is per request, and Supabase checks token expiry with Date.now(), which Cache
   // Components refuses while prerendering. Wait for the real request before reading it.
   await connection();
-  const supabase = await createClient();
+  const [supabase, h, cookieStore] = await Promise.all([createClient(), headers(), cookies()]);
+  // The proxy already checked the session for this request (proxy.ts) and passed on who it is:
+  // use that instead of a second round trip to Supabase Auth, unless the session changed since
+  // (signing in or out in a server action). Every query still sends the session's token, which
+  // Supabase verifies itself (row-level security).
+  if (
+    h.get(PROXY_AUTH_HEADER) === "1" &&
+    h.get(PROXY_SESSION_HEADER) === sessionFingerprint(cookieStore.getAll())
+  ) {
+    const email = h.get(PROXY_EMAIL_HEADER);
+    return {
+      supabase,
+      userId: h.get(PROXY_USER_HEADER) || null,
+      email: email ? decodeURIComponent(email) : null,
+    };
+  }
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   return { supabase, userId: userId ?? null, email: (data?.claims?.email as string | undefined) ?? null };
@@ -131,7 +153,7 @@ export const getWorkoutTypes = cache(async (): Promise<WorkoutType[]> => {
  * This and last week's changes to the planned days (moved or skipped workouts). Empty before
  * the week_plan table exists.
  */
-export async function getPlanChanges(): Promise<PlanChange[]> {
+export const getPlanChanges = cache(async (): Promise<PlanChange[]> => {
   const { supabase, userId, isVisitor } = await getViewer();
   if (!userId && !isVisitor) return [];
   const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
@@ -147,7 +169,7 @@ export async function getPlanChanges(): Promise<PlanChange[]> {
     plannedOn: (r.planned_on as string | null) ?? null,
     note: (r.note as string | null | undefined) ?? null,
   }));
-}
+});
 
 /** How many comments visitors left you, and how many you haven't seen. Zeros before the table exists. */
 export const getCommentCounts = cache(async (): Promise<{ total: number; unread: number }> => {

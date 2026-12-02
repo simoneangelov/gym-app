@@ -27,6 +27,19 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
     return <VisitorHome member={typeof member === "string" ? member : undefined} />;
   }
 
+  // The start screen's data, asked for at the same time as the recent workouts rather than
+  // after them (with a workout in progress only the profile is used, by the workout view).
+  const startScreen = Promise.all([
+    supabase
+      .from("workouts")
+      .select("performed_on, created_at, finished_at, workout_type_id")
+      .gte("performed_on", daysAgoISO(8))
+      .not("workout_type_id", "is", null),
+    getWorkoutTypes(),
+    getPlanChanges(),
+    getProfile(),
+  ]);
+
   const { data: recent } = await supabase
     .from("workouts")
     // "*" so this still works before finished_at exists.
@@ -42,16 +55,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
 
   // Finished split workouts of the last week or so, for "Done Tuesday" on the choices (the
   // browser works out which of these are this week).
-  const [{ data: lastWeek }, types, changes, profile] = await Promise.all([
-    supabase
-      .from("workouts")
-      .select("performed_on, created_at, finished_at, workout_type_id")
-      .gte("performed_on", daysAgoISO(8))
-      .not("workout_type_id", "is", null),
-    getWorkoutTypes(),
-    getPlanChanges(),
-    getProfile(),
-  ]);
+  const [{ data: lastWeek }, types, changes, profile] = await startScreen;
   const doneThisWeek = (lastWeek ?? [])
     .filter((w) => !isOngoing(w))
     .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
