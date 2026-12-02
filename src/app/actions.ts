@@ -135,24 +135,38 @@ export async function createWorkout(formData: FormData) {
   // Either one of the user's split types (named after it) or "Other" with a typed name.
   const typeId = str(formData, "workout_type_id") || null;
   let name = str(formData, "workout_name") || "Workout";
-  if (typeId) {
-    const { data: type } = await supabase.from("workout_types").select("name").eq("id", typeId).maybeSingle();
-    if (!type) throw new Error("That workout type no longer exists.");
-    name = type.name;
-  }
 
-  // A note left on this workout's plan for that day (History → This week) becomes its notes.
-  let notes: string | null = null;
-  if (typeId && performed_on) {
-    const { data: planned } = await supabase
-      .from("week_plan")
-      .select("*")
-      .eq("workout_type_id", typeId)
-      .eq("planned_on", performed_on)
-      .limit(1)
-      .maybeSingle();
-    notes = (planned?.note as string | null | undefined) ?? null;
+  // The type's name, a note left on its plan for that day (History → This week), and its
+  // template, all looked up at once.
+  const none = Promise.resolve({ data: null });
+  const [{ data: type }, { data: planned }, { data: template }] = await Promise.all([
+    typeId ? supabase.from("workout_types").select("name").eq("id", typeId).maybeSingle() : none,
+    typeId && performed_on
+      ? supabase
+          .from("week_plan")
+          .select("*")
+          .eq("workout_type_id", typeId)
+          .eq("planned_on", performed_on)
+          .limit(1)
+          .maybeSingle()
+      : none,
+    typeId
+      ? supabase
+          .from("workout_type_exercises")
+          // "*" so this works before superset_key exists.
+          .select("*")
+          .eq("workout_type_id", typeId)
+          .order("position")
+          .returns<{ exercise_id: string; superset_key?: string | null }[]>()
+      : Promise.resolve({ data: null as { exercise_id: string; superset_key?: string | null }[] | null }),
+  ]);
+  if (typeId) {
+    if (!type) throw new Error("That workout type no longer exists.");
+    name = (type as { name: string }).name;
   }
+  // The plan's note for that day becomes the workout's notes.
+  const notes = ((planned as { note?: string | null } | null)?.note as string | null | undefined) ?? null;
+
   const { data: workout, error } = await supabase
     .from("workouts")
     .insert({ name, performed_on, ...(typeId ? { workout_type_id: typeId } : {}), ...(notes ? { notes } : {}) })
@@ -162,34 +176,28 @@ export async function createWorkout(formData: FormData) {
 
   // Start from the type's template: its exercises as empty cards, in order (each a
   // millisecond apart, since cards are ordered by when they were added).
-  if (typeId) {
-    const { data: template } = await supabase
-      .from("workout_type_exercises")
-      // "*" so this works before superset_key exists.
-      .select("*")
-      .eq("workout_type_id", typeId)
-      .order("position")
-      .returns<{ exercise_id: string; superset_key?: string | null }[]>();
-    if (template?.length) {
-      const start = Date.now();
-      await supabase.from("workout_exercises").insert(
+  if (template?.length) {
+    const start = Date.now();
+    // The template's supersets become the workout's (a new superset id per group of 2+).
+    const groups = new Map<string, string[]>();
+    for (const t of template) if (t.superset_key) groups.set(t.superset_key, [...(groups.get(t.superset_key) ?? []), t.exercise_id]);
+    const members = [...groups.values()]
+      .filter((ids) => ids.length > 1)
+      .flatMap((ids) => {
+        const superset_id = crypto.randomUUID();
+        return ids.map((exercise_id) => ({ workout_id: workout.id, exercise_id, superset_id }));
+      });
+    // Both saved at once.
+    await Promise.all([
+      supabase.from("workout_exercises").insert(
         template.map((t, i) => ({
           workout_id: workout.id,
           exercise_id: t.exercise_id,
           created_at: new Date(start + i).toISOString(),
         })),
-      );
-      // The template's supersets become the workout's (a new superset id per group of 2+).
-      const groups = new Map<string, string[]>();
-      for (const t of template) if (t.superset_key) groups.set(t.superset_key, [...(groups.get(t.superset_key) ?? []), t.exercise_id]);
-      const members = [...groups.values()]
-        .filter((ids) => ids.length > 1)
-        .flatMap((ids) => {
-          const superset_id = crypto.randomUUID();
-          return ids.map((exercise_id) => ({ workout_id: workout.id, exercise_id, superset_id }));
-        });
-      if (members.length) await supabase.from("superset_members").insert(members);
-    }
+      ),
+      members.length ? supabase.from("superset_members").insert(members) : null,
+    ]);
   }
 
   revalidatePath("/");
@@ -271,12 +279,14 @@ function descriptionFrom(formData: FormData) {
  * account's. Weights are stored in pounds either way.
  */
 async function exerciseUnit(supabase: Supabase, exerciseId: string | null | undefined): Promise<WeightUnit> {
-  if (exerciseId) {
+  if (!exerciseId) return getWeightUnit();
+  // Both at once (the account's unit is the fallback), rather than one after the other.
+  const [{ data }, accountUnit] = await Promise.all([
     // "*" so this keeps working before the unit column exists.
-    const { data } = await supabase.from("exercises").select("*").eq("id", exerciseId).maybeSingle();
-    if (isWeightUnit(data?.unit)) return data.unit;
-  }
-  return getWeightUnit();
+    supabase.from("exercises").select("*").eq("id", exerciseId).maybeSingle(),
+    getWeightUnit(),
+  ]);
+  return isWeightUnit(data?.unit) ? data.unit : accountUnit;
 }
 
 async function findOrCreateExercise(
@@ -335,12 +345,18 @@ export async function removeExerciseFromWorkout(formData: FormData) {
   const { supabase } = await requireUser();
   const workoutId = str(formData, "workout_id");
   const exerciseId = str(formData, "exercise_id");
-  for (const table of ["workout_sets", "superset_members", "workout_exercises"] as const) {
-    const { error } = await supabase.from(table).delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
-    if (error) throw new Error(error.message);
-  }
-  // Its note in this workout goes too (no error before the notes table exists).
-  await supabase.from("workout_exercise_notes").delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId);
+  // All at once: its sets, superset place and card, and its note in this workout (no error
+  // check on the note, since the notes table may not exist yet).
+  const [results] = await Promise.all([
+    Promise.all(
+      (["workout_sets", "superset_members", "workout_exercises"] as const).map((table) =>
+        supabase.from(table).delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId),
+      ),
+    ),
+    supabase.from("workout_exercise_notes").delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId),
+  ]);
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/history/exercises");
   revalidatePath("/history/exercises/[id]", "page");
@@ -426,8 +442,13 @@ export async function updateSet(_: FormState, formData: FormData): Promise<FormS
   const id = str(formData, "id");
   const workoutId = str(formData, "workout_id");
   // Weight comes in the set's exercise's unit.
-  const { data: setRow } = await supabase.from("workout_sets").select("exercise_id").eq("id", id).maybeSingle();
-  const unit = await exerciseUnit(supabase, setRow?.exercise_id as string | undefined);
+  // The set's exercise (its own unit, if set) and the account's unit, in one go.
+  const [{ data: setRow }, accountUnit] = await Promise.all([
+    supabase.from("workout_sets").select("exercise_id, exercises(*)").eq("id", id).maybeSingle(),
+    getWeightUnit(),
+  ]);
+  const ownUnit = (setRow?.exercises as { unit?: unknown } | null | undefined)?.unit;
+  const unit: WeightUnit = isWeightUnit(ownUnit) ? ownUnit : accountUnit;
   const reps = Number(str(formData, "reps"));
   const weightInput = Number(str(formData, "weight") || 0);
 
@@ -909,10 +930,6 @@ export async function getExerciseTrend(
   excludeWorkoutId?: string,
 ): Promise<{ unit: WeightUnit; sessions: TrendSession[]; bodyWeights: { date: string; weight: number }[] }> {
   const { supabase } = await requireUser();
-  const unit = await exerciseUnit(supabase, exerciseId);
-  // Body-weight log, for relative strength and bodyweight exercises (empty if none yet).
-  const { data: bw } = await supabase.from("body_weights").select("measured_on, weight").order("measured_on");
-  const bodyWeights = (bw ?? []).map((r) => ({ date: r.measured_on as string, weight: Math.round(toUnit(r.weight, unit) * 10) / 10 }));
   let query = supabase
     .from("workout_sets")
     .select("workout_id, reps, weight, set_type, created_at, workouts!inner(performed_on)")
@@ -920,9 +937,16 @@ export async function getExerciseTrend(
     .order("created_at")
     .limit(2000);
   if (excludeWorkoutId) query = query.neq("workout_id", excludeWorkoutId);
-  const { data } = await query.returns<
-    { workout_id: string; reps: number; weight: number; set_type: string | null; workouts: { performed_on: string } }[]
-  >();
+  // The unit, the body-weight log (for relative strength and bodyweight exercises; empty if
+  // none yet) and the sets, all at once.
+  const [unit, { data: bw }, { data }] = await Promise.all([
+    exerciseUnit(supabase, exerciseId),
+    supabase.from("body_weights").select("measured_on, weight").order("measured_on"),
+    query.returns<
+      { workout_id: string; reps: number; weight: number; set_type: string | null; workouts: { performed_on: string } }[]
+    >(),
+  ]);
+  const bodyWeights = (bw ?? []).map((r) => ({ date: r.measured_on as string, weight: Math.round(toUnit(r.weight, unit) * 10) / 10 }));
 
   const byWorkout = new Map<string, TrendSession>();
   for (const r of data ?? []) {

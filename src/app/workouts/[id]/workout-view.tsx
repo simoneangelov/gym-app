@@ -181,15 +181,24 @@ export async function WorkoutView({
   // "Last time" for each exercise: the most recent earlier workout that had it.
   const lastTime = new Map<string, { date: string; sets: PrevRow[]; note?: string }>();
   if (blocks.size) {
-    const { data: prev } = await supabase
-      .from("workout_sets")
-      .select("exercise_id, workout_id, reps, weight, workouts!inner(performed_on)")
-      .in("exercise_id", [...blocks.keys()])
-      .neq("workout_id", id)
-      .lte("workouts.performed_on", workout.performed_on)
-      .order("created_at", { ascending: false })
-      .limit(500)
-      .returns<PrevRow[]>();
+    // Earlier sets of these exercises, and the notes left on them, fetched together.
+    const [{ data: prev }, { data: prevNotes }] = await Promise.all([
+      supabase
+        .from("workout_sets")
+        .select("exercise_id, workout_id, reps, weight, workouts!inner(performed_on)")
+        .in("exercise_id", [...blocks.keys()])
+        .neq("workout_id", id)
+        .lte("workouts.performed_on", workout.performed_on)
+        .order("created_at", { ascending: false })
+        .limit(500)
+        .returns<PrevRow[]>(),
+      supabase
+        .from("workout_exercise_notes")
+        .select("workout_id, exercise_id, note")
+        .in("exercise_id", [...blocks.keys()])
+        .neq("workout_id", id)
+        .returns<{ workout_id: string; exercise_id: string; note: string }[]>(),
+    ]);
     const latestWorkout = new Map<string, { wid: string; date: string }>();
     for (const p of prev ?? []) {
       const date = p.workouts?.performed_on ?? "";
@@ -203,16 +212,9 @@ export async function WorkoutView({
       });
     }
     // The note you left on it last time, shown by "Last time" (not carried over).
-    if (latestWorkout.size) {
-      const { data: prevNotes } = await supabase
-        .from("workout_exercise_notes")
-        .select("workout_id, exercise_id, note")
-        .in("workout_id", [...new Set([...latestWorkout.values()].map((w) => w.wid))])
-        .returns<{ workout_id: string; exercise_id: string; note: string }[]>();
-      for (const n of prevNotes ?? []) {
-        const last = lastTime.get(n.exercise_id);
-        if (last && latestWorkout.get(n.exercise_id)?.wid === n.workout_id) last.note = n.note;
-      }
+    for (const n of prevNotes ?? []) {
+      const last = lastTime.get(n.exercise_id);
+      if (last && latestWorkout.get(n.exercise_id)?.wid === n.workout_id) last.note = n.note;
     }
   }
 
