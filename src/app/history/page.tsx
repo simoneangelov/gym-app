@@ -10,7 +10,7 @@ import { ThisWeek } from "@/components/this-week";
 import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getCommentCounts, getPlanChanges, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getCalendarItems, getCommentCounts, getPlanChanges, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 
 type WorkoutRow = {
   id: string;
@@ -37,7 +37,7 @@ export default async function HistoryPage() {
   if (isVisitor) redirect("/");
 
   const since = daysAgoISO(CALENDAR_MONTHS * 31 + 7);
-  const [{ data, error }, { data: calendarData }, types, changes, comments] = await Promise.all([
+  const [{ data, error }, { data: calendarData }, types, changes, comments, calendarItems] = await Promise.all([
     supabase
       .from("workouts")
       // "*" rather than named columns, so this still works before finished_at exists.
@@ -56,6 +56,7 @@ export default async function HistoryPage() {
     isVisitor ? Promise.resolve([]) : getWorkoutTypes(),
     isVisitor ? Promise.resolve([]) : getPlanChanges(),
     getCommentCounts(),
+    getCalendarItems(),
   ]);
   // Finished split workouts of the last week or so, for this week's progress under the calendar.
   const doneThisWeek = (calendarData ?? [])
@@ -86,6 +87,7 @@ export default async function HistoryPage() {
         types={types}
         changes={changes}
         done={doneThisWeek}
+        calendarItems={calendarItems}
         calendar={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
       />
 

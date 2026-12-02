@@ -3,10 +3,12 @@ import { CommentBox } from "@/components/comment-box";
 import { ThisWeek } from "@/components/this-week";
 import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
+import type { CalendarItem } from "@/lib/calendar";
 import type { PlanChange } from "@/lib/schedule";
 import {
   createAnonClient,
   getViewer,
+  toCalendarItem,
   type WorkoutType,
 } from "@/lib/supabase/server";
 import { ChevronLeftIcon } from "@/components/icons";
@@ -86,6 +88,7 @@ export async function VisitorHome({
     { data: planRows },
     { data: calendarData },
     { data: recent },
+    { data: itemRows },
   ] = await Promise.all([
     supabase
       .from("workout_types")
@@ -115,6 +118,8 @@ export async function VisitorHome({
       .order("created_at", { ascending: false })
       .limit(30)
       .returns<WorkoutRow[]>(),
+    // Notes, rest days and scheduled workouts on their calendar (empty before the table exists).
+    supabase.from("calendar_items").select("*").eq("user_id", selected.id).gte("day", since),
   ]);
 
   const types: WorkoutType[] = (typeRows ?? []).map((t) => ({
@@ -152,6 +157,7 @@ export async function VisitorHome({
         ongoing: isOngoing(w),
       }))}
       recent={recent ?? []}
+      calendarItems={(itemRows ?? []).map(toCalendarItem)}
       asMember={asMember}
     />
   );
@@ -167,7 +173,9 @@ export function VisitorHomeView({
   calendar,
   recent,
   asMember = false,
+  calendarItems = [],
 }: {
+  calendarItems?: CalendarItem[];
   /** A signed-in member browsing (Settings → See other members), not a visitor. */
   asMember?: boolean;
   members: Member[];
@@ -235,6 +243,7 @@ export function VisitorHomeView({
         done={done}
         calendar={calendar}
         readOnly
+        calendarItems={calendarItems}
         workoutBase={asMember ? "/members/workouts/" : "/workouts/"}
         workoutQuery={`?member=${selected.id}`}
       />

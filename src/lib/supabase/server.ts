@@ -1,3 +1,4 @@
+import type { CalendarItem } from "@/lib/calendar";
 import type { PlanChange } from "@/lib/schedule";
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
@@ -170,6 +171,30 @@ export const getPlanChanges = cache(async (): Promise<PlanChange[]> => {
     note: (r.note as string | null | undefined) ?? null,
   }));
 });
+
+/**
+ * What's been put on calendar days (notes, rest days, scheduled workouts) from about a year
+ * back on. Empty before the calendar_items table exists.
+ */
+export const getCalendarItems = cache(async (): Promise<CalendarItem[]> => {
+  const { supabase, userId, isVisitor } = await getViewer();
+  if (!userId && !isVisitor) return [];
+  const since = new Date(Date.now() - 380 * 864e5).toISOString().slice(0, 10);
+  const { data } = await supabase.from("calendar_items").select("*").gte("day", since).order("created_at");
+  return (data ?? []).map(toCalendarItem);
+});
+
+/** A calendar_items row as the app uses it. */
+export function toCalendarItem(r: Record<string, unknown>): CalendarItem {
+  return {
+    id: r.id as string,
+    day: r.day as string,
+    kind: r.kind as CalendarItem["kind"],
+    typeId: (r.workout_type_id as string | null) ?? null,
+    name: (r.name as string | null) ?? null,
+    note: (r.note as string | null) ?? null,
+  };
+}
 
 /** How many comments visitors left you, and how many you haven't seen. Zeros before the table exists. */
 export const getCommentCounts = cache(async (): Promise<{ total: number; unread: number }> => {

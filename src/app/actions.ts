@@ -164,8 +164,21 @@ export async function createWorkout(formData: FormData) {
     if (!type) throw new Error("That workout type no longer exists.");
     name = (type as { name: string }).name;
   }
-  // The plan's note for that day becomes the workout's notes.
-  const notes = ((planned as { note?: string | null } | null)?.note as string | null | undefined) ?? null;
+  // The plan's note for that day becomes the workout's notes, else the note on a workout
+  // scheduled that day from the calendar (same type, or same name for a custom one).
+  let notes = ((planned as { note?: string | null } | null)?.note as string | null | undefined) ?? null;
+  if (!notes && performed_on) {
+    const { data: scheduled } = await supabase
+      .from("calendar_items")
+      .select("workout_type_id, name, note")
+      .eq("day", performed_on)
+      .eq("kind", "workout")
+      .not("note", "is", null);
+    const match = (scheduled ?? []).find((s) =>
+      typeId ? s.workout_type_id === typeId : (s.name ?? "").trim().toLowerCase() === name.trim().toLowerCase(),
+    );
+    notes = match?.note ?? null;
+  }
 
   const { data: workout, error } = await supabase
     .from("workouts")
@@ -763,6 +776,82 @@ export async function setPlanNote(input: {
             { user_id: userId, ...key, planned_on: input.skipped ? null : input.plannedOn, note },
             { onConflict: "user_id,workout_type_id,week_start,slot" },
           );
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+// ---------- Calendar days (History → calendar → +) ----------
+
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+/** The note on a calendar day. An empty note removes it. */
+export async function setDayNote(day: string, text: string): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  if (!isDay(day)) return { error: "Pick a day first." };
+  const note = text.trim().slice(0, 500) || null;
+  const { data: existing } = await supabase.from("calendar_items").select("id").eq("day", day).eq("kind", "note").maybeSingle();
+  const { error } = !note
+    ? existing
+      ? await supabase.from("calendar_items").delete().eq("id", existing.id)
+      : { error: null }
+    : existing
+      ? await supabase.from("calendar_items").update({ note }).eq("id", existing.id)
+      : await supabase.from("calendar_items").insert({ user_id: userId, day, kind: "note", note });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/** Marks a calendar day as a rest day, or unmarks it. */
+export async function setRestDay(day: string, rest: boolean): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  if (!isDay(day)) return { error: "Pick a day first." };
+  const { error } = rest
+    ? await supabase.from("calendar_items").insert({ user_id: userId, day, kind: "rest" })
+    : await supabase.from("calendar_items").delete().eq("day", day).eq("kind", "rest");
+  // 23505: it's already a rest day.
+  if (error && error.code !== "23505") return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/** Schedules a workout on a day: one of the split's types, or a custom one by name, with an optional note. */
+export async function scheduleWorkout(input: {
+  day: string;
+  typeId?: string | null;
+  name?: string | null;
+  note?: string | null;
+}): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  if (!isDay(input.day)) return { error: "Pick a day first." };
+  const typeId = input.typeId || null;
+  const name = typeId ? null : input.name?.trim().slice(0, 80) || null;
+  if (!typeId && !name) return { error: "Pick a workout or name one." };
+  const note = input.note?.trim().slice(0, 500) || null;
+  const { error } = await supabase
+    .from("calendar_items")
+    .insert({ user_id: userId, day: input.day, kind: "workout", workout_type_id: typeId, name, note });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/** Changes the note on a scheduled workout. */
+export async function setScheduledNote(id: string, text: string): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase
+    .from("calendar_items")
+    .update({ note: text.trim().slice(0, 500) || null })
+    .eq("id", id)
+    .eq("kind", "workout");
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+}
+
+/** Takes something off the calendar (a note, a rest day or a scheduled workout). */
+export async function removeCalendarItem(id: string): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("calendar_items").delete().eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
 }

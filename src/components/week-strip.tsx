@@ -10,7 +10,7 @@ import {
   recentMonths,
   weekDays,
 } from "@/lib/format";
-import { ChevronDownIcon } from "./icons";
+import { ChevronDownIcon, MoonIcon, PlusIcon } from "./icons";
 
 /** `ongoing`: started and not finished yet (shown as "in progress", not as done). */
 type Workout = { id: string; name: string; performed_on: string; ongoing?: boolean };
@@ -38,7 +38,16 @@ function DayCell({
   planned,
   onPickPlanned,
   picked,
+  rest,
+  noted,
+  pickAny,
 }: {
+  /** Marked as a rest day: a muted fill with a small moon. */
+  rest?: boolean;
+  /** Has a note on it: a small dot under the date. */
+  noted?: boolean;
+  /** Any day can be picked (to put something on it with +), not just ones with something on them. */
+  pickAny?: boolean;
   day: string | null;
   today: string | null;
   workouts?: Workout[];
@@ -61,9 +70,11 @@ function DayCell({
 
   // Planned and not done yet: a dashed outline (today keeps its solid accent ring).
   const isPlanned = !workouts && !!planned?.length;
+  // A rest day (with nothing done that day): a muted fill and a small moon.
+  const isRest = !!rest && !workouts;
   const circle = (
     <span
-      className={`grid h-9 w-9 place-items-center rounded-full text-sm tabular-nums ${
+      className={`relative grid h-9 w-9 place-items-center rounded-full text-sm tabular-nums ${
         inProgress
           ? "border-2 border-dashed border-accent font-semibold text-accent"
           : workouts
@@ -72,22 +83,36 @@ function DayCell({
               ? "font-semibold text-accent"
               : isPlanned
                 ? "border-2 border-dashed border-zinc-500 font-semibold text-zinc-200"
+                : isRest
+                  ? "bg-zinc-800 font-semibold text-zinc-400"
                 : isFuture
                   ? "text-zinc-600"
                   : "text-zinc-300"
       } ${inProgress ? "" : isToday ? "ring-2 ring-accent" : picked ? "ring-2 ring-zinc-500" : ""}`}
     >
       {parse(day).getDate()}
+      {isRest && (
+        <span className="absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-zinc-700 bg-bg text-zinc-300">
+          <MoonIcon className="h-2.5 w-2.5" strokeWidth={2.5} />
+        </span>
+      )}
+      {noted && (
+        <span
+          className={`absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${
+            workouts && !inProgress ? "bg-zinc-950" : "bg-accent"
+          }`}
+        />
+      )}
     </span>
   );
   const names = (workouts ?? []).map((w) => w.name);
   const label = `${parse(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}${
     names.length ? ` (${names.join(", ")})` : ""
-  }${inProgress ? ", in progress" : ""}${isPlanned ? `, planned: ${planned!.join(", ")}` : ""}${isToday ? ", today" : ""}`;
+  }${inProgress ? ", in progress" : ""}${isPlanned ? `, planned: ${planned!.join(", ")}` : ""}${isRest ? ", rest day" : ""}${noted ? ", has a note" : ""}${isToday ? ", today" : ""}`;
 
   return (
     <li className="flex justify-center">
-      {(workouts || planned?.length || (!!today && day < today)) && onPickPlanned ? (
+      {(workouts || planned?.length || rest || noted || pickAny || (!!today && day < today)) && onPickPlanned ? (
         <button
           type="button"
           onClick={() => onPickPlanned(day)}
@@ -120,7 +145,19 @@ export function WeekStrip({
   pickedDay,
   onPickPlanned,
   details,
+  rest,
+  noted,
+  onAdd,
 }: {
+  /** Rest days (YYYY-MM-DD), shown muted with a small moon. */
+  rest?: Set<string>;
+  /** Days with a note, shown with a small dot. */
+  noted?: Set<string>;
+  /**
+   * The + at the right of the month row, to put something on the picked day (or today). Given,
+   * any day can be picked.
+   */
+  onAdd?: () => void;
   workouts: Workout[];
   /** Split workouts planned per day (YYYY-MM-DD), marked with a dashed outline. */
   planned?: Record<string, string[]>;
@@ -151,6 +188,9 @@ export function WeekStrip({
       planned={day ? planned?.[day] : undefined}
       onPickPlanned={onPickPlanned}
       picked={!!day && day === pickedDay}
+      rest={!!day && !!rest?.has(day)}
+      noted={!!day && !!noted?.has(day)}
+      pickAny={!!onAdd}
     />
   );
 
@@ -161,18 +201,32 @@ export function WeekStrip({
 
   return (
     <section className="card p-3" aria-label="Calendar">
+      <div className="-mt-1 mb-1 flex items-center justify-between gap-2">
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
         aria-expanded={expanded}
         aria-label={expanded ? "Collapse calendar to this week" : "Expand calendar to the full month"}
-        className="-mt-1 mb-1 flex min-h-11 items-center gap-1 rounded-xl pr-2 pl-1 text-left transition active:bg-zinc-800/50"
+        className="flex min-h-11 items-center gap-1 rounded-xl pr-2 pl-1 text-left transition active:bg-zinc-800/50"
       >
         <span className="text-base font-semibold text-zinc-100">{monthName}</span>
         <ChevronDownIcon
           className={`h-5 w-5 text-accent transition-transform ${expanded ? "rotate-180" : ""}`}
         />
       </button>
+      {onAdd && today && (
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={`Add to ${parse(pickedDay ?? today).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}`}
+          className="-mr-1 grid h-11 w-11 place-items-center rounded-full text-accent transition hover:bg-accent/10 active:scale-95"
+        >
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-accent text-zinc-950 shadow-[0_6px_18px_-6px_var(--color-accent)]">
+            <PlusIcon className="h-[18px] w-[18px]" strokeWidth={2.75} />
+          </span>
+        </button>
+      )}
+      </div>
       <div aria-hidden className="mb-1 grid grid-cols-7 gap-1">
         {LETTERS.map((letter, i) => (
           <span
