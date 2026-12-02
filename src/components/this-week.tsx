@@ -346,7 +346,7 @@ function PickedDay({
   const scheduled = day >= today ? items.workouts.filter((i) => !scheduledDone(i, workouts.map((w) => ({ ...w, performed_on: day })))) : [];
   const empty = workouts.length + planned.length + scheduled.length === 0 && !items.rest && !items.note;
   return (
-    <div className="mt-3 border-t border-zinc-800 px-1 pt-3" aria-live="polite">
+    <div className="px-1" aria-live="polite">
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
           {new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}

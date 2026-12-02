@@ -55,7 +55,7 @@ function DayCell({
   planned?: string[];
   /**
    * Tapping a day with a workout or something planned, or any earlier day, picks it, e.g. to
-   * show that day under the calendar (and log a workout on a past day).
+   * show that day above the calendar.
    */
   onPickPlanned?: (day: string) => void;
   /** This planned day is the picked one. */
@@ -149,7 +149,7 @@ function DayCell({
  * This week, Sunday to Saturday. Tapping the month name in the header expands it into a
  * scrollable calendar of the past year and next month, opening on the current month, the
  * way phone calendar apps do. Days with a workout are filled in (and planned ones dashed);
- * tapping one picks it (`onPickPlanned`), e.g. to show that day under the calendar.
+ * tapping one picks it (`onPickPlanned`), e.g. to show that day above the calendar.
  */
 export function WeekStrip({
   workouts,
@@ -176,7 +176,7 @@ export function WeekStrip({
   /** The day picked (tapped), and what to do when one with a workout or a plan is tapped. */
   pickedDay?: string | null;
   onPickPlanned?: (day: string) => void;
-  /** Shown under the calendar, e.g. what's planned on the picked day. */
+  /** Shown above the calendar, e.g. what's planned on the picked day. */
   details?: React.ReactNode;
 }) {
   const today = useToday();
@@ -212,6 +212,13 @@ export function WeekStrip({
   const monthName = today ? parse(today).toLocaleDateString(undefined, { month: "long" }) : "\u00a0";
 
   return (
+    <>
+    {/* The picked day sits above the calendar, so what's on it reads first. */}
+    {details && (
+      <section className="card p-3" aria-label="Picked day">
+        {details}
+      </section>
+    )}
     <section className="card p-3" aria-label="Calendar">
       <div className="-mt-1 mb-1 flex items-center justify-between gap-2">
       <button
@@ -280,7 +287,7 @@ export function WeekStrip({
           {week.map((day, i) => cell(day, day ?? `blank-${i}`))}
         </ol>
       )}
-      {details}
     </section>
+    </>
   );
 }
