@@ -3,6 +3,8 @@ import { SetupNotice } from "@/components/setup-notice";
 import { TodayStart } from "@/components/today-start";
 import { daysAgoISO, localISODate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
+import { distanceUnitFor } from "@/lib/cardio";
+import { workoutStats, type SummaryCardio } from "@/lib/workout-summary";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getCalendarItems, getPlanChanges, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 import { VisitorHome } from "./visitor-home";
@@ -44,11 +46,20 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const { data: recent } = await supabase
     .from("workouts")
     // "*" so this still works before finished_at exists.
-    .select("*, workout_sets(id)")
+    // Cardio entries too, so a run shows its distance and time instead of "0 sets".
+    .select("*, workout_sets(id), cardio_entries(distance_m, duration_seconds)")
     .order("created_at", { ascending: false })
     .limit(20)
     .returns<
-      { id: string; name: string; performed_on: string; created_at: string; finished_at?: string | null; workout_sets: { id: string }[] }[]
+      {
+        id: string;
+        name: string;
+        performed_on: string;
+        created_at: string;
+        finished_at?: string | null;
+        workout_sets: { id: string }[];
+        cardio_entries?: SummaryCardio[];
+      }[]
     >();
 
   const ongoing = (recent ?? []).find((w) => isOngoing(w));
@@ -57,6 +68,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   // Finished split workouts of the last week or so, for "Done Tuesday" on the choices (the
   // browser works out which of these are this week).
   const [{ data: lastWeek }, types, changes, profile, calendarItems] = await startScreen;
+  const distanceUnit = distanceUnitFor(profile.weightUnit);
   const doneThisWeek = (lastWeek ?? [])
     .filter((w) => !isOngoing(w))
     .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
@@ -75,7 +87,12 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
       calendarItems={calendarItems}
       recent={(recent ?? [])
         .filter((w) => !isOngoing(w))
-        .map((w) => ({ id: w.id, name: w.name, performed_on: w.performed_on, sets: w.workout_sets.length }))}
+        .map((w) => ({
+          id: w.id,
+          name: w.name,
+          performed_on: w.performed_on,
+          stats: workoutStats({ sets: w.workout_sets.length, cardio: w.cardio_entries ?? [], distanceUnit }).join(" · "),
+        }))}
     />
   );
 }

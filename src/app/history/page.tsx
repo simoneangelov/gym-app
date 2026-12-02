@@ -10,7 +10,9 @@ import { ThisWeek } from "@/components/this-week";
 import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getCalendarItems, getCommentCounts, getPlanChanges, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getCalendarItems, getCommentCounts, getPlanChanges, getViewer, getWeightUnit, getWorkoutTypes } from "@/lib/supabase/server";
+import { distanceUnitFor } from "@/lib/cardio";
+import { workoutStats, type SummaryCardio } from "@/lib/workout-summary";
 
 type WorkoutRow = {
   id: string;
@@ -19,6 +21,7 @@ type WorkoutRow = {
   created_at: string;
   finished_at?: string | null;
   workout_sets: { exercise_id: string; exercises: { name: string } | null }[];
+  cardio_entries: (SummaryCardio & { exercise_id: string; exercises: { name: string } | null })[];
 };
 
 // Everything here is the signed-in user's own data, read per request, so this route renders
@@ -37,11 +40,14 @@ export default async function HistoryPage() {
   if (isVisitor) redirect("/");
 
   const since = daysAgoISO(CALENDAR_MONTHS * 31 + 7);
-  const [{ data, error }, { data: calendarData }, types, changes, comments, calendarItems] = await Promise.all([
+  const [{ data, error }, { data: calendarData }, types, changes, comments, calendarItems, unit] = await Promise.all([
     supabase
       .from("workouts")
       // "*" rather than named columns, so this still works before finished_at exists.
-      .select("*, workout_sets(exercise_id, exercises(name))")
+      // Cardio entries too, so a run shows its distance and time instead of "0 sets".
+      .select(
+        "*, workout_sets(exercise_id, exercises(name)), cardio_entries(exercise_id, distance_m, duration_seconds, exercises(name))",
+      )
       .order("performed_on", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(100)
@@ -57,7 +63,9 @@ export default async function HistoryPage() {
     isVisitor ? Promise.resolve([]) : getPlanChanges(),
     getCommentCounts(),
     getCalendarItems(),
+    getWeightUnit(),
   ]);
+  const distanceUnit = distanceUnitFor(unit);
   // Finished split workouts of the last week or so, for this week's progress under the calendar.
   const doneThisWeek = (calendarData ?? [])
     .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(8))
@@ -102,7 +110,13 @@ export default async function HistoryPage() {
           </p>
         )}
         {workouts.map((w) => {
-          const names = [...new Set(w.workout_sets.map((s) => s.exercises?.name).filter(Boolean))];
+          const cardio = w.cardio_entries ?? [];
+          // Strength and cardio exercises alike (lifts first, then cardio).
+          const names = [
+            ...new Set([...w.workout_sets, ...cardio].map((s) => s.exercises?.name).filter(Boolean)),
+          ];
+          const exerciseCount = new Set([...w.workout_sets, ...cardio].map((s) => s.exercise_id)).size;
+          const stats = workoutStats({ exercises: exerciseCount, sets: w.workout_sets.length, cardio, distanceUnit });
           const live = isOngoing(w);
           return (
             // Removable: the card disappears as soon as the delete is confirmed.
@@ -115,19 +129,18 @@ export default async function HistoryPage() {
                   <span className="shrink-0 text-sm text-zinc-500">{formatDate(w.performed_on)}</span>
                 </div>
                 <p className="mt-1 truncate text-sm text-zinc-400">
-                  {names.length ? names.join(" · ") : "No sets yet"}
+                  {names.length ? names.join(" · ") : "Nothing logged yet"}
                 </p>
+                {(live || stats.length > 0) && (
                 <p className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
                   {live && (
                     <span className="rounded-full border border-dashed border-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
                       In progress
                     </span>
                   )}
-                  <span>
-                  {names.length} exercise{names.length === 1 ? "" : "s"} · {w.workout_sets.length} set
-                  {w.workout_sets.length === 1 ? "" : "s"}
-                  </span>
+                  {stats.length > 0 && <span>{stats.join(" · ")}</span>}
                 </p>
+                )}
               </Link>
               {/* Delete once it's finished; one in progress is finished (or edited) on Today. */}
               {!isVisitor && !live && (
