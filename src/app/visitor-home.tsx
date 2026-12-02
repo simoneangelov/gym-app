@@ -21,6 +21,7 @@ export type WorkoutRow = {
   created_at: string;
   finished_at?: string | null;
   workout_sets: { exercise_id: string; exercises: { name: string } | null }[];
+  cardio_entries?: { exercise_id: string; exercises: { name: string } | null }[];
 };
 
 const clean = (v: unknown) =>
@@ -112,7 +113,7 @@ export async function VisitorHome({
       .order("created_at"),
     supabase
       .from("workouts")
-      .select("*, workout_sets(exercise_id, exercises(name))")
+      .select("*, workout_sets(exercise_id, exercises(name)), cardio_entries(exercise_id, exercises(name))")
       .eq("user_id", selected.id)
       .order("performed_on", { ascending: false })
       .order("created_at", { ascending: false })
@@ -258,7 +259,9 @@ export function VisitorHomeView({
         {recent.map((w) => {
           const names = [
             ...new Set(
-              w.workout_sets.map((s) => s.exercises?.name).filter(Boolean),
+              [...w.workout_sets, ...(w.cardio_entries ?? [])]
+                .map((s) => s.exercises?.name)
+                .filter(Boolean),
             ),
           ];
           return (
@@ -274,7 +277,7 @@ export function VisitorHomeView({
                 </span>
               </div>
               <p className="mt-1 truncate text-sm text-zinc-400">
-                {names.length ? names.join(" · ") : "No sets yet"}
+                {names.length ? names.join(" · ") : "Nothing logged yet"}
               </p>
               {isOngoing(w) && (
                 <p className="mt-2 text-xs text-zinc-500">In progress</p>

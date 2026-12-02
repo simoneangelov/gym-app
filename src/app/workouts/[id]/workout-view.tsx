@@ -24,6 +24,7 @@ import { createAnonClient, getProfile, getViewer, getWeightUnit } from "@/lib/su
 import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges, setRounds } from "@/lib/sets";
 import { isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import { distanceUnitFor } from "@/lib/cardio";
+import { workoutStats } from "@/lib/workout-summary";
 
 type SetRow = {
   id: string;
@@ -220,6 +221,13 @@ export async function WorkoutView({
 
   const totalSets = sets?.length ?? 0;
   const volume = (sets ?? []).reduce((v, s) => v + toUnit(s.weight, unit) * s.reps, 0);
+  // "12 sets · 4,200 lb volume", plus distance and time for cardio; stats that are zero are left out.
+  const stats = workoutStats({
+    sets: totalSets,
+    volume: { value: volume, unit, format: formatWeight },
+    cardio: cardioRows ?? [],
+    distanceUnit: distanceUnitFor(unit),
+  });
 
   // Started and not finished yet: the page switches to its "live" look.
   const live = isOngoing(workout);
@@ -266,7 +274,7 @@ export async function WorkoutView({
       <p className="text-sm text-zinc-500">
         {formatDate(workout.performed_on)}
         {/* Counts are for you; visitors just get the date. */}
-        {!isVisitor && <> · {totalSets} set{totalSets === 1 ? "" : "s"} · {formatWeight(Math.round(volume))} {unit} volume</>}
+        {!isVisitor && stats.length > 0 && <> · {stats.join(" · ")}</>}
       </p>
       {workout.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-400">{workout.notes}</p>}
     </div>

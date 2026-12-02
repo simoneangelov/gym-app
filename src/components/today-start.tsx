@@ -12,7 +12,8 @@ import { StartWorkoutForm } from "./start-workout";
 
 const noop = () => () => {};
 
-type Recent = { id: string; name: string; performed_on: string; sets: number };
+/** `stats`: "8 sets", "3 mi · 30 min"… (empty when nothing was logged). */
+type Recent = { id: string; name: string; performed_on: string; stats: string };
 
 // A different cheer each day (the same all day long).
 const CHEERS = [
@@ -72,9 +73,7 @@ function DoneToday({
                 className="inline-flex min-h-10 items-center gap-2 rounded-full border border-done/30 bg-done/10 px-4 text-sm font-semibold transition hover:bg-done/15 active:scale-[0.98]"
               >
                 {w.name}
-                <span className="font-normal text-zinc-400">
-                  {w.sets} set{w.sets === 1 ? "" : "s"}
-                </span>
+                {w.stats && <span className="font-normal text-zinc-400">{w.stats}</span>}
                 <ChevronDownIcon className="h-4 w-4 -rotate-90 text-zinc-500" />
               </Link>
             </li>
