@@ -69,13 +69,22 @@ function TypeButton({
  * and a Start button. It's still: no pulsing dot or moving sheen, which mean "live" in this
  * app. The whole card starts it.
  */
-function UpNextButton({ type, eyebrow, note }: { type: WorkoutType; eyebrow: string; note?: string | null }) {
+function UpNextButton({
+  type,
+  eyebrow,
+  note,
+}: {
+  /** One of the split, or a custom workout scheduled by name (no id). */
+  type: { id?: string; name: string };
+  eyebrow: string;
+  note?: string | null;
+}) {
   const { pending, data } = useFormStatus();
-  const mine = pending && data?.get("workout_type_id") === type.id;
+  const mine = pending && (type.id ? data?.get("workout_type_id") === type.id : data?.get("workout_name") === type.name);
   return (
     <button
-      name="workout_type_id"
-      value={type.id}
+      name={type.id ? "workout_type_id" : "workout_name"}
+      value={type.id ?? type.name}
       disabled={pending}
       className="relative block w-full overflow-hidden rounded-3xl bg-accent p-5 text-left text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)] transition active:scale-[0.98] disabled:opacity-80"
     >
@@ -169,7 +178,7 @@ export function StartWorkoutForm({
    * The workout for the big card and why ("Today", "Missed Thursday"). Left out: the first
    * one in the split not done as often as planned this week. null: no big card.
    */
-  featured?: { typeId: string; eyebrow: string; note?: string | null } | null;
+  featured?: { typeId?: string; name?: string; eyebrow: string; note?: string | null } | null;
   /** Per workout, when it's planned this week ("Monday"), shown on its row. */
   notes?: Record<string, string>;
   /** The heading, e.g. "Let's get after it."; the date sits right under it. */
@@ -188,11 +197,15 @@ export function StartWorkoutForm({
     featured === null
       ? undefined
       : featured
-        ? types.find((t) => t.id === featured.typeId)
+        ? featured.typeId
+          ? types.find((t) => t.id === featured.typeId)
+          : undefined
         : today
           ? types.find((t) => (status(t)?.count ?? 0) < t.per_week)
           : undefined;
   const rest = types.filter((t) => t !== upNext);
+  // A custom workout scheduled today (from the calendar): the big card starts it by name.
+  const customNext = !upNext && featured?.name ? { name: featured.name } : null;
 
   return (
     <form action={createWorkout} className="space-y-5">
@@ -202,10 +215,11 @@ export function StartWorkoutForm({
       </div>
 
       {upNext && <UpNextButton type={upNext} eyebrow={featured?.eyebrow ?? "Up next"} note={featured?.note} />}
+      {customNext && <UpNextButton type={customNext} eyebrow={featured!.eyebrow} note={featured?.note} />}
 
       {types.length > 0 && (
         <div className="grid gap-2">
-          {upNext && rest.length > 0 && (
+          {(upNext || customNext) && rest.length > 0 && (
             <p className="px-1 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Or pick another</p>
           )}
           {rest.map((t) => (

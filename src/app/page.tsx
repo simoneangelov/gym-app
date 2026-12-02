@@ -4,7 +4,7 @@ import { TodayStart } from "@/components/today-start";
 import { daysAgoISO, localISODate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getPlanChanges, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
+import { getCalendarItems, getPlanChanges, getProfile, getViewer, getWorkoutTypes } from "@/lib/supabase/server";
 import { VisitorHome } from "./visitor-home";
 import { WorkoutView } from "./workouts/[id]/workout-view";
 
@@ -38,6 +38,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
     getWorkoutTypes(),
     getPlanChanges(),
     getProfile(),
+    getCalendarItems(),
   ]);
 
   const { data: recent } = await supabase
@@ -55,7 +56,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
 
   // Finished split workouts of the last week or so, for "Done Tuesday" on the choices (the
   // browser works out which of these are this week).
-  const [{ data: lastWeek }, types, changes, profile] = await startScreen;
+  const [{ data: lastWeek }, types, changes, profile, calendarItems] = await startScreen;
   const doneThisWeek = (lastWeek ?? [])
     .filter((w) => !isOngoing(w))
     .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
@@ -71,6 +72,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
       serverToday={serverToday}
       changes={changes}
       inOrder={profile.splitInOrder}
+      calendarItems={calendarItems}
       recent={(recent ?? [])
         .filter((w) => !isOngoing(w))
         .map((w) => ({ id: w.id, name: w.name, performed_on: w.performed_on, sets: w.workout_sets.length }))}

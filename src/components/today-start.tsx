@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
+import { dayItems, scheduledName, type CalendarItem } from "@/lib/calendar";
 import { hasSchedule, nextPlanned, upNext, weekPlan, weekdayOf, type PlanChange } from "@/lib/schedule";
 import { Celebrate } from "./confetti";
 import { CheckIcon, ChevronDownIcon, MoonIcon } from "./icons";
@@ -112,7 +113,13 @@ function RestDay({
   next,
   weekComplete,
   start,
+  marked = false,
+  note = null,
 }: {
+  /** Made a rest day on the History calendar. */
+  marked?: boolean;
+  /** The note on today, from the History calendar. */
+  note?: string | null;
   next: { name: string; day: string } | null;
   weekComplete: boolean;
   start: React.ReactNode;
@@ -128,11 +135,16 @@ function RestDay({
           {weekComplete ? "Week complete" : "Rest day"}
         </p>
         <h1 className="mt-2 text-4xl leading-tight font-black tracking-tight">
-          {weekComplete ? "Every workout done." : "Nothing planned today."}
+          {marked ? "Take it easy today." : weekComplete ? "Every workout done." : "Nothing planned today."}
         </h1>
         <p className="mx-auto mt-3 max-w-xs text-base text-zinc-400">
-          {weekComplete ? "Enjoy the rest of the week. You earned it." : "Recovery is part of the plan. Eat well, sleep well."}
+          {marked
+            ? "You made today a rest day. Recovery is part of the plan."
+            : weekComplete
+              ? "Enjoy the rest of the week. You earned it."
+              : "Recovery is part of the plan. Eat well, sleep well."}
         </p>
+        {note && <p className="mx-auto mt-4 max-w-xs text-sm whitespace-pre-wrap text-zinc-300">{note}</p>}
         {next && (
           <p className="mt-7 inline-flex min-h-10 items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/60 px-4 text-sm">
             <span className="text-zinc-500">Next up</span>
@@ -173,7 +185,10 @@ export function TodayStart({
   changes,
   serverToday,
   inOrder = true,
+  calendarItems = [],
 }: {
+  /** Notes, rest days and workouts put on days from the History calendar. */
+  calendarItems?: CalendarItem[];
   /** The split is done in order, top to bottom (Settings). */
   inOrder?: boolean;
   types: WorkoutType[];
@@ -194,15 +209,27 @@ export function TodayStart({
 
   // With a schedule: today's planned workout, else (in order) the next one in split order.
   const up = scheduled && plan ? upNext(plan.items, today, inOrder ? types.map((t) => t.id) : null) : null;
+  // Put on today from the History calendar: a rest day, a note, workouts scheduled (not done yet).
+  const marked = dayItems(calendarItems, today);
+  // (Once anything's done today, Today is the done screen anyway.)
+  const scheduledToday = marked.workouts.find((i) => !i.typeId || types.some((t) => t.id === i.typeId));
+  const dayNote = marked.note?.note ?? null;
   // Without days set: the next in split order (StartWorkoutForm picks it), or none at all.
-  const featured = !scheduled
+  const featured = scheduledToday && up?.reason !== "today"
+    ? {
+        typeId: scheduledToday.typeId ?? undefined,
+        name: scheduledToday.typeId ? undefined : scheduledName(scheduledToday, types),
+        eyebrow: "Scheduled today",
+        note: scheduledToday.note ?? dayNote,
+      }
+    : !scheduled
     ? inOrder
       ? undefined
       : null
     : up
       ? {
           typeId: up.item.typeId,
-          note: up.item.note,
+          note: up.item.note ?? dayNote,
           eyebrow:
             up.reason === "today"
               ? "Today's workout"
@@ -237,8 +264,10 @@ export function TodayStart({
       <Celebrate />
       {done.length > 0 ? (
         <DoneToday today={today} done={done} weekComplete={weekComplete} start={start} />
-      ) : scheduled && !up ? (
+      ) : (marked.rest && !scheduledToday) || (scheduled && !up && !scheduledToday) ? (
         <RestDay
+          marked={!!marked.rest}
+          note={dayNote}
           next={next?.plannedOn ? { name: next.name, day: weekdayOf(next.plannedOn) } : null}
           weekComplete={weekComplete}
           start={start}

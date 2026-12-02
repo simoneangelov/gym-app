@@ -1,7 +1,8 @@
 "use client";
 
 import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
-import { createWorkout, planWorkout, setPlanNote } from "@/app/actions";
+import { planWorkout, removeCalendarItem, setPlanNote, setScheduledNote } from "@/app/actions";
+import { dayItems, scheduledDone, scheduledName, type CalendarItem } from "@/lib/calendar";
 import { localISODate, weekDays } from "@/lib/format";
 import {
   DAY_LETTERS,
@@ -15,8 +16,8 @@ import {
 import type { WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
 import Link from "next/link";
-import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "./icons";
-import { SubmitButton } from "./submit-button";
+import { DaySheet } from "./day-sheet";
+import { CheckIcon, ChevronDownIcon, MoonIcon, NoteIcon, TrashIcon, XIcon } from "./icons";
 import { WeekStrip } from "./week-strip";
 
 const noop = () => () => {};
@@ -267,74 +268,50 @@ function PlanRow({
   );
 }
 
-/**
- * Log a workout on an earlier day (History is where the past lives): pick one of the split,
- * or Other with a name. It opens on Today like any workout you're logging; finish it there.
- */
-function LogPastWorkout({ day, types }: { day: string; types: WorkoutType[] }) {
-  const [open, setOpen] = useState(false);
-  const [other, setOther] = useState(types.length === 0);
-  if (!open)
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 text-sm font-semibold text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100 active:scale-[0.99]"
-      >
-        <PlusIcon className="h-4 w-4" strokeWidth={2.5} /> Log a workout this day
-      </button>
-    );
+/** A note on a workout scheduled from the calendar. Saves when you leave the field. */
+function ScheduledNote({ item }: { item: CalendarItem }) {
+  const [value, setValue] = useState(item.note ?? "");
+  const [saved, setSaved] = useState(item.note ?? "");
+  const [pending, start] = useTransition();
   return (
-    <form action={createWorkout} className="mt-3 space-y-2">
-      <input type="hidden" name="performed_on" value={day} />
-      <p className="text-xs text-zinc-500">Which workout? It opens on Today to fill in; finish it when you&apos;re done.</p>
-      {types.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {types.map((t) => (
-            <SubmitButton
-              key={t.id}
-              name="workout_type_id"
-              value={t.id}
-              className="min-h-10 rounded-full border border-zinc-700 px-4 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 active:scale-95"
-            >
-              {t.name}
-            </SubmitButton>
-          ))}
-          {!other && (
-            <button
-              type="button"
-              onClick={() => setOther(true)}
-              className="min-h-10 rounded-full border border-dashed border-zinc-700 px-4 text-sm font-semibold text-zinc-400 transition hover:border-zinc-500 hover:text-zinc-100"
-            >
-              Other
-            </button>
-          )}
-        </div>
-      )}
-      {other && (
-        <div className="flex gap-2">
-          <input
-            name="workout_name"
-            placeholder="Name this workout"
-            autoFocus={types.length > 0}
-            autoComplete="off"
-            autoCapitalize="words"
-            aria-label="Workout name"
-            maxLength={80}
-            className="field"
-          />
-          <SubmitButton className="btn-primary shrink-0 px-5" pendingText="…">
-            Log
-          </SubmitButton>
-        </div>
-      )}
-    </form>
+    <textarea
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => {
+        if (value.trim() === saved.trim()) return;
+        setSaved(value.trim());
+        start(async () => {
+          await setScheduledNote(item.id, value);
+        });
+      }}
+      placeholder="Add a note"
+      rows={value.includes("\n") || value.length > 40 ? 3 : 1}
+      maxLength={500}
+      aria-label="Note for this workout"
+      aria-busy={pending}
+      className="field min-h-11 resize-none py-2 text-sm"
+    />
+  );
+}
+
+/** A small round trash button that takes something off the calendar. */
+function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={label}
+      className="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95 active:bg-zinc-800"
+    >
+      <TrashIcon className="h-4 w-4" />
+    </button>
   );
 }
 
 /**
- * A day picked on the calendar: the workouts done that day (each with See workout), what's
- * still planned for it (each with its note), and, on an earlier day, Log a workout.
+ * A day picked on the calendar: a rest day mark and the day's note, the workouts done that
+ * day (each with See workout), and what's still planned for it (the split's, and ones
+ * scheduled from the calendar, each with its note). The + on the calendar adds to it.
  */
 function PickedDay({
   day,
@@ -346,7 +323,12 @@ function PickedDay({
   workoutBase,
   workoutQuery,
   types,
+  items,
+  onRemove,
 }: {
+  /** What's been put on this day from the calendar. */
+  items: ReturnType<typeof dayItems>;
+  onRemove: (id: string) => void;
   types: WorkoutType[];
   day: string;
   today: string;
@@ -360,6 +342,9 @@ function PickedDay({
   // Planned and not done yet: only today or later (a missed day shows on This week instead).
   const planned = day >= today ? plan.items.filter((i) => i.plannedOn === day && !i.doneOn && !i.skipped) : [];
   const [y, m, d] = day.split("-").map(Number);
+  // Scheduled from the calendar and not done yet (today or later).
+  const scheduled = day >= today ? items.workouts.filter((i) => !scheduledDone(i, workouts.map((w) => ({ ...w, performed_on: day })))) : [];
+  const empty = workouts.length + planned.length + scheduled.length === 0 && !items.rest && !items.note;
   return (
     <div className="mt-3 border-t border-zinc-800 px-1 pt-3" aria-live="polite">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -376,6 +361,26 @@ function PickedDay({
         </button>
       </div>
       <ul className="space-y-3">
+        {items.rest && (
+          <li className="flex min-h-11 items-center justify-between gap-3">
+            <span className="flex items-center gap-2 font-semibold">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-zinc-800 text-zinc-300">
+                <MoonIcon className="h-3 w-3" strokeWidth={2.5} />
+              </span>
+              Rest day
+            </span>
+            {!readOnly && <RemoveButton label="Not a rest day" onRemove={() => onRemove(items.rest!.id)} />}
+          </li>
+        )}
+        {items.note && (
+          <li className="flex items-start justify-between gap-3">
+            <span className="flex min-w-0 items-start gap-2 pt-1">
+              <NoteIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <span className="text-sm whitespace-pre-wrap text-zinc-300">{items.note.note}</span>
+            </span>
+            {!readOnly && <RemoveButton label="Remove note" onRemove={() => onRemove(items.note!.id)} />}
+          </li>
+        )}
         {workouts.map((w) => (
           <li key={w.id} className="flex min-h-11 items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2 font-semibold">
@@ -410,11 +415,30 @@ function PickedDay({
             )}
           </li>
         ))}
+        {scheduled.map((i) => (
+          <li key={i.id} className="space-y-1.5">
+            <div className="flex min-h-9 items-center justify-between gap-3">
+              <p className="flex min-w-0 items-center gap-2 font-semibold">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-dashed border-zinc-400" />
+                <span className="truncate">{scheduledName(i, types)}</span>
+                <span className="shrink-0 text-xs font-normal text-zinc-500">Scheduled</span>
+              </p>
+              {!readOnly && <RemoveButton label={`Unschedule ${scheduledName(i, types)}`} onRemove={() => onRemove(i.id)} />}
+            </div>
+            {readOnly ? (
+              i.note && <p className="pl-[18px] text-sm text-zinc-400">{i.note}</p>
+            ) : (
+              <ScheduledNote key={i.id} item={i} />
+            )}
+          </li>
+        ))}
       </ul>
-      {workouts.length + planned.length === 0 && (
-        <p className="text-sm text-zinc-500">{day < today ? "No workout logged." : "Nothing planned."}</p>
+      {empty && (
+        <p className="text-sm text-zinc-500">
+          {day < today ? "No workout logged." : "Nothing planned."}
+          {!readOnly && " Tap + to add something."}
+        </p>
       )}
-      {!readOnly && day < today && <LogPastWorkout key={day} day={day} types={types} />}
     </div>
   );
 }
@@ -434,7 +458,10 @@ export function ThisWeek({
   readOnly = false,
   workoutBase = "/workouts/",
   workoutQuery = "",
+  calendarItems = [],
 }: {
+  /** Notes, rest days and workouts put on calendar days (the + on the calendar). */
+  calendarItems?: CalendarItem[];
   types: WorkoutType[];
   changes: PlanChange[];
   /** A visitor: see the plan and notes, change nothing. */
@@ -456,6 +483,15 @@ export function ThisWeek({
   const [, start] = useTransition();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  // Taking something off the calendar hides it right away.
+  const [shownItems, hideItem] = useOptimistic(calendarItems, (list, id: string) => list.filter((i) => i.id !== id));
+  function removeItem(id: string) {
+    start(async () => {
+      hideItem(id);
+      await removeCalendarItem(id);
+    });
+  }
 
   // Workouts in progress right now: on This week they're under way, not still to go.
   const live = calendar.filter((w) => w.ongoing);
@@ -483,6 +519,18 @@ export function ThisWeek({
       for (const t of types) for (const day of cleanDays(t.days)) (planned[days[day]] ??= []).push(t.name);
     }
   }
+
+  // Rest days, days with a note, and workouts scheduled from the calendar (today or later, not done).
+  const restDays = new Set(shownItems.filter((i) => i.kind === "rest").map((i) => i.day));
+  const notedDays = new Set(shownItems.filter((i) => i.kind === "note").map((i) => i.day));
+  if (today) {
+    for (const i of shownItems) {
+      if (i.kind === "workout" && i.day >= today && !scheduledDone(i, calendar))
+        (planned[i.day] ??= []).push(scheduledName(i, types));
+    }
+  }
+  const sheetDay = pickedDay ?? today;
+  const sheetItems = sheetDay ? dayItems(shownItems, sheetDay) : null;
 
   function onPlan(item: PlanItem, plannedOn: string | null | "reset") {
     if (!plan) return;
@@ -549,9 +597,30 @@ export function ThisWeek({
         </section>
       )}
 
+      {!readOnly && today && sheetDay && sheetItems && (
+        <DaySheet
+          day={sheetDay}
+          today={today}
+          open={adding}
+          onClose={() => setAdding(false)}
+          types={types}
+          note={sheetItems.note?.note ?? null}
+          rest={!!sheetItems.rest}
+        />
+      )}
       <WeekStrip
         workouts={calendar}
         planned={planned}
+        rest={restDays}
+        noted={notedDays}
+        onAdd={
+          readOnly
+            ? undefined
+            : () => {
+                if (!pickedDay && today) setPickedDay(today);
+                setAdding(true);
+              }
+        }
         pickedDay={pickedDay}
         onPickPlanned={(day) => setPickedDay(pickedDay === day ? null : day)}
         details={
@@ -567,6 +636,8 @@ export function ThisWeek({
               workoutBase={workoutBase}
               workoutQuery={workoutQuery}
               types={types}
+              items={dayItems(shownItems, pickedDay)}
+              onRemove={removeItem}
             />
           )
         }
