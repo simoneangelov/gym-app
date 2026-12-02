@@ -24,7 +24,7 @@ Checks: `npm run lint`, `npm test` (Vitest) and `npm run build`. The same three 
 
 ### Invite-only sign-up
 
-The app has no public sign-up: **Authentication → Sign In / Providers → Allow new users to sign up** is off in Supabase. Add people with **Authentication → Users → Invite user**.
+The app has no public sign-up: **Authentication → Sign In / Providers → Allow new users to sign up** is off in Supabase. Add people with **Authentication → Users → Invite user**, or from the app: **Settings → Invite a friend** emails an invite. That button needs the server-only Supabase secret key as `SUPABASE_SECRET_KEY` (or the legacy `SUPABASE_SERVICE_ROLE_KEY`) in Vercel and `.env.local`; never prefix it with `NEXT_PUBLIC_`.
 
 Supabase's default invite email links to the Site URL with the session in the URL fragment (`#access_token=…&type=invite`); `AuthLinkHandler` (in the root layout) saves that session and sends the new member to choose a password. With custom SMTP set up, the invite template can instead link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`, which `/auth/confirm` also handles.
 
