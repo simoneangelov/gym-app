@@ -79,16 +79,20 @@ function DayCell({
           ? "border-2 border-dashed border-accent font-semibold text-accent"
           : workouts
             ? "bg-accent font-semibold text-zinc-950"
-            : isToday
-              ? "font-semibold text-accent"
-              : isPlanned
+            : isPlanned
                 ? "border-2 border-dashed border-zinc-500 font-semibold text-zinc-200"
                 : isRest
                   ? "bg-zinc-800 font-semibold text-zinc-400"
+                : isToday
+                  ? "bg-accent/15 font-bold text-accent"
                 : isFuture
                   ? "text-zinc-600"
                   : "text-zinc-300"
-      } ${inProgress ? "" : isToday ? "ring-2 ring-accent" : picked ? "ring-2 ring-zinc-500" : ""}`}
+      } ${
+        // Today: a solid accent ring with a gap around whatever the day shows (done, planned,
+        // rest), plus a "Today" tag under it, so it stands out among the other marked days.
+        isToday ? "outline-2 outline-offset-2 outline-accent" : picked ? "ring-2 ring-zinc-500" : ""
+      }`}
     >
       {parse(day).getDate()}
       {isRest && (
@@ -96,9 +100,17 @@ function DayCell({
           <MoonIcon className="h-2.5 w-2.5" strokeWidth={2.5} />
         </span>
       )}
+      {isToday && (
+        <span
+          aria-hidden
+          className="absolute top-full left-1/2 -mt-2.5 -translate-x-1/2 rounded-full bg-accent px-1.5 py-px text-[8px] leading-[11px] font-black tracking-wider text-zinc-950 uppercase shadow-[0_0_0_2px_var(--color-zinc-900)]"
+        >
+          Today
+        </span>
+      )}
       {noted && (
         <span
-          className={`absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${
+          className={`absolute ${isToday ? "top-0.5" : "bottom-0.5"} left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${
             workouts && !inProgress ? "bg-zinc-950" : "bg-accent"
           }`}
         />
