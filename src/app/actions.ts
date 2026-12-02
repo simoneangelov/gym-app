@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient, getWeightUnit, requireUser } from "@/lib/supabase/server";
+import { createAdminClient, hasAdminKey } from "@/lib/supabase/admin";
 import {
   buildSetRows,
   EQUIPMENT_LABELS,
@@ -87,6 +88,34 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: error.message };
   redirect("/");
+}
+
+/**
+ * "Invite a friend": emails someone an invite to make their own account (sign-ups are
+ * closed, so this is how new members join). The link signs them in and sends them to
+ * choose a password (see AuthLinkHandler and /auth/confirm).
+ */
+export async function inviteFriend(_: FormState, formData: FormData): Promise<FormState> {
+  const { userId } = await requireUser();
+  if (!userId) return { error: "Sign in to send invites." };
+  const email = str(formData, "email").toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
+  if (!hasAdminKey) return { error: "Invites aren't set up yet: the server's Supabase secret key is missing." };
+
+  const origin = await requestOrigin();
+  const { error } = await createAdminClient().auth.admin.inviteUserByEmail(email, {
+    redirectTo: origin ? `${origin}/` : undefined,
+  });
+  if (error) {
+    if (error.code === "email_exists" || /already been registered/i.test(error.message)) {
+      return { error: "That email already has an account." };
+    }
+    if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+      return { error: "Too many emails sent for now. Try again in an hour." };
+    }
+    return { error: error.message };
+  }
+  return { message: `Invite sent to ${email}.` };
 }
 
 export async function signOut() {

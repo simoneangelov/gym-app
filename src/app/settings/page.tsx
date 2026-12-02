@@ -10,6 +10,7 @@ import { NameForm } from "./name-form";
 import { toUnit } from "@/lib/units";
 import { BodyWeightForm } from "./body-weight-form";
 import { SplitEditor } from "./split-editor";
+import { InviteForm } from "./invite-form";
 
 // The signed-in user's own settings, read per request.
 export const instant = false;
@@ -170,6 +171,10 @@ export default async function SettingsPage() {
             </span>
           </Link>
         )}
+      </Section>
+
+      <Section title="Invite a friend" subtitle="They'll get an email to set up their own account, with their own workouts.">
+        <InviteForm />
       </Section>
 
       <Section title="Account">
