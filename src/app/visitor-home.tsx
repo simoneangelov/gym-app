@@ -3,7 +3,7 @@ import { CommentBox } from "@/components/comment-box";
 import { ThisWeek } from "@/components/this-week";
 import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
-import type { CalendarItem } from "@/lib/calendar";
+import { latestPlanWins, type CalendarItem } from "@/lib/calendar";
 import type { PlanChange } from "@/lib/schedule";
 import {
   createAnonClient,
@@ -120,7 +120,7 @@ export async function VisitorHome({
       .limit(30)
       .returns<WorkoutRow[]>(),
     // Notes, rest days and scheduled workouts on their calendar (empty before the table exists).
-    supabase.from("calendar_items").select("*").eq("user_id", selected.id).gte("day", since),
+    supabase.from("calendar_items").select("*").eq("user_id", selected.id).gte("day", since).order("created_at"),
   ]);
 
   const types: WorkoutType[] = (typeRows ?? []).map((t) => ({
@@ -158,7 +158,7 @@ export async function VisitorHome({
         ongoing: isOngoing(w),
       }))}
       recent={recent ?? []}
-      calendarItems={(itemRows ?? []).map(toCalendarItem)}
+      calendarItems={latestPlanWins((itemRows ?? []).map(toCalendarItem))}
       asMember={asMember}
     />
   );

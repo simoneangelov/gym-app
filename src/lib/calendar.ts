@@ -55,3 +55,13 @@ export function scheduledDayName(day: string, today: string) {
     ? date.toLocaleDateString("en-US", { weekday: "long" })
     : date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
+
+/**
+ * A day is either a rest day or a day with workouts scheduled, not both: whichever was put on it
+ * last wins. `items` must be oldest first (as saved). The day's note is kept either way.
+ */
+export function latestPlanWins(items: CalendarItem[]): CalendarItem[] {
+  const last: Record<string, "rest" | "workout"> = {};
+  for (const i of items) if (i.kind !== "note") last[i.day] = i.kind;
+  return items.filter((i) => i.kind === "note" || i.kind === last[i.day]);
+}
