@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
-import { dayItems, scheduledName, type CalendarItem } from "@/lib/calendar";
+import { dayItems, scheduledDayName, scheduledName, type CalendarItem } from "@/lib/calendar";
 import { hasSchedule, nextPlanned, upNext, weekPlan, weekdayOf, type PlanChange } from "@/lib/schedule";
 import { Celebrate } from "./confetti";
 import { CheckIcon, ChevronDownIcon, MoonIcon } from "./icons";
@@ -237,12 +237,23 @@ export function TodayStart({
                 : "Up next",
         }
       : null;
-  // When each of the others is planned this week, for their rows.
+  // When each of the others is scheduled, for their rows: this week's plan ("Scheduled
+  // Thursday", "Missed Mon"), else the next time it's scheduled from the History calendar
+  // ("Scheduled Fri, Dec 11"). An upcoming day wins over a missed one.
   const notes: Record<string, string> = {};
+  const scheduledLabel = (day: string) =>
+    day === today ? "Scheduled today" : `Scheduled ${scheduledDayName(day, today)}`;
   for (const i of plan?.items ?? []) {
     if (i.doneOn || i.skipped || !i.plannedOn || notes[i.typeId]) continue;
-    notes[i.typeId] =
-      i.plannedOn === today ? "Today" : i.plannedOn < today ? `Missed ${weekdayOf(i.plannedOn, true)}` : weekdayOf(i.plannedOn);
+    notes[i.typeId] = i.plannedOn < today ? `Missed ${weekdayOf(i.plannedOn, true)}` : scheduledLabel(i.plannedOn);
+  }
+  const upcoming = calendarItems
+    .filter((i) => i.kind === "workout" && i.typeId && i.day >= today)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  for (const t of types) {
+    if (notes[t.id] && !notes[t.id].startsWith("Missed")) continue;
+    const next = upcoming.find((i) => i.typeId === t.id);
+    if (next) notes[t.id] = scheduledLabel(next.day);
   }
 
   const start = (

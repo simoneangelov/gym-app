@@ -41,3 +41,17 @@ export function scheduledDone(
       (item.typeId ? w.workout_type_id === item.typeId : w.name.trim().toLowerCase() === (item.name ?? "").trim().toLowerCase()),
   );
 }
+
+/**
+ * A scheduled day as said on Today's list: its weekday when it's this week ("Thursday"),
+ * else a short date ("Fri, Dec 11").
+ */
+export function scheduledDayName(day: string, today: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const [ty, tm, td] = today.split("-").map(Number);
+  const saturday = new Date(ty, tm - 1, td + (6 - new Date(ty, tm - 1, td).getDay()));
+  return date <= saturday
+    ? date.toLocaleDateString("en-US", { weekday: "long" })
+    : date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
