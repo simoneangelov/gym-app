@@ -13,11 +13,6 @@ import { CalendarIcon, CheckIcon, PlayIcon, PlusIcon } from "./icons";
 import { Monogram } from "./monogram";
 import { SubmitButton } from "./submit-button";
 
-function parse(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
 /**
  * One split choice. Tapping it submits the form with that type, starting the workout. Once
  * it's done this week it says when ("Done Tuesday") and, when that's as many times as
@@ -124,42 +119,12 @@ function UpNextButton({
 }
 
 /**
- * The workout date, under the card's title: a small underlined accent line ("Today · Sat,
- * Nov 28") with a calendar icon. Tapping it opens the native date picker.
+ * The workout's date: always today, in the viewer's time zone. (Past days are logged from the
+ * calendar on Log.)
  */
-function DateField() {
+function TodayField() {
   const [today] = useState(() => localISODate(new Date()));
-  const [date, setDate] = useState(today);
-  const d = parse(today);
-  const yesterday = localISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
-  const label = date === today ? "Today" : date === yesterday ? "Yesterday" : null;
-  const full = parse(date).toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
-  });
-
-  return (
-    <div className="relative -ml-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-accent transition focus-within:ring-2 focus-within:ring-accent/40 hover:bg-accent/8">
-      <CalendarIcon className="h-4 w-4 shrink-0" />
-      {/* Underlined like a link, so it reads as tappable without a dropdown arrow. */}
-      <span className="truncate underline decoration-accent/50 decoration-1 underline-offset-4">
-        {label ? `${label} · ${full}` : full}
-      </span>
-      {/* Invisible native input over the whole line, so a tap opens the system date picker. */}
-      <input
-        name="performed_on"
-        type="date"
-        value={date}
-        required
-        onChange={(e) => e.target.value && setDate(e.target.value)}
-        onClick={(e) => e.currentTarget.showPicker?.()}
-        aria-label={`Workout date: ${label ? `${label}, ` : ""}${full}. Change date`}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-      />
-    </div>
-  );
+  return <input type="hidden" name="performed_on" value={today} />;
 }
 
 /**
@@ -181,7 +146,7 @@ export function StartWorkoutForm({
   featured?: { typeId?: string; name?: string; eyebrow: string; note?: string | null } | null;
   /** Per workout, when it's planned this week ("Monday"), shown on its row. */
   notes?: Record<string, string>;
-  /** The heading, e.g. "Let's get after it."; the date sits right under it. */
+  /** The heading, e.g. "Let's get after it." */
   title: string;
   types: WorkoutType[];
   /** Finished workouts of the split in the last week or so, to mark what's done this week. */
@@ -209,10 +174,8 @@ export function StartWorkoutForm({
 
   return (
     <form action={createWorkout} className="space-y-5">
-      <div className="px-1">
-        <h1 className="text-3xl leading-tight font-black tracking-tight">{title}</h1>
-        <DateField />
-      </div>
+      <TodayField />
+      <h1 className="px-1 text-3xl leading-tight font-black tracking-tight">{title}</h1>
 
       {upNext && <UpNextButton type={upNext} eyebrow={featured?.eyebrow ?? "Up next"} note={featured?.note} />}
       {customNext && <UpNextButton type={customNext} eyebrow={featured!.eyebrow} note={featured?.note} />}
