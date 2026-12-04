@@ -234,6 +234,30 @@ summary::-webkit-details-marker {
   @apply rounded-2xl border border-zinc-800/80 bg-zinc-900/60;
 }
 
+/* Exercise pickers slide up from the bottom (see components/sheet.ts). */
+@keyframes sheet-up {
+  from {
+    transform: translateY(40%);
+    opacity: 0.4;
+  }
+}
+.picker-sheet[open] {
+  animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker-sheet[open] {
+    animation: none;
+  }
+}
+
+/* Scrolls without showing a scrollbar (rows of chips, lists on phones). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
 }

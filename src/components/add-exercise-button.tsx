@@ -1,5 +1,6 @@
 "use client";
 
+import { PICKER_SHEET, PICKER_SHEET_BODY } from "@/components/sheet";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { addExerciseToWorkout } from "@/app/actions";
 import { ExercisePicker, type ExerciseChoice } from "./exercise-picker";
@@ -94,9 +95,9 @@ export function AddExerciseButton({
         ref={dialog}
         aria-label="Add exercise"
         onClick={(e) => e.target === e.currentTarget && close()}
-        className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-zinc-800 bg-bg p-0 text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className={PICKER_SHEET}
       >
-        <div className="flex max-h-[85dvh] flex-col p-5">
+        <div className={PICKER_SHEET_BODY}>
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-xl font-bold tracking-tight">Add exercise</h2>
             <button

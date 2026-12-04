@@ -1,5 +1,6 @@
 "use client";
 
+import { PICKER_SHEET, PICKER_SHEET_BODY } from "@/components/sheet";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { swapExerciseInWorkout } from "@/app/actions";
 import { ExercisePicker, type ExerciseChoice } from "./exercise-picker";
@@ -72,10 +73,10 @@ export function SwapExerciseDialog({
       aria-label="Swap exercise"
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className={PICKER_SHEET}
     >
       {open && (
-        <div className="flex max-h-[85dvh] flex-col p-5">
+        <div className={PICKER_SHEET_BODY}>
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-xl font-bold tracking-tight">Swap exercise</h2>
