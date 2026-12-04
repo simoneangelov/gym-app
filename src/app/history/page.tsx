@@ -5,6 +5,7 @@ import { ChevronDownIcon, TrashIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import { Removable, RemoveForm } from "@/components/removable";
 import { SetupNotice } from "@/components/setup-notice";
+import { ShowMore } from "@/components/show-more";
 import { HistoryTabs } from "@/components/history-tabs";
 import { ThisWeek } from "@/components/this-week";
 import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
@@ -31,7 +32,7 @@ export const instant = false;
 /**
  * Log → Workouts: this week (split progress and plan; move or skip a workout), the
  * calendar (full screen from its caret, a month at a time; planned days marked), and
- * Recent: every workout, newest first. A workout still in progress is marked and opens on Today.
+ * Recent: the 3 newest workouts, with More to see older ones. A workout still in progress is marked and opens on Today.
  */
 export default async function HistoryPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
@@ -109,6 +110,8 @@ export default async function HistoryPage() {
             {isVisitor ? "No workouts to show yet." : "No workouts yet. Start one from Today."}
           </p>
         )}
+        {/* The 3 newest; More shows more. */}
+        <ShowMore>
         {workouts.map((w) => {
           const cardio = w.cardio_entries ?? [];
           // Strength and cardio exercises alike (lifts first, then cardio).
@@ -159,6 +162,7 @@ export default async function HistoryPage() {
             </Removable>
           );
         })}
+        </ShowMore>
       </section>
     </div>
   );
