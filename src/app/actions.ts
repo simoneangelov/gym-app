@@ -353,28 +353,110 @@ export async function addExerciseToWorkout(_: FormState, formData: FormData): Pr
   return undefined;
 }
 
-/** Takes an exercise out of a workout, with all of its sets in that workout. */
-export async function removeExerciseFromWorkout(formData: FormData) {
-  const { supabase } = await requireUser();
-  const workoutId = str(formData, "workout_id");
-  const exerciseId = str(formData, "exercise_id");
-  // All at once: its sets, superset place and card, and its note in this workout (no error
-  // check on the note, since the notes table may not exist yet).
+/**
+ * Deletes everything an exercise has in one workout: its sets and cardio entries, superset
+ * place, card, and note. Returns the first error (none on the note, whose table may not
+ * exist yet).
+ */
+async function clearExerciseFromWorkout(supabase: Supabase, workoutId: string, exerciseId: string) {
   const [results] = await Promise.all([
     Promise.all(
-      (["workout_sets", "superset_members", "workout_exercises"] as const).map((table) =>
+      (["workout_sets", "cardio_entries", "superset_members", "workout_exercises"] as const).map((table) =>
         supabase.from(table).delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId),
       ),
     ),
     supabase.from("workout_exercise_notes").delete().eq("workout_id", workoutId).eq("exercise_id", exerciseId),
   ]);
-  const failed = results.find((r) => r.error);
-  if (failed?.error) throw new Error(failed.error.message);
+  return results.find((r) => r.error)?.error ?? null;
+}
+
+/** Takes an exercise out of a workout, with all of its sets in that workout. */
+export async function removeExerciseFromWorkout(formData: FormData) {
+  const { supabase } = await requireUser();
+  const workoutId = str(formData, "workout_id");
+  const exerciseId = str(formData, "exercise_id");
+  const error = await clearExerciseFromWorkout(supabase, workoutId, exerciseId);
+  if (error) throw new Error(error.message);
   revalidatePath(`/workouts/${workoutId}`);
   revalidatePath("/history/exercises");
   revalidatePath("/history/exercises/[id]", "page");
   revalidatePath("/");
   revalidatePath("/history");
+}
+
+/**
+ * Swaps an exercise in a workout for another (one of yours by `other_exercise_id`, or a new one
+ * by name and equipment), in the same spot: the new card takes the old one's place in the
+ * order and in its superset. The old one leaves with its sets in this workout. Only this
+ * workout changes, never the split's template.
+ */
+export async function swapExerciseInWorkout(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const workoutId = str(formData, "workout_id");
+  const oldId = str(formData, "exercise_id");
+  let newId = str(formData, "other_exercise_id");
+  if (!newId) {
+    const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
+    if (!name) return { error: "Type the exercise's name." };
+    const equipment = str(formData, "equipment");
+    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    if ("error" in found) return { error: found.error };
+    newId = found.id;
+  }
+  if (newId === oldId) return { error: "Pick a different exercise." };
+
+  // Where the old card sits (cards are ordered by when each exercise was added or first
+  // logged), its superset, and whether the new one is already in this workout.
+  const first = (table: "workout_exercises" | "workout_sets" | "cardio_entries", exerciseId: string) =>
+    supabase
+      .from(table)
+      .select("created_at")
+      .eq("workout_id", workoutId)
+      .eq("exercise_id", exerciseId)
+      .order("created_at")
+      .limit(1)
+      .returns<{ created_at: string }[]>();
+  const [added, firstSet, firstCardio, superset, ...already] = await Promise.all([
+    first("workout_exercises", oldId),
+    first("workout_sets", oldId),
+    first("cardio_entries", oldId),
+    supabase
+      .from("superset_members")
+      .select("superset_id")
+      .eq("workout_id", workoutId)
+      .eq("exercise_id", oldId)
+      .maybeSingle(),
+    first("workout_exercises", newId),
+    first("workout_sets", newId),
+    first("cardio_entries", newId),
+  ]);
+  if (already.some((r) => r.data?.length)) return { error: "That one is already in this workout." };
+  const spot = [added, firstSet, firstCardio]
+    .flatMap((r) => r.data ?? [])
+    .map((r) => r.created_at)
+    .sort()[0];
+
+  const clearError = await clearExerciseFromWorkout(supabase, workoutId, oldId);
+  if (clearError) return { error: clearError.message };
+  const { error } = await supabase
+    .from("workout_exercises")
+    .insert({ workout_id: workoutId, exercise_id: newId, ...(spot ? { created_at: spot } : {}) });
+  if (error) return { error: error.message };
+  const supersetId = (superset.data as { superset_id: string } | null)?.superset_id;
+  if (supersetId) {
+    const { error: linkError } = await supabase
+      .from("superset_members")
+      .insert({ workout_id: workoutId, exercise_id: newId, superset_id: supersetId });
+    if (linkError) return { error: linkError.message };
+  }
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+  revalidatePath("/history");
+  revalidatePath("/history/exercises");
+  revalidatePath("/history/exercises/[id]", "page");
+  return undefined;
 }
 
 export async function addSet(_: FormState, formData: FormData): Promise<FormState> {
