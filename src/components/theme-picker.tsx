@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useOptimistic, useTransition } from "react";
 import { setTheme } from "@/app/actions";
 import { THEME_BG, THEME_COOKIE, THEME_LABELS, THEMES, type Theme } from "@/lib/theme";
 
@@ -32,8 +32,26 @@ export function ThemeSync({ theme }: { theme: Theme }) {
 
 /** Theme choice in Settings. Switches instantly, then saves to the account. */
 export function ThemePicker({ theme }: { theme: Theme }) {
+  const [shown, setShown] = useOptimistic(theme);
+  const [, start] = useTransition();
   return (
-    <form action={setTheme} className="px-3 py-2" aria-label="Color theme">
+    <form
+      action={setTheme}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const picked = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        const t = THEMES.find((x) => x === picked?.value);
+        if (!t) return;
+        const fd = new FormData();
+        fd.set("theme", t);
+        start(async () => {
+          setShown(t);
+          await setTheme(fd);
+        });
+      }}
+      className="px-3 py-2"
+      aria-label="Color theme"
+    >
       <p className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-500">Theme</p>
       <div className="grid grid-cols-3 gap-1.5">
         {THEMES.map((t) => (
@@ -42,9 +60,9 @@ export function ThemePicker({ theme }: { theme: Theme }) {
             name="theme"
             value={t}
             onClick={() => apply(t)}
-            aria-pressed={t === theme}
+            aria-pressed={t === shown}
             className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-medium transition active:scale-95 ${
-              t === theme ? "border-accent text-zinc-100" : "border-zinc-800 text-zinc-400 hover:text-zinc-100"
+              t === shown ? "border-accent text-zinc-100" : "border-zinc-800 text-zinc-400 hover:text-zinc-100"
             }`}
           >
             <span className="h-6 w-6 rounded-full border border-zinc-700" style={{ background: SWATCH[t] }} />

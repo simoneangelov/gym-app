@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { setExerciseNote } from "@/app/actions";
 import { NoteIcon, XIcon } from "./icons";
 
@@ -16,7 +16,10 @@ export function ExerciseNoteDialog({
   exerciseId,
   exerciseName,
   note,
+  onSaving,
 }: {
+  /** Called as the note starts saving, inside its transition, to show it right away. */
+  onSaving?: (text: string) => void;
   open: boolean;
   onClose: () => void;
   workoutId: string;
@@ -26,7 +29,7 @@ export function ExerciseNoteDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState(note ?? "");
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
 
   useEffect(() => {
     if (open && !dialog.current?.open) {
@@ -36,11 +39,14 @@ export function ExerciseNoteDialog({
     if (!open && dialog.current?.open) dialog.current.close();
   }, [open, note]);
 
-  const save = (text: string) =>
+  // Closes at once; the card shows the note while it saves.
+  const save = (text: string) => {
+    dialog.current?.close();
     start(async () => {
+      onSaving?.(text.trim());
       await setExerciseNote(workoutId, exerciseId, text);
-      dialog.current?.close();
     });
+  };
 
   return (
     <dialog
@@ -85,12 +91,12 @@ export function ExerciseNoteDialog({
         />
         <div className={`grid gap-2 ${note ? "grid-cols-2" : ""}`}>
           {note && (
-            <button type="button" onClick={() => save("")} disabled={pending} className="btn-ghost h-12">
+            <button type="button" onClick={() => save("")} className="btn-ghost h-12">
               Remove
             </button>
           )}
-          <button disabled={pending} className="btn-primary h-12 text-base">
-            {pending ? "Saving…" : "Save"}
+          <button className="btn-primary h-12 text-base">
+            Save
           </button>
         </div>
       </form>
@@ -121,12 +127,15 @@ export function ExerciseNote({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // An edit shows right away while it saves.
+  const [shown, showNote] = useOptimistic(note);
+  if (!shown) return null;
   const body = (
     <>
       <NoteIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-70" />
       <span className="min-w-0 whitespace-pre-wrap break-words">
         {prefix && <span className="font-semibold text-zinc-200">{prefix}: </span>}
-        {note}
+        {shown}
       </span>
     </>
   );
@@ -136,7 +145,7 @@ export function ExerciseNote({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`Note: ${note}. Edit note`}
+        aria-label={`Note: ${shown}. Edit note`}
         className={`flex w-full items-start gap-1.5 rounded-lg text-left text-sm text-zinc-300 transition hover:text-zinc-100 ${className}`}
       >
         {body}
@@ -148,6 +157,7 @@ export function ExerciseNote({
         exerciseId={exerciseId}
         exerciseName={exerciseName}
         note={note}
+        onSaving={showNote}
       />
     </>
   );

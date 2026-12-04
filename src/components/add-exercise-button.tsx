@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import { addExerciseToWorkout } from "@/app/actions";
 import { ExercisePicker, type ExerciseChoice } from "./exercise-picker";
 import { PlusIcon, XIcon } from "./icons";
@@ -34,15 +34,37 @@ export function AddExerciseButton({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // The exercise being added, shown at once while it saves (the dialog closes right away).
+  const [adding, showAdding] = useOptimistic<string | null>(null);
 
   const close = () => dialog.current?.close();
-  const submit = (fd: FormData) =>
+  const submit = (fd: FormData, name: string) => {
+    close();
     start(async () => {
+      showAdding(name || "exercise");
       fd.set("workout_id", workoutId);
       const result = await addExerciseToWorkout(undefined, fd);
-      if (result?.error) setError(result.error);
-      else close();
+      if (result?.error) {
+        // Didn't save: open the picker again with the reason.
+        setError(result.error);
+        setPendingId(null);
+        dialog.current?.showModal();
+      }
     });
+  };
+
+  if (adding && outlined) {
+    // The new card's place, shown until the saved card arrives.
+    return (
+      <div
+        aria-live="polite"
+        className="mt-4 flex h-12 w-full animate-pulse items-center justify-center gap-2 rounded-2xl border border-dashed border-accent/35 text-sm font-semibold text-accent/85"
+      >
+        <PlusIcon className="h-4 w-4" strokeWidth={2.5} />
+        Adding {adding}…
+      </div>
+    );
+  }
 
   return (
     <>
@@ -54,14 +76,14 @@ export function AddExerciseButton({
           setError(null);
           dialog.current?.showModal();
         }}
-        aria-label="Add exercise"
+        aria-label={adding ? `Adding ${adding}` : "Add exercise"}
         title="Add exercise"
         className={
           outlined
             ? "mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-accent/35 text-sm font-semibold text-accent/85 transition hover:border-accent/60 hover:bg-accent/8 hover:text-accent active:scale-[0.99]"
             : `${
                 round ? "grid h-14 w-14 shrink-0 place-items-center" : "inline-flex h-11 items-center gap-1.5 px-4 text-sm font-bold"
-              } rounded-full transition active:scale-95 ${className}`
+              } rounded-full transition active:scale-95 ${adding ? "animate-pulse" : ""} ${className}`
         }
       >
         <PlusIcon className={round ? "h-7 w-7" : outlined ? "h-4 w-4" : "h-5 w-5"} strokeWidth={2.5} />
@@ -97,9 +119,9 @@ export function AddExerciseButton({
               setError(null);
               const fd = new FormData();
               fd.set("exercise_id", e.id);
-              submit(fd);
+              submit(fd, e.name);
             }}
-            onCreate={submit}
+            onCreate={(fd) => submit(fd, String(fd.get("exercise") ?? "").trim())}
           />
         </div>
       </dialog>

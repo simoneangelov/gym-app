@@ -484,13 +484,20 @@ export function ThisWeek({
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  // Taking something off the calendar hides it right away.
-  const [shownItems, hideItem] = useOptimistic(calendarItems, (list, id: string) => list.filter((i) => i.id !== id));
-  function removeItem(id: string) {
+  // Calendar changes (rest days, notes, scheduled workouts, removing one) show right away,
+  // while they save; the saved version replaces them when the server answers.
+  const [shownItems, applyEdit] = useOptimistic(calendarItems, applyCalendarEdit);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
+  function editCalendar(edit: CalendarEdit, save: () => Promise<{ error?: string } | undefined | void>) {
+    setCalendarError(null);
     start(async () => {
-      hideItem(id);
-      await removeCalendarItem(id);
+      applyEdit(edit);
+      const result = await save();
+      if (result && "error" in result && result.error) setCalendarError(result.error);
     });
+  }
+  function removeItem(id: string) {
+    editCalendar({ type: "remove", id }, () => removeCalendarItem(id));
   }
 
   // Workouts in progress right now: on This week they're under way, not still to go.
@@ -606,7 +613,13 @@ export function ThisWeek({
           types={types}
           note={sheetItems.note?.note ?? null}
           rest={!!sheetItems.rest}
+          onEdit={editCalendar}
         />
+      )}
+      {calendarError && (
+        <p className="text-xs text-amber-400" role="alert">
+          {calendarError}
+        </p>
       )}
       <WeekStrip
         workouts={calendar}
@@ -644,4 +657,38 @@ export function ThisWeek({
       />
     </>
   );
+}
+
+/** A change to the calendar, shown before it's saved. */
+export type CalendarEdit =
+  | { type: "remove"; id: string }
+  | { type: "rest"; day: string; on: boolean }
+  | { type: "note"; day: string; text: string }
+  | { type: "schedule"; day: string; typeId: string | null; name: string | null; note: string | null };
+
+function applyCalendarEdit(list: CalendarItem[], edit: CalendarEdit): CalendarItem[] {
+  const temp = (day: string, kind: CalendarItem["kind"]) => `pending-${kind}-${day}-${list.length}`;
+  switch (edit.type) {
+    case "remove":
+      return list.filter((i) => i.id !== edit.id);
+    case "rest": {
+      const rest = list.filter((i) => !(i.day === edit.day && i.kind === "rest"));
+      return edit.on
+        ? [...rest, { id: temp(edit.day, "rest"), day: edit.day, kind: "rest", typeId: null, name: null, note: null }]
+        : rest;
+    }
+    case "note": {
+      const text = edit.text.trim();
+      const existing = list.find((i) => i.day === edit.day && i.kind === "note");
+      const rest = list.filter((i) => i !== existing);
+      return text
+        ? [...rest, { id: existing?.id ?? temp(edit.day, "note"), day: edit.day, kind: "note", typeId: null, name: null, note: text }]
+        : rest;
+    }
+    case "schedule":
+      return [
+        ...list,
+        { id: temp(edit.day, "workout"), day: edit.day, kind: "workout", typeId: edit.typeId, name: edit.name, note: edit.note },
+      ];
+  }
 }
