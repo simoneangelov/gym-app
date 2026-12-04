@@ -459,6 +459,29 @@ export async function swapExerciseInWorkout(_: FormState, formData: FormData): P
   return undefined;
 }
 
+/**
+ * Puts a workout's exercises in this order (dragged on its page), for this workout only. Cards
+ * are ordered by when each exercise was added, so they get new "added" times a millisecond
+ * apart from the workout's start, before anything was logged in them.
+ */
+export async function reorderWorkoutExercises(workoutId: string, exerciseIds: string[]) {
+  const { supabase } = await requireUser();
+  const { data: workout } = await supabase.from("workouts").select("created_at").eq("id", workoutId).maybeSingle();
+  if (!workout || !exerciseIds.length) return;
+  const start = Date.parse(workout.created_at as string);
+  const { error } = await supabase.from("workout_exercises").upsert(
+    [...new Set(exerciseIds)].map((exercise_id, i) => ({
+      workout_id: workoutId,
+      exercise_id,
+      created_at: new Date(start + i).toISOString(),
+    })),
+    { onConflict: "workout_id,exercise_id" },
+  );
+  if (error) throw new Error(error.message);
+  revalidatePath(`/workouts/${workoutId}`);
+  revalidatePath("/");
+}
+
 export async function addSet(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   if (!userId) return { error: "You are signed out." };
