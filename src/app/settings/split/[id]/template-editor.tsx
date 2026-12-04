@@ -1,5 +1,6 @@
 "use client";
 
+import { PICKER_SHEET, PICKER_SHEET_BODY } from "@/components/sheet";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
   addTemplateExercise,
@@ -163,10 +164,10 @@ function ItemMenu({
         aria-label={`Superset ${item.name} with`}
         onClose={() => setLinking(false)}
         onClick={(e) => e.target === e.currentTarget && setLinking(false)}
-        className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className={PICKER_SHEET}
       >
         {linking && (
-          <div className="flex max-h-[85dvh] flex-col p-5">
+          <div className={PICKER_SHEET_BODY}>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-xl font-bold tracking-tight">Superset</h2>
@@ -466,9 +467,9 @@ export function TemplateEditor({
         ref={addDialog}
         aria-label={`Add an exercise to ${type.name}`}
         onClick={(e) => e.target === e.currentTarget && addDialog.current?.close()}
-        className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-zinc-800 bg-bg p-0 text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className={PICKER_SHEET}
       >
-        <div className="flex max-h-[85dvh] flex-col p-5">
+        <div className={PICKER_SHEET_BODY}>
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-xl font-bold tracking-tight">Add exercise</h2>

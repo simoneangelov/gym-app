@@ -73,7 +73,7 @@ export function ExercisePicker({
   if (creating) {
     // New exercise: its name, and (optional) equipment and description.
     return (
-      <form action={onCreate} className="space-y-3">
+      <form action={onCreate} className="no-scrollbar -mx-1 min-h-0 flex-1 space-y-3 overflow-y-auto px-1 pb-1">
         <button
           type="button"
           onClick={() => setCreating(null)}
@@ -118,7 +118,7 @@ export function ExercisePicker({
         autoCapitalize="words"
         enterKeyHint="done"
         aria-label="Exercise"
-        className="field"
+        className="field shrink-0"
         maxLength={80}
         onKeyDown={(e) => {
           if (e.key === "Enter" && typed) {
@@ -133,16 +133,27 @@ export function ExercisePicker({
       {/* Equipment filters for browsing your list. Hidden while typing (search covers it), so they
           aren't mistaken for picking a new exercise's equipment. */}
       {equipmentInList.length > 1 && !typed && !recentLimit && (
-        <div className="-mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
-          <span className="shrink-0 pr-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">Filter</span>
+        // Swipe sideways for more; no scrollbar, and room above and below so the chips' outlines
+        // aren't cut off.
+        <div className="no-scrollbar -mx-5 mt-3 flex shrink-0 items-center gap-2 overflow-x-auto px-5 py-0.5">
+          <button
+            type="button"
+            onClick={() => setFilter(null)}
+            aria-pressed={filter === null}
+            className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-95 ${
+              filter === null ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 bg-zinc-900 text-zinc-300"
+            }`}
+          >
+            All
+          </button>
           {equipmentInList.map((eq) => (
             <button
               key={eq}
               type="button"
               onClick={() => setFilter(filter === eq ? null : eq)}
               aria-pressed={filter === eq}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${
-                filter === eq ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 text-zinc-400"
+              className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-95 ${
+                filter === eq ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 bg-zinc-900 text-zinc-300"
               }`}
             >
               {EQUIPMENT_LABELS[eq]}
@@ -151,11 +162,11 @@ export function ExercisePicker({
         </div>
       )}
       {matches.length > 0 && (
-        <p className="mt-3 px-0.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
+        <p className="mt-4 shrink-0 px-0.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
           {typed || filter ? "Matching exercises" : browsingRecent ? "Recent" : listLabel}
         </p>
       )}
-      <ul className="-mx-2 mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <ul className="no-scrollbar -mx-2 mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {matches.map((e) => (
           <li key={e.id}>
             <button
