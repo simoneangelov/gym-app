@@ -150,7 +150,7 @@ export function SupersetMenu({
                 onClick={pick(() => setRemoving(i))}
               >
                 <TrashIcon className="h-[18px] w-[18px]" />
-                Remove from this workout
+                Remove from workout
               </button>
             </div>
           ))}
