@@ -195,3 +195,13 @@ export const NoteIcon = (p: P) => (
     <path d="M14 3v6h6M8 13h8M8 17h5" />
   </svg>
 );
+
+/** Two arrows passing each other: swap one thing for another. */
+export const SwapIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M7 4 3 8l4 4" />
+    <path d="M3 8h14" />
+    <path d="m17 20 4-4-4-4" />
+    <path d="M21 16H7" />
+  </svg>
+);

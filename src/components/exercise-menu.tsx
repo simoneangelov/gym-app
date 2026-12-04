@@ -6,7 +6,8 @@ import { EditExerciseDialog } from "./edit-exercise-button";
 import { ExerciseNoteDialog } from "./exercise-note";
 import { CardioTrendsDialog } from "./cardio-trends-dialog";
 import { TrendsDialog } from "./trends-dialog";
-import { ChartIcon, DotsIcon, LinkIcon, NoteIcon, PencilIcon, TrashIcon } from "./icons";
+import { ChartIcon, DotsIcon, LinkIcon, NoteIcon, PencilIcon, SwapIcon, TrashIcon } from "./icons";
+import { SwapExerciseDialog } from "./swap-exercise";
 import { RemoveForm } from "./removable";
 import { SupersetDialog, type SupersetProps } from "./superset-button";
 import { UnitSwitchItem } from "./unit-switch-item";
@@ -14,8 +15,8 @@ import type { WeightUnit } from "@/lib/units";
 
 /**
  * The ⋯ menu on an exercise card: Add note (this workout only), See trends, Edit exercise, Use
- * kilograms/pounds (this exercise only), Superset with…, and Remove from workout
- * (which asks first). Drop sets are added from a set's editor instead.
+ * kilograms/pounds (this exercise only), Superset with…, Swap exercise (another in its place,
+ * this workout only), and Remove from workout (which asks first). Drop sets are added from a set's editor instead.
  */
 export function ExerciseMenu({
   setCount,
@@ -41,6 +42,7 @@ export function ExerciseMenu({
   const [editOpen, setEditOpen] = useState(false);
   const [trendsOpen, setTrendsOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
 
@@ -134,6 +136,18 @@ export function ExerciseMenu({
           <button
             type="button"
             role="menuitem"
+            className={item}
+            onClick={() => {
+              setMenu(false);
+              setSwapOpen(true);
+            }}
+          >
+            <SwapIcon className="h-[18px] w-[18px] text-zinc-400" />
+            Swap exercise
+          </button>
+          <button
+            type="button"
+            role="menuitem"
             className={`${item} text-red-400`}
             onClick={() => {
               setMenu(false);
@@ -141,7 +155,7 @@ export function ExerciseMenu({
             }}
           >
             <TrashIcon className="h-[18px] w-[18px]" />
-            Remove from workout
+            Remove from this workout
           </button>
         </div>
       )}
@@ -180,6 +194,16 @@ export function ExerciseMenu({
         exerciseId={exerciseId}
         exerciseName={exerciseName}
         note={note}
+      />
+      <SwapExerciseDialog
+        open={swapOpen}
+        onClose={() => setSwapOpen(false)}
+        workoutId={workoutId}
+        exerciseId={exerciseId}
+        exerciseName={exerciseName}
+        setCount={setCount}
+        inWorkout={superset.inWorkout}
+        library={superset.library}
       />
       <SupersetDialog
         {...superset}

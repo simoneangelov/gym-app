@@ -7,7 +7,8 @@ import { ExerciseNoteDialog } from "./exercise-note";
 import { UnitSwitchItem } from "./unit-switch-item";
 import type { WeightUnit } from "@/lib/units";
 import type { ExerciseChoice } from "./exercise-picker";
-import { ChartIcon, DotsIcon, NoteIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon } from "./icons";
+import { ChartIcon, DotsIcon, NoteIcon, PencilIcon, PlusIcon, SwapIcon, TrashIcon, UnlinkIcon } from "./icons";
+import { SwapExerciseDialog } from "./swap-exercise";
 import { supersetColor } from "./superset-colors";
 import { SupersetDialog } from "./superset-button";
 import { TrendsDialog } from "./trends-dialog";
@@ -26,7 +27,7 @@ type Member = {
 
 /**
  * The one ⋯ menu on a superset card. Superset-wide items first (add an exercise, break it
- * up), then each exercise's trends, Edit, lb/kg and Remove under its name, so it's clear what
+ * up), then each exercise's trends, Edit, lb/kg, Swap and Remove under its name, so it's clear what
  * each affects.
  */
 export function SupersetMenu({
@@ -47,6 +48,7 @@ export function SupersetMenu({
   const [trends, setTrends] = useState<number | null>(null);
   const [noting, setNoting] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
+  const [swapping, setSwapping] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const wrap = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -137,6 +139,10 @@ export function SupersetMenu({
               {m.unit && m.equipment !== "cardio" && (
                 <UnitSwitchItem exerciseId={m.id} unit={m.unit} className={item} onDone={() => setMenu(false)} />
               )}
+              <button type="button" role="menuitem" className={item} onClick={pick(() => setSwapping(i))}>
+                <SwapIcon className="h-[18px] w-[18px] text-zinc-400" />
+                Swap exercise
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -144,7 +150,7 @@ export function SupersetMenu({
                 onClick={pick(() => setRemoving(i))}
               >
                 <TrashIcon className="h-[18px] w-[18px]" />
-                Remove from workout
+                Remove from this workout
               </button>
             </div>
           ))}
@@ -193,6 +199,20 @@ export function SupersetMenu({
           name={m.name}
           equipment={m.equipment}
           description={m.description}
+        />
+      ))}
+      {/* Swapping keeps the new one in this superset, in the same spot. */}
+      {members.map((m, i) => (
+        <SwapExerciseDialog
+          key={`swap-${m.id}`}
+          open={swapping === i}
+          onClose={() => setSwapping(null)}
+          workoutId={workoutId}
+          exerciseId={m.id}
+          exerciseName={m.name}
+          setCount={m.setCount}
+          inWorkout={[...inWorkout, ...members]}
+          library={library}
         />
       ))}
       <dialog
