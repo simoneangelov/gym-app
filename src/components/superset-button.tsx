@@ -52,14 +52,20 @@ export function SupersetDialog({
     ...library.filter((e) => !here.has(e.id) && !skip.has(e.id)),
   ];
 
-  const submit = (fd: FormData) =>
+  // Closes at once and saves in the background; if it doesn't save, it opens again with why.
+  const submit = (fd: FormData) => {
+    onClose();
     start(async () => {
       fd.set("workout_id", workoutId);
       fd.set("exercise_id", exerciseId);
       const result = await supersetWith(undefined, fd);
-      if (result?.error) setError(result.error);
-      else onClose();
+      if (result?.error) {
+        setError(result.error);
+        setPendingId(null);
+        dialog.current?.showModal();
+      }
     });
+  };
 
   return (
     <dialog
@@ -110,8 +116,8 @@ export function SupersetDialog({
           {inSuperset && (
             <form
               action={async (fd) => {
-                await unlinkSuperset(fd);
                 onClose();
+                await unlinkSuperset(fd);
               }}
               className="mt-3 border-t border-zinc-800 pt-3"
             >

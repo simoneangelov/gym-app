@@ -39,8 +39,9 @@ export function EditWorkoutDialog({
       >
         <form
           action={async (fd) => {
-            await updateWorkout(fd);
+            // Closes at once; the page shows the change when it has saved.
             dialog.current?.close();
+            await updateWorkout(fd);
           }}
           className="space-y-3 p-5"
         >

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createWorkout, scheduleWorkout, setDayNote, setRestDay } from "@/app/actions";
 import type { WorkoutType } from "@/lib/supabase/server";
+import type { CalendarEdit } from "./this-week";
 import { CalendarIcon, ChevronLeftIcon, MoonIcon, NoteIcon, PlayIcon, XIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
@@ -88,7 +89,10 @@ export function DaySheet({
   types,
   note,
   rest,
+  onEdit,
 }: {
+  /** Shows a calendar change right away while it saves (see ThisWeek). */
+  onEdit: (edit: CalendarEdit, save: () => Promise<{ error?: string } | undefined | void>) => void;
   day: string;
   today: string;
   open: boolean;
@@ -101,8 +105,6 @@ export function DaySheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<Step>("menu");
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   // Scheduling: a type of the split, or custom (a name).
   const [typeId, setTypeId] = useState<string | null>(null);
   const [custom, setCustom] = useState(types.length === 0);
@@ -116,7 +118,6 @@ export function DaySheet({
     if (open && !d.open) {
       // Start fresh each time it opens.
       setStep("menu");
-      setError(null);
       setTypeId(null);
       setCustom(types.length === 0);
       setName("");
@@ -131,13 +132,10 @@ export function DaySheet({
   const date = parse(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   const title = day === today ? `Today · ${date}` : date;
 
-  function run(action: () => Promise<{ error?: string } | undefined | void>) {
-    setError(null);
-    start(async () => {
-      const result = await action();
-      if (result && "error" in result && result.error) setError(result.error);
-      else onClose();
-    });
+  /** Closes the sheet at once; the calendar shows the change while it saves. */
+  function edit(change: CalendarEdit, save: () => Promise<{ error?: string } | undefined | void>) {
+    onClose();
+    onEdit(change, save);
   }
 
   const canSchedule = !!typeId || (custom && name.trim().length > 0);
@@ -204,8 +202,7 @@ export function DaySheet({
               icon={<MoonIcon className="h-5 w-5" />}
               title={rest ? "Not a rest day" : "Make it a rest day"}
               sub={rest ? "Take the rest day off the calendar" : "Shows with a moon on the calendar"}
-              pending={pending}
-              onClick={() => run(() => setRestDay(day, !rest))}
+              onClick={() => edit({ type: "rest", day, on: !rest }, () => setRestDay(day, !rest))}
             />
             <Option
               icon={<NoteIcon className="h-5 w-5" />}
@@ -220,7 +217,7 @@ export function DaySheet({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              run(() => setDayNote(day, dayNote));
+              edit({ type: "note", day, text: dayNote }, () => setDayNote(day, dayNote));
             }}
             className="space-y-3"
           >
@@ -238,15 +235,14 @@ export function DaySheet({
               {note && (
                 <button
                   type="button"
-                  disabled={pending}
-                  onClick={() => run(() => setDayNote(day, ""))}
+                  onClick={() => edit({ type: "note", day, text: "" }, () => setDayNote(day, ""))}
                   className="btn-ghost h-12 flex-1 text-base text-red-400"
                 >
                   Remove
                 </button>
               )}
-              <button type="submit" disabled={pending || (!note && !dayNote.trim())} className="btn-primary h-12 flex-[2] text-base">
-                {pending ? "Saving…" : "Save note"}
+              <button type="submit" disabled={!note && !dayNote.trim()} className="btn-primary h-12 flex-[2] text-base">
+                Save note
               </button>
             </div>
           </form>
@@ -256,7 +252,12 @@ export function DaySheet({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (canSchedule) run(() => scheduleWorkout({ day, typeId: custom ? null : typeId, name, note: planNote }));
+              if (!canSchedule) return;
+              const picked = custom ? null : typeId;
+              edit(
+                { type: "schedule", day, typeId: picked, name: picked ? null : name.trim().slice(0, 80), note: planNote.trim() || null },
+                () => scheduleWorkout({ day, typeId: picked, name, note: planNote }),
+              );
             }}
             className="space-y-3"
           >
@@ -294,8 +295,8 @@ export function DaySheet({
               aria-label="Note for this workout"
               className="field min-h-11 resize-none py-2 text-sm"
             />
-            <button type="submit" disabled={pending || !canSchedule} className="btn-primary h-12 w-full text-base">
-              {pending ? "Scheduling…" : "Schedule"}
+            <button type="submit" disabled={!canSchedule} className="btn-primary h-12 w-full text-base">
+              Schedule
             </button>
           </form>
         )}
@@ -335,7 +336,6 @@ export function DaySheet({
           </form>
         )}
 
-        {error && <p className="text-sm text-amber-400">{error}</p>}
       </div>
     </dialog>
   );

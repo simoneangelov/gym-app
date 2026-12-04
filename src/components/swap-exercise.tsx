@@ -51,7 +51,9 @@ export function SwapExerciseDialog({
   const skip = new Set([exerciseId, ...inWorkout.map((e) => e.id)]);
   const choices = library.filter((e) => !skip.has(e.id));
 
-  const submit = (fd: FormData) =>
+  // Closes at once and saves in the background; if it doesn't save, it opens again with why.
+  const submit = (fd: FormData) => {
+    onClose();
     start(async () => {
       fd.set("workout_id", workoutId);
       fd.set("exercise_id", exerciseId);
@@ -59,8 +61,10 @@ export function SwapExerciseDialog({
       if (result?.error) {
         setError(result.error);
         setPendingId(null);
-      } else onClose();
+        dialog.current?.showModal();
+      }
     });
+  };
 
   return (
     <dialog

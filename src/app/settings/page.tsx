@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { SwitchRow, UnitPicker } from "./switches";
 import { setShowTimer, setSplitInOrder, setWeightUnit, signOut } from "@/app/actions";
 import Link from "next/link";
 import { ChevronDownIcon } from "@/components/icons";
@@ -27,39 +28,6 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   );
 }
 
-/** An on/off switch that saves through a server action (works before any JS loads). */
-function SwitchRow({
-  action,
-  fields,
-  on,
-  title,
-  help,
-}: {
-  action: (formData: FormData) => Promise<void>;
-  fields: Record<string, string>;
-  on: boolean;
-  title: string;
-  help: string;
-}) {
-  return (
-    <form action={action}>
-      {Object.entries(fields).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
-      <button role="switch" aria-checked={on} className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm">
-        <span>
-          {title}
-          <span className="block text-xs text-zinc-500">{help}</span>
-        </span>
-        <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-zinc-700"}`}>
-          <span
-            className={`absolute top-1 h-5 w-5 rounded-full bg-zinc-950 shadow transition-all ${on ? "left-6" : "left-1"}`}
-          />
-        </span>
-      </button>
-    </form>
-  );
-}
 
 export default async function SettingsPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
@@ -96,14 +64,12 @@ export default async function SettingsPage() {
           footer={
             <SwitchRow
               action={setSplitInOrder}
-              fields={{ value: String(!profile.splitInOrder) }}
               on={profile.splitInOrder}
               title="Do them in order"
-              help={
-                profile.splitInOrder
-                  ? "Today suggests the next one in this order when nothing's planned for the day."
-                  : "Today only suggests a workout on the days you've planned it."
-              }
+              help={{
+                on: "Today suggests the next one in this order when nothing's planned for the day.",
+                off: "Today only suggests a workout on the days you've planned it.",
+              }}
             />
           }
         />
@@ -112,7 +78,6 @@ export default async function SettingsPage() {
       <Section title="Workouts">
         <SwitchRow
           action={setShowTimer}
-          fields={{ value: String(!profile.showTimer) }}
           on={profile.showTimer}
           title="Workout timer"
           help="Show a running timer while a workout is live."
@@ -124,21 +89,7 @@ export default async function SettingsPage() {
       </Section>
 
       <Section title="Weights">
-        <form action={setWeightUnit} className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 p-1" aria-label="Weight unit">
-          {(["lb", "kg"] as const).map((u) => (
-            <button
-              key={u}
-              name="unit"
-              value={u}
-              aria-pressed={u === profile.weightUnit}
-              className={`h-10 rounded-[10px] text-sm font-medium transition ${
-                u === profile.weightUnit ? "bg-accent text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
-              }`}
-            >
-              {u === "lb" ? "Pounds (lb)" : "Kilograms (kg)"}
-            </button>
-          ))}
-        </form>
+        <UnitPicker action={setWeightUnit} unit={profile.weightUnit} />
       </Section>
 
       <section className="card py-2">

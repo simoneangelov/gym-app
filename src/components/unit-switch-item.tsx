@@ -32,10 +32,13 @@ export function UnitSwitchItem({
       className={className}
       disabled={pending}
       onClick={() =>
-        start(async () => {
-          await setExerciseUnit(exerciseId, next);
+        {
+          // Closes the menu at once; the card switches units when it has saved.
           onDone();
-        })
+          start(async () => {
+            await setExerciseUnit(exerciseId, next);
+          });
+        }
       }
     >
       <span className="grid h-[18px] w-[18px] place-items-center text-[10px] font-black text-zinc-400 uppercase">{next}</span>
