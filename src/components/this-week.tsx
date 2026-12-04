@@ -459,10 +459,7 @@ export function ThisWeek({
   workoutBase = "/workouts/",
   workoutQuery = "",
   calendarItems = [],
-  calendarLayout = "strip",
 }: {
-  /** How the calendar shows: this week expanding into a year, or a month at a time (Calendar tab). */
-  calendarLayout?: "strip" | "month";
   /** Notes, rest days and workouts put on calendar days (the + on the calendar). */
   calendarItems?: CalendarItem[];
   types: WorkoutType[];
@@ -523,7 +520,8 @@ export function ThisWeek({
     for (const i of items) {
       if (!i.doneOn && !i.skipped && i.plannedOn && i.plannedOn >= today) (planned[i.plannedOn] ??= []).push(i.name);
     }
-    for (let w = 1; w <= (calendarLayout === "month" ? 27 : 5); w++) {
+    // Half a year ahead, for the full-screen calendar.
+    for (let w = 1; w <= 27; w++) {
       const [y, m, d] = plan.weekStart.split("-").map(Number);
       const days = weekDays(localISODate(new Date(y, m - 1, d + 7 * w)));
       for (const t of types) for (const day of cleanDays(t.days)) (planned[days[day]] ??= []).push(t.name);
@@ -629,7 +627,6 @@ export function ThisWeek({
         </p>
       )}
       <WeekStrip
-        layout={calendarLayout}
         workouts={calendar}
         planned={planned}
         rest={restDays}
@@ -655,7 +652,7 @@ export function ThisWeek({
               onClose={() => setPickedDay(null)}
               readOnly={readOnly}
               workoutBase={workoutBase}
-              workoutQuery={calendarLayout === "month" && !readOnly && !workoutQuery ? "?from=calendar" : workoutQuery}
+              workoutQuery={workoutQuery}
               types={types}
               items={dayItems(shownItems, pickedDay)}
               onRemove={removeItem}
@@ -666,13 +663,7 @@ export function ThisWeek({
     </>
   );
 
-  // On the Calendar tab the calendar comes first; elsewhere this week leads.
-  return calendarLayout === "month" ? (
-    <>
-      {calendarBlock}
-      {weekCard}
-    </>
-  ) : (
+  return (
     <>
       {weekCard}
       {calendarBlock}

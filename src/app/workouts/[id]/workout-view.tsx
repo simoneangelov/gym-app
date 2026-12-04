@@ -54,7 +54,6 @@ export async function WorkoutView({
   id,
   onToday = false,
   fromToday = false,
-  fromCalendar = false,
   member,
   browsing = false,
 }: {
@@ -67,8 +66,6 @@ export async function WorkoutView({
   member?: string;
   /** Opened from the Today tab: the back link and delete go back to Today, not History. */
   fromToday?: boolean;
-  /** Opened from the Calendar tab: back goes there. */
-  fromCalendar?: boolean;
 }) {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const viewer = await getViewer();
@@ -245,16 +242,14 @@ export async function WorkoutView({
     const { data: owner } = await supabase.from("profiles").select("*").eq("user_id", workout.user_id).maybeSingle();
     visitorMemberName = typeof owner?.display_name === "string" && owner.display_name.trim() ? owner.display_name.trim() : null;
   }
-  // Where the back link goes: Today, the Calendar, the Log, or (a visitor) the member on the visitor home.
+  // Where the back link goes: Today, the Log, or (a visitor) the member on the visitor home.
   const back = browsing
     ? { href: member ? `/members?member=${member}` : "/members", label: "Back" }
     : isVisitor
     ? { href: member ? `/?member=${member}` : "/", label: "Back" }
     : fromToday
       ? { href: "/", label: "Today" }
-      : fromCalendar
-        ? { href: "/calendar", label: "Calendar" }
-        : { href: "/history", label: "Log" };
+      : { href: "/history", label: "Log" };
 
   // "＋ Add exercise": a dashed box under the last exercise card, like a superset's Add set.
   const addExercise = !canEdit ? null : (

@@ -6,10 +6,11 @@ import { SubmitButton } from "@/components/submit-button";
 import { Removable, RemoveForm } from "@/components/removable";
 import { SetupNotice } from "@/components/setup-notice";
 import { HistoryTabs } from "@/components/history-tabs";
-import { formatDate } from "@/lib/format";
+import { ThisWeek } from "@/components/this-week";
+import { CALENDAR_MONTHS, daysAgoISO, formatDate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getCommentCounts, getViewer, getWeightUnit } from "@/lib/supabase/server";
+import { getCalendarItems, getCommentCounts, getPlanChanges, getViewer, getWeightUnit, getWorkoutTypes } from "@/lib/supabase/server";
 import { distanceUnitFor } from "@/lib/cardio";
 import { workoutStats, type SummaryCardio } from "@/lib/workout-summary";
 
@@ -28,8 +29,9 @@ type WorkoutRow = {
 export const instant = false;
 
 /**
- * Log → Workouts: every workout, newest first. A workout still in progress is marked and opens
- * on Today. The week's plan and the calendar are on the Calendar tab (/calendar).
+ * Log → Workouts: this week (split progress and plan; move or skip a workout), the
+ * calendar (full screen from its caret, a month at a time; planned days marked), and
+ * Recent: every workout, newest first. A workout still in progress is marked and opens on Today.
  */
 export default async function HistoryPage() {
   if (!hasSupabaseEnv) return <SetupNotice />;
@@ -37,7 +39,8 @@ export default async function HistoryPage() {
   // Visitors only get the visitor home.
   if (isVisitor) redirect("/");
 
-  const [{ data, error }, comments, unit] = await Promise.all([
+  const since = daysAgoISO(CALENDAR_MONTHS * 31 + 7);
+  const [{ data, error }, { data: calendarData }, types, changes, comments, calendarItems, unit] = await Promise.all([
     supabase
       .from("workouts")
       // "*" rather than named columns, so this still works before finished_at exists.
@@ -49,10 +52,25 @@ export default async function HistoryPage() {
       .order("created_at", { ascending: false })
       .limit(100)
       .returns<WorkoutRow[]>(),
+    // Just dates and names for the calendar, which scrolls back a year.
+    supabase
+      .from("workouts")
+      .select("id, name, performed_on, created_at, finished_at, workout_type_id")
+      .gte("performed_on", since)
+      .order("performed_on")
+      .order("created_at"),
+    isVisitor ? Promise.resolve([]) : getWorkoutTypes(),
+    isVisitor ? Promise.resolve([]) : getPlanChanges(),
     getCommentCounts(),
+    getCalendarItems(),
     getWeightUnit(),
   ]);
   const distanceUnit = distanceUnitFor(unit);
+  // Finished split workouts of the last week or so, for this week's progress under the calendar.
+  const doneThisWeek = (calendarData ?? [])
+    .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(8))
+    .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
+
   const workouts = data ?? [];
 
   return (
@@ -71,6 +89,15 @@ export default async function HistoryPage() {
           <ChevronDownIcon className="h-4 w-4 -rotate-90 text-zinc-400" />
         </Link>
       )}
+
+      {/* This week first (progress and plan), then the calendar, then every workout. */}
+      <ThisWeek
+        types={types}
+        changes={changes}
+        done={doneThisWeek}
+        calendarItems={calendarItems}
+        calendar={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
+      />
 
       {error && <p className="text-sm text-amber-400">{error.message}</p>}
 

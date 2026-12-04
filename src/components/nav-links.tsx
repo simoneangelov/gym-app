@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChartIcon, CalendarIcon, DumbbellIcon, ListIcon, SettingsIcon } from "./icons";
+import { BarChartIcon, CalendarIcon, DumbbellIcon, SettingsIcon } from "./icons";
 
 const LINKS = [
   // Today: start a workout, or the workout in progress.
   { href: "/", label: "Today", Icon: DumbbellIcon, match: (p: string) => p === "/" },
-  // Calendar: this week's plan and the calendar, a month at a time (schedule, rest days, notes).
-  { href: "/calendar", label: "Calendar", Icon: CalendarIcon, match: (p: string) => p.startsWith("/calendar") },
-  // Log: every past workout plus the exercise catalog (the route stays /history).
+  // Log: this week, the calendar and every past workout, plus the exercise catalog (route /history).
   {
     href: "/history",
     label: "Log",
-    Icon: ListIcon,
+    Icon: CalendarIcon,
     match: (p: string) => p.startsWith("/history") || p.startsWith("/workouts") || p.startsWith("/exercises"),
   },
   { href: "/analytics", label: "Analytics", Icon: BarChartIcon, match: (p: string) => p.startsWith("/analytics") },
@@ -58,7 +56,7 @@ function TabLink({ href, label, Icon, active }: (typeof LINKS)[number] & { activ
   );
 }
 
-/** Floating bottom tab bar for phones, where the thumb already is: Today, Calendar, Log, Analytics, Settings. */
+/** Floating bottom tab bar for phones, where the thumb already is: Today, Log, Analytics, Settings. */
 export function TabBarLinks() {
   const path = usePathname();
   return (
@@ -72,7 +70,7 @@ export function TabBarLinks() {
         aria-hidden
         className="absolute inset-x-0 -top-10 bottom-0 bg-gradient-to-t from-bg from-45% via-bg/80 to-transparent"
       />
-      <div className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-5 items-center rounded-[1.75rem] border border-zinc-800 bg-zinc-900 px-1 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.3)]">
+      <div className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-4 items-center rounded-[1.75rem] border border-zinc-800 bg-zinc-900 px-1 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.3)]">
         {LINKS.map((l) => (
           <TabLink key={l.href} {...l} active={l.match(path)} />
         ))}
