@@ -16,6 +16,7 @@ import { ExerciseNote } from "@/components/exercise-note";
 import { Removable } from "@/components/removable";
 import { supersetColor } from "@/components/superset-colors";
 import { SupersetMenu } from "@/components/superset-menu";
+import { DragHandle, ReorderCards } from "@/components/reorder-cards";
 import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
@@ -312,6 +313,9 @@ export async function WorkoutView({
           : "border-zinc-800/80 bg-zinc-900"
     }`;
 
+  // With 2+ cards, a live workout's cards can be dragged into a new order.
+  const reorderable = canEdit && runs.length > 1;
+
   const equipmentPill = (equipment: string | null) =>
     isEquipment(equipment) && (
       <span className="shrink-0 rounded-full bg-(--pill-bg) px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)">
@@ -319,10 +323,21 @@ export async function WorkoutView({
       </span>
     );
 
+  /** The ⠿ handle and ⋯ menu side by side in a card's header (the handle only with 2+ cards). */
+  const withHandle = (cardKey: string, label: string, menu: React.ReactNode) =>
+    reorderable ? (
+      <div className="flex items-center">
+        <DragHandle cardKey={cardKey} label={label} />
+        {menu}
+      </div>
+    ) : (
+      menu
+    );
+
   const menuFor = (exId: string) => {
     const block = blocks.get(exId)!;
     return (
-      canEdit && (
+      canEdit && withHandle(exId, block.name,
         <ExerciseMenu
           workoutId={workout.id}
           exerciseId={exId}
@@ -342,7 +357,7 @@ export async function WorkoutView({
               sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
             }))}
           library={exerciseChoices}
-        />
+        />,
       )
     );
   };
@@ -480,7 +495,7 @@ export async function WorkoutView({
         className={cardClass(isCurrent ? "current" : run.ids.some(logged) ? "done" : "upcoming")}
         title={<span className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{label}</span>}
         actions={
-          canEdit && (
+          canEdit && withHandle(run.group, label,
             <SupersetMenu
               workoutId={workout.id}
               members={per.map((p) => ({
@@ -501,7 +516,7 @@ export async function WorkoutView({
                   sameSuperset: supersetOf.get(id) === run.group,
                 }))}
               library={exerciseChoices}
-            />
+            />,
           )
         }
         // This workout's notes on its exercises, each by its color.
@@ -622,6 +637,12 @@ export async function WorkoutView({
     );
   };
 
+  const cards = runs.map((run) => ({
+    key: run.group || run.ids[0],
+    ids: run.ids,
+    card: run.group ? renderSuperset({ group: run.group, ids: run.ids }) : renderCard(run.ids[0]),
+  }));
+
   return (
     // Live: at least a screen tall (above the tab bar), so Finish workout sits at the bottom.
     <div
@@ -692,12 +713,11 @@ export async function WorkoutView({
         <p className="card p-6 text-center text-zinc-400">No sets logged in this workout.</p>
       )}
 
-      {runs.map((run) =>
-        run.group ? (
-          renderSuperset({ group: run.group, ids: run.ids })
-        ) : (
-          renderCard(run.ids[0])
-        ),
+      {reorderable ? (
+        // Drag a card's ⠿ handle to move it (this workout only).
+        <ReorderCards workoutId={workout.id} items={cards} />
+      ) : (
+        cards.map((c) => c.card)
       )}
 
       {addExercise}
