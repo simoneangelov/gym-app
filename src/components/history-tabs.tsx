@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** The switch at the top of History: Workouts (calendar and every workout) or Exercises. */
+/** The switch at the top of Log: Workouts (every workout) or Exercises. */
 export function HistoryTabs({ active }: { active: "workouts" | "exercises" }) {
   const tab = (key: "workouts" | "exercises", href: string, label: string) => (
     <Link
@@ -15,7 +15,7 @@ export function HistoryTabs({ active }: { active: "workouts" | "exercises" }) {
     </Link>
   );
   return (
-    <nav aria-label="History" className="flex gap-1 rounded-xl bg-zinc-800/50 p-1">
+    <nav aria-label="Log" className="flex gap-1 rounded-xl bg-zinc-800/50 p-1">
       {tab("workouts", "/history", "Workouts")}
       {tab("exercises", "/history/exercises", "Exercises")}
     </nav>

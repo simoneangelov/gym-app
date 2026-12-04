@@ -6,9 +6,14 @@ export const instant = false;
 
 export default async function WorkoutPage({ params, searchParams }: PageProps<"/workouts/[id]">) {
   const [{ id }, { from, member }] = await Promise.all([params, searchParams]);
-  // Opened from Today: back and delete return there instead of to History. A visitor goes
+  // Opened from Today: back and delete return there instead of to Log (from the Calendar tab,
+  // back goes to the calendar). A visitor goes
   // back to the member they were looking at.
   return (
-    <WorkoutView id={id} fromToday={from === "today"} member={typeof member === "string" ? member : undefined} />
+    <WorkoutView
+      id={id}
+      fromToday={from === "today"}
+      fromCalendar={from === "calendar"}
+      member={typeof member === "string" ? member : undefined} />
   );
 }
