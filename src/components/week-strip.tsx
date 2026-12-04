@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   CALENDAR_MONTHS,
-  CALENDAR_MONTHS_AHEAD,
   localISODate,
   monthWeeks,
   recentMonths,
   weekDays,
 } from "@/lib/format";
-import { ChevronDownIcon, ChevronLeftIcon, MoonIcon, PlusIcon } from "./icons";
+import { ChevronDownIcon, ChevronLeftIcon, MoonIcon, PlusIcon, XIcon } from "./icons";
 
 /** `ongoing`: started and not finished yet (shown as "in progress", not as done). */
 type Workout = { id: string; name: string; performed_on: string; ongoing?: boolean };
@@ -148,9 +148,8 @@ function DayCell({
 }
 
 /**
- * This week, Sunday to Saturday. Tapping the month name in the header expands it into a
- * scrollable calendar of the past year and next month, opening on the current month, the
- * way phone calendar apps do. Days with a workout are filled in (and planned ones dashed);
+ * This week, Sunday to Saturday. Tapping the month name (or its caret) opens the calendar
+ * full screen, a month at a time with arrows (a year back to six months ahead), until Done. Days with a workout are filled in (and planned ones dashed);
  * tapping one picks it (`onPickPlanned`), e.g. to show that day above the calendar.
  */
 export function WeekStrip({
@@ -162,13 +161,7 @@ export function WeekStrip({
   rest,
   noted,
   onAdd,
-  layout = "strip",
 }: {
-  /**
-   * "strip": this week, expanding into a scrollable year (History-style). "month": one month at
-   * a time with arrows to step back and forward (the Calendar tab).
-   */
-  layout?: "strip" | "month";
   /** Rest days (YYYY-MM-DD), shown muted with a small moon. */
   rest?: Set<string>;
   /** Days with a note, shown with a small dot. */
@@ -191,13 +184,31 @@ export function WeekStrip({
   const [expanded, setExpanded] = useState(false);
   // Month view: the month shown (YYYY-MM-01); null until stepped, which means this month.
   const [stepped, setStepped] = useState<string | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
-  // Open the calendar on the current month (earlier months are above it, next month below).
+  // Full screen: the page behind doesn't scroll, Escape closes it, and focus starts on Close.
   useEffect(() => {
-    const current = scroller.current?.querySelector<HTMLElement>("[data-current]");
-    if (expanded && scroller.current && current) scroller.current.scrollTop = current.offsetTop;
+    if (!expanded) return;
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    closeButton.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // Not while a sheet (dialog) is open on top: Escape closes that first.
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        setExpanded(false);
+        setStepped(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [expanded]);
+  function close() {
+    setExpanded(false);
+    setStepped(null);
+  }
 
   const byDay = new Map<string, Workout[]>();
   for (const w of workouts) byDay.set(w.performed_on, [...(byDay.get(w.performed_on) ?? []), w]);
@@ -218,7 +229,6 @@ export function WeekStrip({
 
   const week = today ? weekDays(today) : Array<null>(7).fill(null);
   const todayColumn = today ? parse(today).getDay() : -1;
-  const showMonths = expanded && !!today;
   const monthName = today ? parse(today).toLocaleDateString(undefined, { month: "long" }) : "\u00a0";
 
   // Month view: from a year back to six months ahead (for scheduling).
@@ -260,123 +270,110 @@ export function WeekStrip({
   const arrow =
     "grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-300 transition hover:bg-zinc-800 active:scale-95 disabled:opacity-25";
 
-  if (layout === "month")
-    return (
-      <>
-        {details && (
-          <section className="card p-3" aria-label="Picked day">
-            {details}
-          </section>
-        )}
-        <section className="card p-3" aria-label="Calendar">
-          <div className="-mt-1 mb-2 flex items-center gap-1">
-            <button type="button" onClick={() => step(-1)} disabled={at <= 0} aria-label="Previous month" className={`-ml-1 ${arrow}`}>
-              <ChevronLeftIcon className="h-5 w-5" />
-            </button>
-            <h2 className="min-w-0 flex-1 truncate text-center text-base" aria-live="polite">
-              {shown ? (
-                <>
-                  <span className="font-semibold text-zinc-100">
-                    {parse(shown).toLocaleDateString(undefined, { month: "long" })}
-                  </span>{" "}
-                  <span className="text-zinc-500">{parse(shown).getFullYear()}</span>
-                </>
-              ) : (
-                "\u00a0"
-              )}
-            </h2>
-            <button
-              type="button"
-              onClick={() => step(1)}
-              disabled={at < 0 || at >= months.length - 1}
-              aria-label="Next month"
-              className={arrow}
-            >
-              <ChevronLeftIcon className="h-5 w-5 rotate-180" />
-            </button>
-            {addButton}
-          </div>
-          {letters}
-          <ol className="grid min-h-[16.5rem] grid-cols-7 content-start gap-x-1 gap-y-3 pt-1">
-            {shown
-              ? monthWeeks(shown)
-                  .flat()
-                  .map((day, j) => cell(day, day ?? `blank-${j}`))
-              : null}
-          </ol>
-          {/* Back to this month after stepping away. */}
-          {shown && shown !== thisMonth && (
-            <div className="mt-2 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setStepped(null)}
-                className="min-h-9 rounded-full border border-zinc-700 px-4 text-xs font-semibold text-zinc-200 transition hover:border-zinc-500 active:scale-95"
-              >
-                Back to today
-              </button>
-            </div>
-          )}
-        </section>
-      </>
-    );
+  // The picked day sits above the calendar, so what's on it reads first.
+  const picked = details && (
+    <section className="card p-3" aria-label="Picked day">
+      {details}
+    </section>
+  );
 
   return (
     <>
-    {/* The picked day sits above the calendar, so what's on it reads first. */}
-    {details && (
-      <section className="card p-3" aria-label="Picked day">
-        {details}
-      </section>
-    )}
-    <section className="card p-3" aria-label="Calendar">
-      <div className="-mt-1 mb-1 flex items-center justify-between gap-2">
-      <button
-        type="button"
-        onClick={() => setExpanded((e) => !e)}
-        aria-expanded={expanded}
-        aria-label={expanded ? "Collapse calendar to this week" : "Expand calendar to the full month"}
-        className="flex min-h-11 items-center gap-1 rounded-xl pr-2 pl-1 text-left transition active:bg-zinc-800/50"
-      >
-        <span className="text-base font-semibold text-zinc-100">{monthName}</span>
-        <ChevronDownIcon
-          className={`h-5 w-5 text-accent transition-transform ${expanded ? "rotate-180" : ""}`}
-        />
-      </button>
-      {addButton}
-      </div>
-      {letters}
-      {showMonths ? (
-        <div ref={scroller} className="relative -mx-1 max-h-[23rem] space-y-2 overflow-y-auto overscroll-contain px-1">
-          {recentMonths(today, CALENDAR_MONTHS, CALENDAR_MONTHS_AHEAD).map((month, i) => (
-            // Alternate months get a tinted panel so it's obvious where one ends and the next begins.
-            <section
-              key={month}
-              data-current={month.slice(0, 7) === today.slice(0, 7) || undefined}
-              aria-label={parse(month).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
-              className={`rounded-xl border px-1 pt-2 pb-2.5 ${
-                i % 2 ? "border-zinc-800 bg-zinc-800/40" : "border-transparent"
-              }`}
-            >
-              <h3 className="mb-1.5 px-1 text-sm">
-                <span className="font-semibold text-accent">
-                  {parse(month).toLocaleDateString(undefined, { month: "long" })}
-                </span>{" "}
-                <span className="text-zinc-500">{parse(month).getFullYear()}</span>
-              </h3>
-              <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">
-                {monthWeeks(month)
-                  .flat()
-                  .map((day, j) => cell(day, day ?? `blank-${j}`))}
-              </ol>
-            </section>
-          ))}
+      {!expanded && picked}
+      <section className="card p-3" aria-label="Calendar">
+        <div className="-mt-1 mb-1 flex items-center justify-between gap-2">
+          {/* The month name and caret open the full-screen calendar. */}
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            aria-expanded={expanded}
+            aria-label="Open the full calendar"
+            className="flex min-h-11 items-center gap-1 rounded-xl pr-2 pl-1 text-left transition active:bg-zinc-800/50"
+          >
+            <span className="text-base font-semibold text-zinc-100">{monthName}</span>
+            <ChevronDownIcon className="h-5 w-5 text-accent" />
+          </button>
+          {!expanded && addButton}
         </div>
-      ) : (
-        <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">
-          {week.map((day, i) => cell(day, day ?? `blank-${i}`))}
-        </ol>
+        {letters}
+        <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">{week.map((day, i) => cell(day, day ?? `blank-${i}`))}</ol>
+      </section>
+
+      {/* Full screen, a month at a time, over everything (the tab bar too) until closed. */}
+      {/* On <body>, so nothing on the page (the tab bar included) can sit on top of it. */}
+      {expanded && today && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Calendar"
+          className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-bg"
+        >
+          <div className="mx-auto max-w-md space-y-4 px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-2xl font-black tracking-tight">Calendar</h2>
+              <button
+                ref={closeButton}
+                type="button"
+                onClick={close}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-zinc-800 pr-4 pl-3 text-sm font-semibold text-zinc-100 transition hover:bg-zinc-700 active:scale-95"
+              >
+                <XIcon className="h-4 w-4" strokeWidth={2.5} /> Done
+              </button>
+            </div>
+            {picked}
+            <section className="card p-3" aria-label="Month">
+              <div className="-mt-1 mb-2 flex items-center gap-1">
+                <button type="button" onClick={() => step(-1)} disabled={at <= 0} aria-label="Previous month" className={`-ml-1 ${arrow}`}>
+                  <ChevronLeftIcon className="h-5 w-5" />
+                </button>
+                <p className="min-w-0 flex-1 truncate text-center text-base" aria-live="polite">
+                  {shown && (
+                    <>
+                      <span className="font-semibold text-zinc-100">
+                        {parse(shown).toLocaleDateString(undefined, { month: "long" })}
+                      </span>{" "}
+                      <span className="text-zinc-500">{parse(shown).getFullYear()}</span>
+                    </>
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => step(1)}
+                  disabled={at < 0 || at >= months.length - 1}
+                  aria-label="Next month"
+                  className={arrow}
+                >
+                  <ChevronLeftIcon className="h-5 w-5 rotate-180" />
+                </button>
+                {addButton}
+              </div>
+              {letters}
+              <ol className="grid min-h-[17rem] grid-cols-7 content-start gap-x-1 gap-y-3.5 pt-1">
+                {shown &&
+                  monthWeeks(shown)
+                    .flat()
+                    .map((day, j) => cell(day, day ?? `blank-${j}`))}
+              </ol>
+              {/* Back to this month after stepping away. */}
+              {shown && shown !== thisMonth && (
+                <div className="mt-2 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setStepped(null)}
+                    className="min-h-9 rounded-full border border-zinc-700 px-4 text-xs font-semibold text-zinc-200 transition hover:border-zinc-500 active:scale-95"
+                  >
+                    Back to today
+                  </button>
+                </div>
+              )}
+            </section>
+            <p className="px-1 text-center text-xs text-zinc-500">
+              Tap a day to see it{addButton ? ", then + to add to it" : ""}.
+            </p>
+          </div>
+        </div>,
+        document.body,
       )}
-    </section>
     </>
   );
 }
