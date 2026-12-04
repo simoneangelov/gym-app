@@ -205,3 +205,11 @@ export const SwapIcon = (p: P) => (
     <path d="M21 16H7" />
   </svg>
 );
+
+/** A list with bullets: the log of past workouts. */
+export const ListIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M9 6h11M9 12h11M9 18h11" />
+    <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" strokeWidth={3} />
+  </svg>
+);
