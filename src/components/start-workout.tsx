@@ -30,7 +30,7 @@ function TypeButton({
 }: {
   type: WorkoutType;
   done: ReturnType<typeof doneThisWeek>;
-  /** When it's planned this week ("Monday", "Missed Thu"), if not done yet. */
+  /** When it's scheduled ("Scheduled Monday", "Scheduled Fri, Dec 11", "Missed Thu"). */
   note?: string;
 }) {
   const { pending, data } = useFormStatus();
@@ -41,7 +41,7 @@ function TypeButton({
       name="workout_type_id"
       value={type.id}
       disabled={pending}
-      className={`btn-ghost h-14 justify-between px-4 text-base transition-opacity disabled:opacity-60 ${
+      className={`btn-ghost min-h-14 justify-between px-4 py-2 text-base transition-opacity disabled:opacity-60 ${
         complete && !mine ? "opacity-45 hover:opacity-80" : ""
       }`}
     >
@@ -54,7 +54,7 @@ function TypeButton({
             {type.per_week > 1 && ` · ${done.count} of ${type.per_week}`}
           </span>
         )}
-        {!done && note && <span className="mt-0.5 block text-xs font-normal text-zinc-400">{note}</span>}
+        {note && (!done || note.startsWith("Scheduled")) && <span className="mt-0.5 block text-xs font-normal text-zinc-400">{note}</span>}
       </span>
       <span className="shrink-0 text-xs font-normal text-zinc-500">
         {mine ? "Starting…" : type.days?.length ? "" : `${type.per_week}× / week`}

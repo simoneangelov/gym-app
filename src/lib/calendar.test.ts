@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayItems, scheduledDone, scheduledName, type CalendarItem } from "./calendar";
+import { dayItems, scheduledDayName, scheduledDone, scheduledName, type CalendarItem } from "./calendar";
 
 const item = (over: Partial<CalendarItem>): CalendarItem => ({
   id: "x",
@@ -42,5 +42,14 @@ describe("scheduledDone", () => {
     expect(scheduledDone(item({ typeId: "legs" }), done)).toBe(false);
     expect(scheduledDone(item({ typeId: "legs" }), [{ performed_on: "2026-12-04", name: "Legs", workout_type_id: "legs" }])).toBe(true);
     expect(scheduledDone(item({ name: "Hike", day: "2026-12-05" }), done)).toBe(false);
+  });
+});
+
+describe("scheduledDayName", () => {
+  it("says the weekday this week, else a short date", () => {
+    // 2026-12-02 is a Wednesday; that week ends Saturday 2026-12-05.
+    expect(scheduledDayName("2026-12-03", "2026-12-02")).toBe("Thursday");
+    expect(scheduledDayName("2026-12-05", "2026-12-02")).toBe("Saturday");
+    expect(scheduledDayName("2026-12-11", "2026-12-02")).toBe("Fri, Dec 11");
   });
 });
