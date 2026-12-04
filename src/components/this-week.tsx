@@ -340,7 +340,9 @@ function PickedDay({
   onClose: () => void;
 }) {
   // Planned and not done yet: only today or later (a missed day shows on This week instead).
-  const planned = day >= today ? plan.items.filter((i) => i.plannedOn === day && !i.doneOn && !i.skipped) : [];
+  // A rest day has nothing planned on it.
+  const planned =
+    day >= today && !items.rest ? plan.items.filter((i) => i.plannedOn === day && !i.doneOn && !i.skipped) : [];
   const [y, m, d] = day.split("-").map(Number);
   // Scheduled from the calendar and not done yet (today or later).
   const scheduled = day >= today ? items.workouts.filter((i) => !scheduledDone(i, workouts.map((w) => ({ ...w, performed_on: day })))) : [];
@@ -537,6 +539,8 @@ export function ThisWeek({
         (planned[i.day] ??= []).push(scheduledName(i, types));
     }
   }
+  // A rest day has nothing planned on it, not even the split's usual workout for that day.
+  for (const day of restDays) delete planned[day];
   const sheetDay = pickedDay ?? today;
   const sheetItems = sheetDay ? dayItems(shownItems, sheetDay) : null;
 
@@ -684,7 +688,8 @@ function applyCalendarEdit(list: CalendarItem[], edit: CalendarEdit): CalendarIt
     case "remove":
       return list.filter((i) => i.id !== edit.id);
     case "rest": {
-      const rest = list.filter((i) => !(i.day === edit.day && i.kind === "rest"));
+      // A rest day replaces the workouts scheduled on it.
+      const rest = list.filter((i) => !(i.day === edit.day && (i.kind === "rest" || (edit.on && i.kind === "workout"))));
       return edit.on
         ? [...rest, { id: temp(edit.day, "rest"), day: edit.day, kind: "rest", typeId: null, name: null, note: null }]
         : rest;
@@ -699,7 +704,8 @@ function applyCalendarEdit(list: CalendarItem[], edit: CalendarEdit): CalendarIt
     }
     case "schedule":
       return [
-        ...list,
+        // A workout scheduled on a rest day makes it a workout day.
+        ...list.filter((i) => !(i.day === edit.day && i.kind === "rest")),
         { id: temp(edit.day, "workout"), day: edit.day, kind: "workout", typeId: edit.typeId, name: edit.name, note: edit.note },
       ];
   }

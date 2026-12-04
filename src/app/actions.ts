@@ -866,6 +866,11 @@ export async function setRestDay(day: string, rest: boolean): Promise<FormState>
   const { supabase, userId } = await requireUser();
   if (!userId) return { error: "You are signed out." };
   if (!isDay(day)) return { error: "Pick a day first." };
+  // A rest day replaces the workouts scheduled on it.
+  if (rest) {
+    const { error } = await supabase.from("calendar_items").delete().eq("day", day).eq("kind", "workout");
+    if (error) return { error: error.message };
+  }
   const { error } = rest
     ? await supabase.from("calendar_items").insert({ user_id: userId, day, kind: "rest" })
     : await supabase.from("calendar_items").delete().eq("day", day).eq("kind", "rest");
@@ -888,6 +893,9 @@ export async function scheduleWorkout(input: {
   const name = typeId ? null : input.name?.trim().slice(0, 80) || null;
   if (!typeId && !name) return { error: "Pick a workout or name one." };
   const note = input.note?.trim().slice(0, 500) || null;
+  // Scheduling a workout on a rest day makes it a workout day.
+  const { error: restError } = await supabase.from("calendar_items").delete().eq("day", input.day).eq("kind", "rest");
+  if (restError) return { error: restError.message };
   const { error } = await supabase
     .from("calendar_items")
     .insert({ user_id: userId, day: input.day, kind: "workout", workout_type_id: typeId, name, note });

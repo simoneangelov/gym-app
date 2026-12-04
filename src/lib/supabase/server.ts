@@ -1,4 +1,4 @@
-import type { CalendarItem } from "@/lib/calendar";
+import { latestPlanWins, type CalendarItem } from "@/lib/calendar";
 import type { PlanChange } from "@/lib/schedule";
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
@@ -181,7 +181,7 @@ export const getCalendarItems = cache(async (): Promise<CalendarItem[]> => {
   if (!userId && !isVisitor) return [];
   const since = new Date(Date.now() - 380 * 864e5).toISOString().slice(0, 10);
   const { data } = await supabase.from("calendar_items").select("*").gte("day", since).order("created_at");
-  return (data ?? []).map(toCalendarItem);
+  return latestPlanWins((data ?? []).map(toCalendarItem));
 });
 
 /** A calendar_items row as the app uses it. */

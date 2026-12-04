@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayItems, scheduledDayName, scheduledDone, scheduledName, type CalendarItem } from "./calendar";
+import { dayItems, latestPlanWins, scheduledDayName, scheduledDone, scheduledName, type CalendarItem } from "./calendar";
 
 const item = (over: Partial<CalendarItem>): CalendarItem => ({
   id: "x",
@@ -51,5 +51,21 @@ describe("scheduledDayName", () => {
     expect(scheduledDayName("2026-12-03", "2026-12-02")).toBe("Thursday");
     expect(scheduledDayName("2026-12-05", "2026-12-02")).toBe("Saturday");
     expect(scheduledDayName("2026-12-11", "2026-12-02")).toBe("Fri, Dec 11");
+  });
+});
+
+describe("latestPlanWins", () => {
+  const item = (id: string, day: string, kind: CalendarItem["kind"]): CalendarItem => ({ id, day, kind, typeId: null, name: "Run", note: null });
+  it("keeps the rest day when it came after the workout", () => {
+    const out = latestPlanWins([item("w", "2026-12-10", "workout"), item("n", "2026-12-10", "note"), item("r", "2026-12-10", "rest")]);
+    expect(out.map((i) => i.id)).toEqual(["n", "r"]);
+  });
+  it("keeps the workouts when they came after the rest day", () => {
+    const out = latestPlanWins([item("r", "2026-12-10", "rest"), item("w1", "2026-12-10", "workout"), item("w2", "2026-12-10", "workout")]);
+    expect(out.map((i) => i.id)).toEqual(["w1", "w2"]);
+  });
+  it("leaves other days alone", () => {
+    const out = latestPlanWins([item("r", "2026-12-10", "rest"), item("w", "2026-12-11", "workout")]);
+    expect(out.map((i) => i.id)).toEqual(["r", "w"]);
   });
 });
