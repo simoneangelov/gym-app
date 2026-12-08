@@ -3,7 +3,8 @@ import { ChevronDownIcon, ChevronLeftIcon } from "@/components/icons";
 import { cardioSummary, distanceUnitFor, formatDistance, formatDuration, fromMeters, paceAndSpeed } from "@/lib/cardio";
 import { prWorkouts, recentChange, repRecords, sessionPoints, setsLine, weeklyRate } from "@/lib/exercise-stats";
 import { formatDate, formatWeight } from "@/lib/format";
-import { EQUIPMENT_LABELS, isEquipment } from "@/lib/sets";
+import { equipmentLabel } from "@/lib/sets";
+import { musclesLabel } from "@/lib/muscles";
 import { analyzeTrend, bodyWeightOn, withBodyWeight, workingSets, type TrendSession } from "@/lib/trends";
 import { toUnit, type WeightUnit } from "@/lib/units";
 import { ExerciseActions } from "./exercise-actions";
@@ -92,6 +93,9 @@ export type ExerciseInfo = {
   id: string;
   name: string;
   equipment?: string | null;
+  /** Your own equipment's name, if it uses one. */
+  custom_equipment?: string | null;
+  muscles?: string[] | null;
   description?: string | null;
   /** Its own lb/kg, if set. */
   unit?: string | null;
@@ -139,17 +143,20 @@ export function ExerciseDetail({
             id={exercise.id}
             name={exercise.name}
             equipment={equipment}
+            customEquipment={exercise.custom_equipment ?? null}
+            muscles={exercise.muscles ?? null}
             description={exercise.description ?? null}
           />
         )}
       </div>
       <header className="px-1">
-        {isEquipment(equipment) && (
+        {equipmentLabel(equipment, exercise.custom_equipment) && (
           <span className="inline-block rounded-full bg-(--pill-bg) px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)">
-            {EQUIPMENT_LABELS[equipment]}
+            {equipmentLabel(equipment, exercise.custom_equipment)}
           </span>
         )}
         <h1 className="mt-2 text-3xl leading-tight font-black tracking-tight break-words">{exercise.name}</h1>
+        {musclesLabel(exercise.muscles) && <p className="mt-1 text-sm font-medium text-zinc-400">{musclesLabel(exercise.muscles)}</p>}
         {exercise.description && <p className="mt-1 text-sm text-zinc-400">{exercise.description}</p>}
       </header>
     </>

@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createExercise } from "@/app/actions";
 import { DescriptionField } from "@/components/description-field";
-import { EquipmentChips } from "@/components/equipment";
+import { EquipmentChips, MuscleChips } from "@/components/equipment";
 import { PlusIcon, XIcon } from "@/components/icons";
 
 /**
  * The + on History → Exercises: a round button that opens a small form for a new exercise
- * (name, equipment, optional description). It goes into your library, not into a workout.
+ * (name, equipment, optional muscles and description). It goes into your library, not into a workout.
  */
 export function NewExerciseButton({ onCreated }: { onCreated: (id: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -42,7 +42,7 @@ export function NewExerciseButton({ onCreated }: { onCreated: (id: string) => vo
         aria-labelledby="new-exercise-title"
         onClose={() => setOpen(false)}
         onClick={(e) => e.target === e.currentTarget && setOpen(false)}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className="no-scrollbar m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
         {/* Mounted only while open, so each open starts blank. */}
         {open && (
@@ -89,6 +89,7 @@ export function NewExerciseButton({ onCreated }: { onCreated: (id: string) => vo
               <span className="text-sm text-zinc-400">Equipment</span>
               <EquipmentChips />
             </div>
+            <MuscleChips />
             <DescriptionField />
             <button className="btn-primary h-12 w-full text-base" disabled={pending}>
               {pending ? "Adding…" : "Add"}

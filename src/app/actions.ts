@@ -11,14 +11,17 @@ import { createClient, getWeightUnit, requireUser, toCalendarItem } from "@/lib/
 import { createAdminClient, hasAdminKey } from "@/lib/supabase/admin";
 import {
   buildSetRows,
-  EQUIPMENT_LABELS,
   escapeLike,
   isEquipment,
   isSetType,
   isUniqueViolation,
+  equipmentLabel,
+  normalizeEquipmentName,
   normalizeExerciseName,
   parseSetInput,
+  type Equipment,
 } from "@/lib/sets";
+import { cleanMuscles, type Muscle } from "@/lib/muscles";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
@@ -276,11 +279,6 @@ export async function deleteWorkout(formData: FormData) {
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** The user's exercise with this name (case-insensitive), created if it doesn't exist yet. */
-/**
- * The user's exercise with this name (case-insensitive) and equipment, created if it doesn't
- * exist yet. With equipment null, an existing exercise of that name with any equipment counts.
- */
 /** The optional one-sentence description from a form, tidied; null when blank. */
 function descriptionFrom(formData: FormData) {
   return str(formData, "description").replace(/\s+/g, " ").trim().slice(0, 160) || null;
@@ -301,19 +299,56 @@ async function exerciseUnit(supabase: Supabase, exerciseId: string | null | unde
   return isWeightUnit(data?.unit) ? data.unit : accountUnit;
 }
 
+/**
+ * An exercise's equipment and muscles from a form: `equipment` (a built-in type), optional
+ * `custom_equipment` (your own equipment's name, which goes with equipment "other") and
+ * `muscles` (up to 2; only read when `muscles_set` is there, so forms without the muscle
+ * chips leave them alone).
+ */
+function exerciseFieldsFrom(
+  formData: FormData,
+): { equipment: Equipment; custom_equipment: string | null; muscles?: Muscle[] } | { error: string } {
+  const equipment = str(formData, "equipment");
+  if (!isEquipment(equipment)) return { error: "Choose the equipment." };
+  const custom = normalizeEquipmentName(str(formData, "custom_equipment")) || null;
+  if (custom && equipment !== "other") return { error: "Choose the equipment." };
+  return {
+    equipment,
+    custom_equipment: custom,
+    ...(formData.has("muscles_set") ? { muscles: cleanMuscles(formData.getAll("muscles")) } : {}),
+  };
+}
+
+/** "Row (TRX)": a name with its equipment, for "you already have" messages. */
+function withEquipment(name: string, f: { equipment: Equipment; custom_equipment: string | null }) {
+  return `${name} (${equipmentLabel(f.equipment, f.custom_equipment)})`;
+}
+
+/**
+ * The user's exercise with this name (case-insensitive) and the form's equipment (see
+ * exerciseFieldsFrom), created with the form's muscles and description if it doesn't exist
+ * yet. Without a form, an existing exercise of that name with any equipment counts.
+ */
 async function findOrCreateExercise(
   supabase: Supabase,
   name: string,
-  equipment: string | null = null,
-  description: string | null = null,
+  formData?: FormData,
 ): Promise<{ id: string } | { error: string }> {
+  const fields = formData ? exerciseFieldsFrom(formData) : null;
+  if (fields && "error" in fields) return fields;
   let query = supabase.from("exercises").select("id").ilike("name", escapeLike(name));
-  if (equipment) query = query.eq("equipment", equipment);
+  if (fields) {
+    query = query.eq("equipment", fields.equipment);
+    query = fields.custom_equipment
+      ? query.ilike("custom_equipment", escapeLike(fields.custom_equipment))
+      : query.is("custom_equipment", null);
+  }
   const { data: existing } = await query.limit(1).maybeSingle();
   if (existing) return { id: existing.id };
+  const description = formData ? descriptionFrom(formData) : null;
   const { data: created, error } = await supabase
     .from("exercises")
-    .insert({ name, ...(equipment ? { equipment } : {}), ...(description ? { description } : {}) })
+    .insert({ name, ...(fields ?? {}), ...(description ? { description } : {}) })
     .select("id")
     .single();
   if (error) return { error: error.message };
@@ -332,9 +367,7 @@ export async function addExerciseToWorkout(_: FormState, formData: FormData): Pr
   if (!exerciseId) {
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
-    const equipment = str(formData, "equipment");
-    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
-    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    const found = await findOrCreateExercise(supabase, name, formData);
     if ("error" in found) return { error: found.error };
     exerciseId = found.id;
   }
@@ -388,9 +421,7 @@ export async function swapExerciseInWorkout(_: FormState, formData: FormData): P
   if (!newId) {
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
-    const equipment = str(formData, "equipment");
-    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
-    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    const found = await findOrCreateExercise(supabase, name, formData);
     if ("error" in found) return { error: found.error };
     newId = found.id;
   }
@@ -617,9 +648,7 @@ export async function supersetWith(_: FormState, formData: FormData): Promise<Fo
   if (!other) {
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
-    const equipment = str(formData, "equipment");
-    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
-    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    const found = await findOrCreateExercise(supabase, name, formData);
     if ("error" in found) return { error: found.error };
     other = found.id;
   }
@@ -1065,6 +1094,59 @@ export async function setExerciseNote(workoutId: string, exerciseId: string, not
 
 // ---------- Exercises ----------
 
+/** Your own equipment types (Settings → Equipment, and the equipment chips), A to Z. */
+export async function listCustomEquipment(): Promise<string[]> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return [];
+  const { data } = await supabase.from("custom_equipment").select("name").order("name");
+  return (data ?? []).map((r) => r.name as string).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+
+/**
+ * Adds your own equipment type. Returns its saved name (an existing one with the same name is
+ * fine), or `builtIn` when you typed a built-in one ("barbell").
+ */
+export async function addCustomEquipment(raw: string): Promise<{ name?: string; builtIn?: Equipment; error?: string }> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const name = normalizeEquipmentName(raw);
+  if (!name) return { error: "Type the equipment's name." };
+  const lower = name.toLowerCase();
+  if (isEquipment(lower)) return { builtIn: lower };
+  const { data: existing } = await supabase.from("custom_equipment").select("name").ilike("name", escapeLike(name)).maybeSingle();
+  if (existing) return { name: existing.name as string };
+  const { error } = await supabase.from("custom_equipment").insert({ name });
+  if (isUniqueViolation(error)) return { name };
+  if (error) return { error: error.message };
+  refresh();
+  return { name };
+}
+
+/** Renames your own equipment; its exercises follow (the foreign key cascades). */
+export async function renameCustomEquipment(from: string, raw: string): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const name = normalizeEquipmentName(raw);
+  if (!name) return { error: "Type the equipment's name." };
+  if (isEquipment(name.toLowerCase())) return { error: `${name} is already built in.` };
+  const { error } = await supabase.from("custom_equipment").update({ name }).eq("name", from);
+  if (isUniqueViolation(error)) return { error: `You already have ${name}, or an exercise that would clash with it.` };
+  if (error) return { error: error.message };
+  refresh();
+}
+
+/** Deletes your own equipment; its exercises become plain "Other". */
+export async function deleteCustomEquipment(name: string): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const { error } = await supabase.from("custom_equipment").delete().eq("name", name);
+  if (isUniqueViolation(error)) {
+    return { error: `An exercise with ${name} has the same name as one with "Other". Rename one of them first.` };
+  }
+  if (error) return { error: error.message };
+  refresh();
+}
+
 /**
  * A new exercise in your library (History → Exercises → +), not added to any workout.
  * Returns its id, or an error if you already have one with that name and equipment.
@@ -1074,23 +1156,21 @@ export async function createExercise(_: unknown, formData: FormData): Promise<{ 
   if (!userId) return { error: "You are signed out." };
   const name = normalizeExerciseName(str(formData, "exercise_name")).slice(0, 80);
   if (!name) return { error: "Type the exercise's name." };
-  const equipment = str(formData, "equipment");
-  if (!isEquipment(equipment)) return { error: "Choose the equipment." };
-  const { data: existing } = await supabase
-    .from("exercises")
-    .select("id")
-    .ilike("name", escapeLike(name))
-    .eq("equipment", equipment)
-    .limit(1)
-    .maybeSingle();
-  if (existing) return { error: `You already have ${name} (${EQUIPMENT_LABELS[equipment]}).` };
+  const fields = exerciseFieldsFrom(formData);
+  if ("error" in fields) return fields;
+  let query = supabase.from("exercises").select("id").ilike("name", escapeLike(name)).eq("equipment", fields.equipment);
+  query = fields.custom_equipment
+    ? query.ilike("custom_equipment", escapeLike(fields.custom_equipment))
+    : query.is("custom_equipment", null);
+  const { data: existing } = await query.limit(1).maybeSingle();
+  if (existing) return { error: `You already have ${withEquipment(name, fields)}.` };
   const description = descriptionFrom(formData);
   const { data, error } = await supabase
     .from("exercises")
-    .insert({ name, equipment, ...(description ? { description } : {}) })
+    .insert({ name, ...fields, ...(description ? { description } : {}) })
     .select("id")
     .single();
-  if (isUniqueViolation(error)) return { error: `You already have ${name} (${EQUIPMENT_LABELS[equipment]}).` };
+  if (isUniqueViolation(error)) return { error: `You already have ${withEquipment(name, fields)}.` };
   if (error) return { error: error.message };
   refresh();
   return { id: data.id };
@@ -1100,14 +1180,16 @@ export async function renameExercise(_: FormState, formData: FormData): Promise<
   const { supabase } = await requireUser();
   const name = normalizeExerciseName(str(formData, "exercise_name"));
   if (!name) return { error: "Name can't be empty." };
-  const equipment = str(formData, "equipment");
   // Every exercise has equipment ("other" when none of the listed ones fit).
-  if (formData.has("equipment") && !isEquipment(equipment)) return { error: "Choose the equipment." };
+  const fields: ReturnType<typeof exerciseFieldsFrom> | Record<string, never> = formData.has("equipment")
+    ? exerciseFieldsFrom(formData)
+    : {};
+  if ("error" in fields) return { error: fields.error };
   const { error } = await supabase
     .from("exercises")
     .update({
       name,
-      ...(isEquipment(equipment) ? { equipment } : {}),
+      ...fields,
       ...(formData.has("description") ? { description: descriptionFrom(formData) } : {}),
     })
     .eq("id", str(formData, "id"));
@@ -1228,9 +1310,7 @@ export async function addTemplateExercise(_: FormState, formData: FormData): Pro
   if (!exerciseId) {
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
-    const equipment = str(formData, "equipment");
-    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
-    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    const found = await findOrCreateExercise(supabase, name, formData);
     if ("error" in found) return { error: found.error };
     exerciseId = found.id;
   }
@@ -1376,9 +1456,7 @@ export async function supersetTemplateExercise(_: FormState, formData: FormData)
   if (!other) {
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
-    const equipment = str(formData, "equipment");
-    if (!isEquipment(equipment)) return { error: "Choose the equipment." };
-    const found = await findOrCreateExercise(supabase, name, equipment, descriptionFrom(formData));
+    const found = await findOrCreateExercise(supabase, name, formData);
     if ("error" in found) return { error: found.error };
     other = found.id;
   }

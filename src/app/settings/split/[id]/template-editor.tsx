@@ -13,7 +13,7 @@ import {
   updateWorkoutType,
 } from "@/app/actions";
 import { EditExerciseDialog } from "@/components/edit-exercise-button";
-import { EQUIPMENT_LABELS, isEquipment } from "@/lib/sets";
+import { equipmentLabel } from "@/lib/sets";
 import { ExercisePicker, type ExerciseChoice } from "@/components/exercise-picker";
 import { DotsIcon, GripIcon, LinkIcon, PencilIcon, PlusIcon, TrashIcon, UnlinkIcon, XIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
@@ -25,6 +25,8 @@ export type TemplateItem = {
   exerciseId: string;
   name: string;
   equipment: string | null;
+  customEquipment: string | null;
+  muscles: string[] | null;
   description: string | null;
   /** Template exercises sharing a key are a superset. */
   supersetKey: string | null;
@@ -43,11 +45,12 @@ function toBlocks(items: TemplateItem[]) {
 
 const blockKey = (block: TemplateItem[]) => block.map((b) => b.exerciseId).join("+");
 
-function Pill({ equipment }: { equipment: string | null }) {
-  if (!isEquipment(equipment)) return null;
+function Pill({ equipment, custom }: { equipment: string | null; custom: string | null }) {
+  const label = equipmentLabel(equipment, custom);
+  if (!label) return null;
   return (
     <span className="shrink-0 rounded-full bg-(--pill-bg) px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-(--pill-fg)">
-      {EQUIPMENT_LABELS[equipment]}
+      {label}
     </span>
   );
 }
@@ -158,6 +161,8 @@ function ItemMenu({
         id={item.exerciseId}
         name={item.name}
         equipment={item.equipment}
+        customEquipment={item.customEquipment}
+        muscles={item.muscles}
         description={item.description}
       />
 
@@ -230,7 +235,7 @@ function ItemRow({
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-semibold break-words text-(--set-ink,inherit)">{item.name}</span>
-          <Pill equipment={item.equipment} />
+          <Pill equipment={item.equipment} custom={item.customEquipment} />
         </span>
         {item.description && <span className="mt-0.5 block text-xs text-zinc-500">{item.description}</span>}
       </span>

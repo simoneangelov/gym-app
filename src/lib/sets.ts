@@ -220,6 +220,32 @@ export function isEquipment(v: unknown): v is Equipment {
   return typeof v === "string" && (EQUIPMENT_TYPES as readonly string[]).includes(v);
 }
 
+/** Longest name for your own equipment (matches custom_equipment's check). */
+export const MAX_CUSTOM_EQUIPMENT = 30;
+
+/** Your own equipment's name, tidied ("  trx  straps " → "trx straps"); "" when blank. */
+export function normalizeEquipmentName(raw: string) {
+  return raw.replace(/\s+/g, " ").trim().slice(0, MAX_CUSTOM_EQUIPMENT);
+}
+
+/**
+ * What an exercise's equipment pill says: your own equipment's name ("TRX") when it has one,
+ * else the built-in label ("Barbell"), else null.
+ */
+export function equipmentLabel(equipment: string | null | undefined, custom?: string | null) {
+  if (custom) return custom;
+  return isEquipment(equipment) ? EQUIPMENT_LABELS[equipment] : null;
+}
+
+/**
+ * One key per equipment for filtering: the built-in type ("barbell"), or "custom:" plus your
+ * own equipment's name in lowercase. Null without equipment.
+ */
+export function equipmentKey(equipment: string | null | undefined, custom?: string | null) {
+  if (custom) return `custom:${custom.toLowerCase()}`;
+  return isEquipment(equipment) ? equipment : null;
+}
+
 /**
  * Splits equipment off a typed name for a new exercise: "BB squats" → Squats + barbell,
  * "Dumbbell row" → Row + dumbbell. Names without a leading equipment word are unchanged.

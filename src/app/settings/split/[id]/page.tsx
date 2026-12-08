@@ -19,17 +19,17 @@ export default async function SplitWorkoutPage({ params }: PageProps<"/settings/
     supabase
       .from("workout_type_exercises")
       // "*" so this works before superset_key exists.
-      .select("*, exercises(name, equipment, description)")
+      .select("*, exercises(*)")
       .eq("workout_type_id", id)
       .order("position")
       .returns<
         {
           exercise_id: string;
           superset_key?: string | null;
-          exercises: { name: string; equipment: string | null; description?: string | null } | null;
+          exercises: { name: string; equipment: string | null; custom_equipment?: string | null; muscles?: string[] | null; description?: string | null } | null;
         }[]
       >(),
-    supabase.from("exercises").select("id, name, equipment").order("name"),
+    supabase.from("exercises").select("id, name, equipment, custom_equipment, muscles").order("name"),
     // Recently used exercises, to list them first.
     supabase
       .from("workout_sets")
@@ -47,6 +47,8 @@ export default async function SplitWorkoutPage({ params }: PageProps<"/settings/
     exerciseId: r.exercise_id,
     name: r.exercises?.name ?? "Exercise",
     equipment: r.exercises?.equipment ?? null,
+    customEquipment: r.exercises?.custom_equipment ?? null,
+    muscles: r.exercises?.muscles ?? null,
     description: r.exercises?.description ?? null,
     supersetKey: r.superset_key ?? null,
   }));

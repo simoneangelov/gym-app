@@ -12,6 +12,7 @@ import { toUnit } from "@/lib/units";
 import { BodyWeightForm } from "./body-weight-form";
 import { SplitEditor } from "./split-editor";
 import { InviteForm } from "./invite-form";
+import { EquipmentEditor } from "./equipment-editor";
 
 // The signed-in user's own settings, read per request.
 export const instant = false;
@@ -37,14 +38,19 @@ export default async function SettingsPage() {
   if (isVisitor) redirect("/");
 
   const { supabase } = await getViewer();
-  const [profile, types, { data: bodyWeightRows }, comments] = await Promise.all([
+  const [profile, types, { data: bodyWeightRows }, comments, { data: equipmentRows }] = await Promise.all([
     getProfile(),
     getWorkoutTypes(),
 
     // Body-weight log (empty until the table exists).
     supabase.from("body_weights").select("measured_on, weight").order("measured_on"),
     getCommentCounts(),
+    // Your own equipment types (empty until the table exists).
+    supabase.from("custom_equipment").select("name"),
   ]);
+  const customEquipment = (equipmentRows ?? [])
+    .map((r) => r.name as string)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   const bodyWeights = (bodyWeightRows ?? []).map((r) => ({
     date: r.measured_on as string,
     weight: Math.round(toUnit(r.weight, profile.weightUnit) * 10) / 10,
@@ -82,6 +88,10 @@ export default async function SettingsPage() {
           title="Workout timer"
           help="Show a running timer while a workout is live."
         />
+      </Section>
+
+      <Section title="Equipment" subtitle="Add your own to pick them when you make or edit an exercise.">
+        <EquipmentEditor names={customEquipment} />
       </Section>
 
       <Section title="Body weight">
