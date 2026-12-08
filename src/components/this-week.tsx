@@ -328,7 +328,8 @@ function ShiftBanner({ missed, today }: { missed: { day: string; names: string[]
           </p>
           <p className="mt-0.5 text-sm text-zinc-400">
             Shift {gap === 1 ? "1 day" : `${gap} days`} moves {missed.names.length === 1 ? "it" : "them"} to today and
-            everything after along with {missed.names.length === 1 ? "it" : "them"}. Shift 1 week starts over next week.
+            everything after along with {missed.names.length === 1 ? "it" : "them"}. Shift 1 week starts over next week. Either way,{" "}
+            {gap === 1 ? "yesterday" : when} becomes a rest day.
           </p>
         </div>
         <button
