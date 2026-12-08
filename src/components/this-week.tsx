@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
-import { planWorkout, removeCalendarItem, setPlanNote, setScheduledNote } from "@/app/actions";
+import { planWorkout, removeCalendarItem, setPlanNote, setScheduledNote, shiftSchedule } from "@/app/actions";
 import { dayItems, scheduledDone, scheduledName, type CalendarItem } from "@/lib/calendar";
 import { localISODate, weekDays } from "@/lib/format";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@/lib/schedule";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
+import { daysBetween, findMissed } from "@/lib/shift";
 import Link from "next/link";
 import { DaySheet } from "./day-sheet";
 import { CheckIcon, ChevronDownIcon, MoonIcon, NoteIcon, TrashIcon, XIcon } from "./icons";
@@ -155,7 +156,10 @@ function PlanRow({
   readOnly,
   onToggle,
   onPlan,
+  movedTo = null,
 }: {
+  /** Skipped this week because a shift pushed it into next week: the day it's on now. */
+  movedTo?: string | null;
   item: PlanItem;
   today: string;
   week: string[];
@@ -165,7 +169,7 @@ function PlanRow({
   onToggle: () => void;
   onPlan: (plannedOn: string | null | "reset") => void;
 }) {
-  const label = whenLabel(item, today);
+  const label = movedTo ? `Moved to ${weekdayOf(movedTo, true)}` : whenLabel(item, today);
   const changed = item.skipped || item.plannedOn !== item.defaultOn;
   const live = !!item.liveOn;
   const isToday = !item.doneOn && (live || item.plannedOn === today);
@@ -200,7 +204,7 @@ function PlanRow({
           <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${isToday ? "border-accent" : "border-zinc-700"}`} />
         )}
         <span className="min-w-0 flex-1">
-          <span className={`block truncate ${item.skipped ? "line-through" : ""}`}>{item.name}</span>
+          <span className={`block truncate ${item.skipped && !movedTo ? "line-through" : ""}`}>{item.name}</span>
           {item.note && !open && <span className="block truncate text-xs font-normal text-zinc-500">{item.note}</span>}
         </span>
         <span
@@ -265,6 +269,101 @@ function PlanRow({
         </div>
       )}
     </li>
+  );
+}
+
+const SHIFT_DISMISSED = "lift-log-shift-dismissed";
+
+/** "Push", "Push and Pull", "Push, Pull and Legs". */
+const andList = (list: string[]) => (list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
+
+/**
+ * Shown when a workout this week was missed: shift the plan so the missed one is today and
+ * everything after it moves along by as much, or push it all back a week. "Not now" hides it
+ * until another day is missed.
+ */
+function ShiftBanner({ missed, today }: { missed: { day: string; names: string[] }; today: string }) {
+  const key = `${missed.day}:${missed.names.join(",")}`;
+  // Only mounts after hydration (it needs today), so localStorage is safe to read here.
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(SHIFT_DISMISSED) === key;
+    } catch {
+      return false;
+    }
+  });
+  const [pending, start] = useTransition();
+  const [busy, setBusy] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (dismissed) return null;
+
+  const gap = daysBetween(missed.day, today);
+  const when = gap === 1 ? "yesterday" : weekdayOf(missed.day);
+  const names = andList(missed.names);
+  function shift(days: number) {
+    setError(null);
+    setBusy(days);
+    start(async () => {
+      const result = await shiftSchedule({ today, days });
+      if (result?.error) setError(result.error);
+      setBusy(null);
+    });
+  }
+  function dismiss() {
+    try {
+      localStorage.setItem(SHIFT_DISMISSED, key);
+    } catch {}
+    setDismissed(true);
+  }
+
+  return (
+    <section
+      aria-label="Missed workout"
+      className="wc-solid rounded-3xl border border-amber-400/40 bg-amber-400/10 p-4"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-bold">
+            Missed {names} {gap === 1 ? when : `on ${when}`}?
+          </p>
+          <p className="mt-0.5 text-sm text-zinc-400">
+            Shift {gap === 1 ? "1 day" : `${gap} days`} moves {missed.names.length === 1 ? "it" : "them"} to today and
+            everything after along with {missed.names.length === 1 ? "it" : "them"}. Shift 1 week starts over next week.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Not now"
+          className="-mt-2 -mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-500 hover:text-zinc-200"
+        >
+          <XIcon className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => shift(gap)}
+          className="min-h-11 rounded-full bg-accent px-3 text-sm font-bold text-zinc-950 transition active:scale-95 disabled:opacity-60"
+        >
+          {busy === gap ? "Shifting…" : `Shift ${gap === 1 ? "1 day" : `${gap} days`}`}
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => shift(7)}
+          className="min-h-11 rounded-full border border-zinc-700 px-3 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 active:scale-95 disabled:opacity-60"
+        >
+          {busy === 7 ? "Shifting…" : "Shift 1 week"}
+        </button>
+      </div>
+      {error && (
+        <p className="mt-2 text-xs text-amber-400" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -542,6 +641,21 @@ export function ThisWeek({
   // A rest day has nothing planned on it, not even the split's usual workout for that day.
   for (const day of restDays) delete planned[day];
   const sheetDay = pickedDay ?? today;
+  // A split workout a shift pushed past Saturday is scheduled early next week instead.
+  const movedOn = (typeId: string) => {
+    if (!plan) return null;
+    const [y, m, d] = plan.weekStart.split("-").map(Number);
+    const nextWeek = weekDays(localISODate(new Date(y, m - 1, d + 7)));
+    return (
+      shownItems.find((i) => i.kind === "workout" && i.typeId === typeId && i.day >= nextWeek[0] && i.day <= nextWeek[6])
+        ?.day ?? null
+    );
+  };
+  // A workout missed this week (or yesterday, on a Sunday): offer to shift the plan.
+  const missed =
+    today && !readOnly
+      ? findMissed({ types, changes: shownChanges, done, live: liveSplit, items: shownItems, workouts: calendar, today })
+      : null;
   const sheetItems = sheetDay ? dayItems(shownItems, sheetDay) : null;
 
   function onPlan(item: PlanItem, plannedOn: string | null | "reset") {
@@ -561,6 +675,7 @@ export function ThisWeek({
 
   const weekCard = (
     <>
+      {missed && today && <ShiftBanner key={`${missed.day}:${missed.names.join(",")}`} missed={missed} today={today} />}
       {types.length > 0 && (
         <section
           aria-label="This week"
@@ -601,6 +716,7 @@ export function ThisWeek({
                     readOnly={readOnly}
                     onToggle={() => setOpenKey(openKey === key ? null : key)}
                     onPlan={(plannedOn) => onPlan(item, plannedOn)}
+                    movedTo={item.skipped && !item.doneOn ? movedOn(item.typeId) : null}
                   />
                 );
               })}
