@@ -57,7 +57,7 @@ function DayCell({
   planned?: string[];
   /**
    * Tapping a day with a workout or something planned, or any earlier day, picks it, e.g. to
-   * show that day above the calendar.
+   * show that day under the calendar days.
    */
   onPickPlanned?: (day: string) => void;
   /** This planned day is the picked one. */
@@ -150,7 +150,7 @@ function DayCell({
 /**
  * This week, Sunday to Saturday. Tapping the month name (or its caret) opens the calendar
  * full screen, scrolling through the months (a year back to six months ahead, opening on this one), until Done. Days with a workout are filled in (and planned ones dashed);
- * tapping one picks it (`onPickPlanned`), e.g. to show that day above the calendar.
+ * tapping one picks it (`onPickPlanned`), e.g. to show that day under the days, in the same card.
  */
 export function WeekStrip({
   workouts,
@@ -177,7 +177,7 @@ export function WeekStrip({
   /** The day picked (tapped), and what to do when one with a workout or a plan is tapped. */
   pickedDay?: string | null;
   onPickPlanned?: (day: string) => void;
-  /** Shown above the calendar, e.g. what's planned on the picked day. */
+  /** Shown under the days inside the calendar card (or along the bottom when full screen), e.g. what's planned on the picked day. */
   details?: React.ReactNode;
 }) {
   const today = useToday();
@@ -257,16 +257,11 @@ export function WeekStrip({
     </div>
   );
 
-  // The picked day sits above the calendar, so what's on it reads first.
-  const picked = details && (
-    <section className="card p-3" aria-label="Picked day">
-      {details}
-    </section>
-  );
+  // Which column (0-6) of this week the picked day is in, to point the panel at it.
+  const pickedColumn = pickedDay ? (week as (string | null)[]).indexOf(pickedDay) : -1;
 
   return (
     <>
-      {!expanded && picked}
       <section className="card p-3" aria-label="Calendar">
         <div className="-mt-1 mb-1 flex items-center justify-between gap-2">
           {/* The month name and caret open the full-screen calendar. */}
@@ -284,6 +279,21 @@ export function WeekStrip({
         </div>
         {letters}
         <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">{week.map((day, i) => cell(day, day ?? `blank-${i}`))}</ol>
+        {/* The picked day opens right under the days, in the same card: a tinted panel with a
+            small notch pointing up at the day it's about. */}
+        {!expanded && details && (
+          <section aria-label="Picked day" className="relative mt-4 rounded-xl bg-zinc-800/60 p-3">
+            {pickedColumn >= 0 && (
+              <span aria-hidden className="pointer-events-none absolute inset-x-0 -top-1.5 grid grid-cols-7 gap-x-1">
+                <span
+                  style={{ gridColumnStart: pickedColumn + 1 }}
+                  className="mx-auto h-3 w-3 rotate-45 rounded-[3px] bg-zinc-800/60 [clip-path:polygon(0_0,100%_0,0_100%)]"
+                />
+              </span>
+            )}
+            {details}
+          </section>
+        )}
       </section>
 
       {/* Full screen over everything (the tab bar too) until Done: months to scroll through,
