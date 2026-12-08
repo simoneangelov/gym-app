@@ -14,6 +14,8 @@ type ExerciseRow = {
   id: string;
   name: string;
   equipment?: string | null;
+  custom_equipment?: string | null;
+  muscles?: string[] | null;
   /** Its own lb/kg, if set. */
   unit?: string | null;
   workout_sets: {
@@ -77,7 +79,13 @@ export default async function ExercisesPage() {
     const equipment = ex.equipment ?? null;
     // Its own lb/kg if set (⋯ menu in a workout), else the account's.
     const exUnit = isWeightUnit(ex.unit) ? ex.unit : unit;
-    const base = { id: ex.id, name: ex.name, equipment, last: null, lastLabel: null, best: null, spark: [] };
+    const base = {
+      id: ex.id,
+      name: ex.name,
+      equipment,
+      custom_equipment: ex.custom_equipment ?? null,
+      muscles: ex.muscles ?? null,
+      last: null, lastLabel: null, best: null, spark: [] };
 
     if (equipment === "cardio") {
       const entries = (cardio ?? []).filter((c) => c.exercise_id === ex.id && c.workouts);

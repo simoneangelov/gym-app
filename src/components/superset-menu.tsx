@@ -17,6 +17,8 @@ type Member = {
   id: string;
   name: string;
   equipment: string | null;
+  customEquipment: string | null;
+  muscles: string[] | null;
   description: string | null;
   setCount: number;
   /** Its note in this workout, if any. */
@@ -198,6 +200,8 @@ export function SupersetMenu({
           id={m.id}
           name={m.name}
           equipment={m.equipment}
+          customEquipment={m.customEquipment}
+          muscles={m.muscles}
           description={m.description}
         />
       ))}

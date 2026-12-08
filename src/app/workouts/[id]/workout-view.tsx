@@ -22,10 +22,20 @@ import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { createAnonClient, getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
-import { EQUIPMENT_LABELS, groupSupersets, isEquipment, setBadges, setRounds } from "@/lib/sets";
+import { equipmentLabel, groupSupersets, setBadges, setRounds } from "@/lib/sets";
 import { isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import { distanceUnitFor } from "@/lib/cardio";
 import { workoutStats } from "@/lib/workout-summary";
+
+/** The exercise columns this page reads (selected with "*"). */
+type ExerciseFields = {
+  name: string;
+  equipment?: string | null;
+  custom_equipment?: string | null;
+  muscles?: string[] | null;
+  description?: string | null;
+  unit?: string | null;
+};
 
 type SetRow = {
   id: string;
@@ -34,7 +44,7 @@ type SetRow = {
   reps: number;
   weight: number;
   exercise_id: string;
-  exercises: { name: string; equipment?: string | null; description?: string | null; unit?: string | null } | null;
+  exercises: ExerciseFields | null;
 };
 
 type PrevRow = {
@@ -108,7 +118,7 @@ export async function WorkoutView({
       .from("workout_exercises")
       .select("exercise_id, created_at, exercises(*)")
       .eq("workout_id", id)
-      .returns<{ exercise_id: string; created_at: string; exercises: { name: string; equipment?: string | null; description?: string | null; unit?: string | null } | null }[]>(),
+      .returns<{ exercise_id: string; created_at: string; exercises: ExerciseFields | null }[]>(),
     // Cardio entries (runs, rides…); none until the table exists.
     supabase
       .from("cardio_entries")
@@ -119,7 +129,7 @@ export async function WorkoutView({
         (CardioEntry & {
           exercise_id: string;
           created_at: string;
-          exercises: { name: string; equipment?: string | null; description?: string | null; unit?: string | null } | null;
+          exercises: ExerciseFields | null;
         })[]
       >(),
     // Notes on exercises in this workout only; none until the table exists.
@@ -138,7 +148,16 @@ export async function WorkoutView({
 
   // Exercises for the picker, most recently used first, then the rest alphabetically.
   const byId = new Map(
-    (allExercises ?? []).map((e) => [e.id as string, { id: e.id as string, name: e.name as string, equipment: (e.equipment ?? null) as string | null }]),
+    (allExercises ?? []).map((e) => [
+      e.id as string,
+      {
+        id: e.id as string,
+        name: e.name as string,
+        equipment: (e.equipment ?? null) as string | null,
+        custom_equipment: (e.custom_equipment ?? null) as string | null,
+        muscles: (e.muscles ?? null) as string[] | null,
+      },
+    ]),
   );
   const exerciseChoices = [
     ...new Set([...(recentSets ?? []).map((r) => r.exercise_id), ...byId.keys()]),
@@ -156,6 +175,9 @@ export async function WorkoutView({
     {
       name: string;
       equipment: string | null;
+      /** Your own equipment's name, if it uses one. */
+      customEquipment: string | null;
+      muscles: string[] | null;
       description: string | null;
       /** Its own lb/kg (⋯ menu), if set; otherwise the account's. */
       unit: WeightUnit | null;
@@ -167,6 +189,8 @@ export async function WorkoutView({
     const b = blocks.get(e.exerciseId) ?? {
       name: e.ex?.name ?? "Exercise",
       equipment: e.ex?.equipment ?? null,
+      customEquipment: e.ex?.custom_equipment ?? null,
+      muscles: e.ex?.muscles ?? null,
       description: e.ex?.description ?? null,
       unit: isWeightUnit(e.ex?.unit) ? e.ex.unit : null,
       sets: [],
@@ -316,10 +340,10 @@ export async function WorkoutView({
   // With 2+ cards, a live workout's cards can be dragged into a new order.
   const reorderable = canEdit && runs.length > 1;
 
-  const equipmentPill = (equipment: string | null) =>
-    isEquipment(equipment) && (
+  const equipmentPill = (block: { equipment: string | null; customEquipment: string | null }) =>
+    equipmentLabel(block.equipment, block.customEquipment) && (
       <span className="shrink-0 rounded-full bg-(--pill-bg) px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)">
-        {EQUIPMENT_LABELS[equipment]}
+        {equipmentLabel(block.equipment, block.customEquipment)}
       </span>
     );
 
@@ -343,6 +367,8 @@ export async function WorkoutView({
           exerciseId={exId}
           exerciseName={block.name}
           equipment={block.equipment}
+          customEquipment={block.customEquipment}
+          muscles={block.muscles}
           description={block.description}
           unit={unitOf(exId)}
           setCount={block.sets.length}
@@ -354,6 +380,8 @@ export async function WorkoutView({
               id,
               name: b.name,
               equipment: b.equipment,
+              custom_equipment: b.customEquipment,
+              muscles: b.muscles,
               sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
             }))}
           library={exerciseChoices}
@@ -383,7 +411,7 @@ export async function WorkoutView({
         title={
           // Equipment pill first, then the name, on one row.
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {equipmentPill(block.equipment)}
+            {equipmentPill(block)}
             <span className="min-w-0 text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
           </span>
         }
@@ -502,6 +530,8 @@ export async function WorkoutView({
                 id: p.id,
                 name: p.block.name,
                 equipment: p.block.equipment,
+                customEquipment: p.block.customEquipment,
+                muscles: p.block.muscles,
                 description: p.block.description,
                 setCount: p.block.sets.length,
                 note: noteOf.get(p.id) ?? null,
@@ -513,6 +543,8 @@ export async function WorkoutView({
                   id,
                   name: b.name,
                   equipment: b.equipment,
+                  custom_equipment: b.customEquipment,
+                  muscles: b.muscles,
                   sameSuperset: supersetOf.get(id) === run.group,
                 }))}
               library={exerciseChoices}
@@ -583,9 +615,9 @@ export async function WorkoutView({
                                 bodyweight={p.block.equipment === "bodyweight"}
                                 note={
                                   <>
-                                    {isEquipment(p.block.equipment) && (
+                                    {equipmentLabel(p.block.equipment, p.block.customEquipment) && (
                                       <span className="shrink-0 rounded-full bg-current/10 px-2 py-1 text-[11px] leading-none font-bold uppercase tracking-[0.12em]">
-                                        {EQUIPMENT_LABELS[p.block.equipment]}
+                                        {equipmentLabel(p.block.equipment, p.block.customEquipment)}
                                       </span>
                                     )}
                                     <span className="truncate">{p.block.name}</span>
@@ -616,9 +648,9 @@ export async function WorkoutView({
                         // Equipment and name at the end, like the logged rows.
                         trailing={
                           <>
-                            {isEquipment(p.block.equipment) && (
+                            {equipmentLabel(p.block.equipment, p.block.customEquipment) && (
                               <span className="shrink-0 rounded-full bg-current/10 px-2 py-1 text-[11px] leading-none font-bold uppercase tracking-[0.12em]">
-                                {EQUIPMENT_LABELS[p.block.equipment]}
+                                {equipmentLabel(p.block.equipment, p.block.customEquipment)}
                               </span>
                             )}
                             <span className="truncate">{p.block.name}</span>

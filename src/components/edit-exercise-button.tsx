@@ -4,12 +4,12 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { renameExercise } from "@/app/actions";
 import { isEquipment } from "@/lib/sets";
 import { DescriptionField } from "./description-field";
-import { EquipmentChips } from "./equipment";
+import { EquipmentChips, MuscleChips } from "./equipment";
 import { XIcon } from "./icons";
 
 /**
- * "Edit exercise" (from the exercise card's ⋯ menu): change the exercise's name, equipment
- * and description.
+ * "Edit exercise" (from the exercise card's ⋯ menu): change the exercise's name, equipment,
+ * muscles and description.
  * This edits the exercise itself, so it changes everywhere it's logged (like on the Exercises page).
  */
 export function EditExerciseDialog({
@@ -18,6 +18,8 @@ export function EditExerciseDialog({
   id,
   name,
   equipment,
+  customEquipment,
+  muscles,
   description,
 }: {
   open: boolean;
@@ -25,6 +27,9 @@ export function EditExerciseDialog({
   id: string;
   name: string;
   equipment: string | null;
+  /** Your own equipment's name, if the exercise uses one. */
+  customEquipment: string | null;
+  muscles: string[] | null;
   description: string | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -49,7 +54,7 @@ export function EditExerciseDialog({
         aria-labelledby={`edit-exercise-${id}`}
         onClose={onClose}
         onClick={(e) => e.target === e.currentTarget && close()}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className="no-scrollbar m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
         {/* Mounted only while open, so each open starts from the saved name and equipment. */}
         {open && (
@@ -91,8 +96,9 @@ export function EditExerciseDialog({
           </label>
           <div className="space-y-1.5">
             <span className="text-sm text-zinc-400">Equipment</span>
-            <EquipmentChips defaultValue={isEquipment(equipment) ? equipment : null} />
+            <EquipmentChips defaultValue={isEquipment(equipment) ? equipment : null} defaultCustom={customEquipment} />
           </div>
+          <MuscleChips defaultValue={muscles} />
           <DescriptionField defaultValue={description} />
           <p className="text-xs text-zinc-500">Changes this exercise everywhere you&apos;ve logged it.</p>
           <button className="btn-primary h-12 w-full text-base" disabled={pending}>

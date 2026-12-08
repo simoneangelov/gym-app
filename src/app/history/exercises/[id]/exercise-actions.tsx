@@ -9,16 +9,20 @@ import { SubmitButton } from "@/components/submit-button";
 const iconButton =
   "grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 active:scale-95";
 
-/** Edit (name, equipment, description) and delete, as icons in the exercise page's top row. */
+/** Edit (name, equipment, muscles, description) and delete, as icons in the exercise page's top row. */
 export function ExerciseActions({
   id,
   name,
   equipment,
+  customEquipment,
+  muscles,
   description,
 }: {
   id: string;
   name: string;
   equipment: string | null;
+  customEquipment: string | null;
+  muscles: string[] | null;
   description: string | null;
 }) {
   const [editing, setEditing] = useState(false);
@@ -43,6 +47,8 @@ export function ExerciseActions({
         id={id}
         name={name}
         equipment={equipment}
+        customEquipment={customEquipment}
+        muscles={muscles}
         description={description}
       />
     </div>

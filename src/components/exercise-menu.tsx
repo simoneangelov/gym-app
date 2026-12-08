@@ -21,6 +21,8 @@ import type { WeightUnit } from "@/lib/units";
 export function ExerciseMenu({
   setCount,
   equipment,
+  customEquipment,
+  muscles,
   description,
   unit,
   note = null,
@@ -32,6 +34,9 @@ export function ExerciseMenu({
   unit: WeightUnit;
   /** The exercise's equipment, for Edit exercise. */
   equipment: string | null;
+  /** Its own equipment's name and its muscles, for Edit exercise. */
+  customEquipment: string | null;
+  muscles: string[] | null;
   /** The exercise's description, for Edit exercise. */
   description: string | null;
   setCount: number;
@@ -185,6 +190,8 @@ export function ExerciseMenu({
         id={exerciseId}
         name={exerciseName}
         equipment={equipment}
+        customEquipment={customEquipment}
+        muscles={muscles}
         description={description}
       />
       <ExerciseNoteDialog

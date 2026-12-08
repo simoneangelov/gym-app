@@ -2,29 +2,151 @@
 
 import { useState } from "react";
 import {
-  EQUIPMENT_LABELS,
+  equipmentKey,
+  equipmentLabel,
   exerciseMatches,
   exerciseRank,
-  isEquipment,
   normalizeExerciseName,
   sameExerciseName,
   splitEquipment,
   type Equipment,
 } from "@/lib/sets";
+import { cleanMuscles, MUSCLE_LABELS, MUSCLES, muscleSearchText, type Muscle } from "@/lib/muscles";
 import { DescriptionField } from "./description-field";
-import { EquipmentChips, EquipmentTag } from "./equipment";
+import { EquipmentChips, EquipmentTag, MuscleChips, MuscleText } from "./equipment";
 import { ChevronLeftIcon, PlusIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
-export type ExerciseChoice = { id: string; name: string; equipment: string | null };
-
-/** Name plus equipment as searchable text, so "bb squat" ranks "Squats · Barbell" first. */
-const searchText = (e: ExerciseChoice) =>
-  isEquipment(e.equipment) ? `${e.name} ${EQUIPMENT_LABELS[e.equipment]}` : e.name;
+export type ExerciseChoice = {
+  id: string;
+  name: string;
+  equipment: string | null;
+  /** Your own equipment's name, if it uses one. */
+  custom_equipment?: string | null;
+  muscles?: string[] | null;
+};
 
 /**
- * Search your exercises (smart matching: plurals, shorthand, equipment as a preference),
- * filter by equipment, pick one, or create a new one with its equipment. Used by the Add
+ * Name, equipment and muscles as searchable text, so "bb squat" ranks "Squats · Barbell"
+ * first and "chest" (or "pecs") finds exercises tagged Chest.
+ */
+export const exerciseSearchText = (e: Pick<ExerciseChoice, "name" | "equipment" | "custom_equipment" | "muscles">) =>
+  [e.name, equipmentLabel(e.equipment, e.custom_equipment), muscleSearchText(e.muscles)].filter(Boolean).join(" ");
+const searchText = exerciseSearchText;
+
+/** Equipment filter chips (key and label) for the exercises in a list, in first-seen order. */
+export function equipmentFilters(exercises: Pick<ExerciseChoice, "equipment" | "custom_equipment">[]) {
+  const seen = new Map<string, string>();
+  for (const e of exercises) {
+    const key = equipmentKey(e.equipment, e.custom_equipment);
+    if (key && !seen.has(key)) seen.set(key, equipmentLabel(e.equipment, e.custom_equipment)!);
+  }
+  return [...seen].map(([key, label]) => ({ key, label }));
+}
+
+/** Muscle filter chips for the muscles tagged in a list, head to toe. */
+export function muscleFilters(exercises: Pick<ExerciseChoice, "muscles">[]) {
+  const tagged = new Set(exercises.flatMap((e) => cleanMuscles(e.muscles)));
+  return MUSCLES.filter((m) => tagged.has(m));
+}
+
+/** Does an exercise pass the equipment and muscle filters (null: any)? */
+export function passesFilters(
+  e: Pick<ExerciseChoice, "equipment" | "custom_equipment" | "muscles">,
+  equipment: string | null,
+  muscle: Muscle | null,
+) {
+  return (
+    (!equipment || equipmentKey(e.equipment, e.custom_equipment) === equipment) &&
+    (!muscle || cleanMuscles(e.muscles).includes(muscle))
+  );
+}
+
+const filterChip = (on: boolean) =>
+  `h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-95 ${
+    on ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 bg-zinc-900 text-zinc-300"
+  }`;
+
+/**
+ * Filter chips for an exercise list: one row of equipment (with All, which clears both) and,
+ * once any exercise has muscles, one row of muscles. Each row swipes sideways; tapping the
+ * picked chip again clears it.
+ */
+export function ExerciseFilters({
+  exercises,
+  equipment,
+  muscle,
+  onEquipment,
+  onMuscle,
+  bleed = "-mx-5 px-5",
+}: {
+  exercises: Pick<ExerciseChoice, "equipment" | "custom_equipment" | "muscles">[];
+  equipment: string | null;
+  muscle: Muscle | null;
+  onEquipment: (key: string | null) => void;
+  onMuscle: (m: Muscle | null) => void;
+  /** Negative margin plus padding so the rows scroll to the container's edges. */
+  bleed?: string;
+}) {
+  const equipmentChips = equipmentFilters(exercises);
+  const muscleChips = muscleFilters(exercises);
+  const showEquipment = equipmentChips.length > 1 || !!equipment;
+  const showMuscles = muscleChips.length > 0;
+  if (!showEquipment && !showMuscles) return null;
+  // Room above and below so the chips' outlines aren't cut off; no scrollbar.
+  const row = `no-scrollbar ${bleed} flex shrink-0 items-center gap-2 overflow-x-auto py-0.5`;
+  return (
+    <div className="mt-3 shrink-0 space-y-2">
+      {showEquipment && (
+        <div className={row} role="group" aria-label="Filter by equipment">
+          <button
+            type="button"
+            onClick={() => (onEquipment(null), onMuscle(null))}
+            aria-pressed={!equipment && !muscle}
+            className={filterChip(!equipment && !muscle)}
+          >
+            All
+          </button>
+          {equipmentChips.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => onEquipment(equipment === c.key ? null : c.key)}
+              aria-pressed={equipment === c.key}
+              className={filterChip(equipment === c.key)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {showMuscles && (
+        <div className={row} role="group" aria-label="Filter by muscle">
+          {!showEquipment && (
+            <button type="button" onClick={() => onMuscle(null)} aria-pressed={!muscle} className={filterChip(!muscle)}>
+              All
+            </button>
+          )}
+          {muscleChips.map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => onMuscle(muscle === m ? null : m)}
+              aria-pressed={muscle === m}
+              className={filterChip(muscle === m)}
+            >
+              {MUSCLE_LABELS[m]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Search your exercises (smart matching: plurals, shorthand, equipment as a preference, and
+ * muscles: "chest", "abs"), filter by equipment and muscle, pick one, or create a new one with its equipment. Used by the Add
  * exercise and Superset dialogs; they decide what picking does.
  */
 export function ExercisePicker({
@@ -56,18 +178,19 @@ export function ExercisePicker({
   recentLimit?: number;
 }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Equipment | null>(null);
+  const [filter, setFilter] = useState<string | null>(null);
+  const [muscle, setMuscle] = useState<Muscle | null>(null);
   const [creating, setCreating] = useState<{ name: string; equipment: Equipment | null } | null>(null);
 
   const typed = normalizeExerciseName(query);
-  const browsingRecent = !!recentLimit && !typed;
+  const filtering = !!filter || !!muscle;
+  const browsingRecent = !!recentLimit && !typed && !filtering;
   const allMatches = exercises
-    .filter((e) => (!filter || e.equipment === filter) && exerciseMatches(searchText(e), typed))
+    .filter((e) => passesFilters(e, filter, muscle) && exerciseMatches(searchText(e), typed))
     // Best fit first; ties keep the given order (sort is stable).
     .sort((a, b) => (typed ? exerciseRank(searchText(b), typed) - exerciseRank(searchText(a), typed) : 0));
   const matches = browsingRecent ? allMatches.slice(0, recentLimit) : allMatches;
   const exact = matches.find((e) => sameExerciseName(searchText(e), typed) || sameExerciseName(e.name, typed));
-  const equipmentInList = [...new Set(exercises.map((e) => e.equipment).filter(isEquipment))];
   const startCreating = () => setCreating(splitEquipment(typed));
 
   if (creating) {
@@ -98,6 +221,7 @@ export function ExercisePicker({
           <span className="text-sm text-zinc-400">Equipment</span>
           <EquipmentChips defaultValue={creating.equipment} />
         </div>
+        <MuscleChips />
         <DescriptionField />
         <SubmitButton className="btn-primary h-12 w-full text-base" pendingText="Creating…">
           Create and add
@@ -130,40 +254,14 @@ export function ExercisePicker({
           }
         }}
       />
-      {/* Equipment filters for browsing your list. Hidden while typing (search covers it), so they
-          aren't mistaken for picking a new exercise's equipment. */}
-      {equipmentInList.length > 1 && !typed && !recentLimit && (
-        // Swipe sideways for more; no scrollbar, and room above and below so the chips' outlines
-        // aren't cut off.
-        <div className="no-scrollbar -mx-5 mt-3 flex shrink-0 items-center gap-2 overflow-x-auto px-5 py-0.5">
-          <button
-            type="button"
-            onClick={() => setFilter(null)}
-            aria-pressed={filter === null}
-            className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-95 ${
-              filter === null ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 bg-zinc-900 text-zinc-300"
-            }`}
-          >
-            All
-          </button>
-          {equipmentInList.map((eq) => (
-            <button
-              key={eq}
-              type="button"
-              onClick={() => setFilter(filter === eq ? null : eq)}
-              aria-pressed={filter === eq}
-              className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-95 ${
-                filter === eq ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 bg-zinc-900 text-zinc-300"
-              }`}
-            >
-              {EQUIPMENT_LABELS[eq]}
-            </button>
-          ))}
-        </div>
+      {/* Equipment and muscle filters for browsing your list. Hidden while typing (search covers
+          it, and they aren't mistaken for picking a new exercise's equipment), unless one is on. */}
+      {(!typed || filtering) && (
+        <ExerciseFilters exercises={exercises} equipment={filter} muscle={muscle} onEquipment={setFilter} onMuscle={setMuscle} />
       )}
       {matches.length > 0 && (
         <p className="mt-4 shrink-0 px-0.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
-          {typed || filter ? "Matching exercises" : browsingRecent ? "Recent" : listLabel}
+          {typed || filtering ? "Matching exercises" : browsingRecent ? "Recent" : listLabel}
         </p>
       )}
       <ul className="no-scrollbar -mx-2 mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -175,8 +273,13 @@ export function ExercisePicker({
               disabled={pending}
               className="flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left active:bg-zinc-800 hover:bg-zinc-900"
             >
-              <span className="min-w-0 truncate">{e.name}</span>
-              <EquipmentTag equipment={e.equipment} />
+              <span className="flex min-w-0 flex-col py-1.5">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 truncate">{e.name}</span>
+                  <EquipmentTag equipment={e.equipment} custom={e.custom_equipment} />
+                </span>
+                <MuscleText muscles={e.muscles} className="mt-0.5" />
+              </span>
               <span className="flex-1" />
               {pending && pendingId === e.id ? (
                 <span className="text-xs text-zinc-500">Adding…</span>
