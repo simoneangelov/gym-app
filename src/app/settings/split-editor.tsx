@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { DRAG_HANDLE_CLASS, useDragReorder } from "@/components/use-drag-reorder";
 import { addWorkoutType, reorderWorkoutTypes, updateWorkoutType } from "@/app/actions";
 import { ChevronDownIcon, GripIcon, PlusIcon } from "@/components/icons";
 import { Removable } from "@/components/removable";
@@ -95,7 +96,7 @@ function SplitRow({
   type: WorkoutType;
   index: number;
   dragging: boolean;
-  onGrab: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onGrab: (e: React.PointerEvent) => void;
 }) {
   return (
     <div
@@ -108,7 +109,8 @@ function SplitRow({
         type="button"
         aria-label={`Drag to reorder ${type.name}`}
         onPointerDown={onGrab}
-        className="grid h-14 w-9 shrink-0 cursor-grab touch-none place-items-center text-zinc-600 active:cursor-grabbing"
+        onContextMenu={(e) => e.preventDefault()}
+        className={`grid h-14 w-9 shrink-0 place-items-center text-zinc-600 active:text-accent ${DRAG_HANDLE_CLASS}`}
       >
         <GripIcon className="h-5 w-5" />
       </button>
@@ -139,55 +141,12 @@ function SplitRow({
  */
 export function SplitEditor({ types: initial, footer }: { types: WorkoutType[]; footer?: React.ReactNode }) {
   const [adding, setAdding] = useState(initial.length === 0);
-  // Local order while dragging; reset whenever the server sends a new list.
-  const [types, setTypes] = useState(initial);
-  const [seen, setSeen] = useState(initial);
-  if (initial !== seen) {
-    setSeen(initial);
-    setTypes(initial);
-  }
-  const total = types.reduce((n, t) => n + t.per_week, 0);
   const [, start] = useTransition();
-  const rowRefs = useRef<(HTMLLIElement | null)[]>([]);
-  const [dragging, setDragging] = useState<number | null>(null);
-  // The same, readable right away in the pointer handlers (state lags a render behind).
-  const dragRef = useRef<number | null>(null);
-  const typesRef = useRef(types);
-  useEffect(() => {
-    typesRef.current = types;
-  }, [types]);
-  const startDrag = (i: number | null) => {
-    dragRef.current = i;
-    setDragging(i);
-  };
-
-  // As the finger passes another row's middle, they swap.
-  const onDragMove = (e: React.PointerEvent) => {
-    const from = dragRef.current;
-    if (from === null) return;
-    let target = from;
-    rowRefs.current.forEach((el, i) => {
-      if (!el || i === from) return;
-      const r = el.getBoundingClientRect();
-      const mid = r.top + r.height / 2;
-      if (i < from && e.clientY < mid) target = Math.min(target, i);
-      if (i > from && e.clientY > mid) target = Math.max(target, i);
-    });
-    if (target !== from) {
-      const next = [...typesRef.current];
-      const [moved] = next.splice(from, 1);
-      next.splice(target, 0, moved);
-      typesRef.current = next;
-      setTypes(next);
-      startDrag(target);
-    }
-  };
-  const onDragEnd = () => {
-    if (dragRef.current === null) return;
-    startDrag(null);
-    const ids = typesRef.current.map((t) => t.id);
-    if (ids.join() !== initial.map((t) => t.id).join()) start(() => reorderWorkoutTypes(ids));
-  };
+  // Local order while dragging; reset whenever the server sends a new list.
+  const { items: types, dragging, grab, register } = useDragReorder(initial, (t: WorkoutType) => t.id, (next) =>
+    start(() => reorderWorkoutTypes(next.map((t) => t.id))),
+  );
+  const total = types.reduce((n, t) => n + t.per_week, 0);
 
   return (
     <div>
@@ -217,28 +176,15 @@ export function SplitEditor({ types: initial, footer }: { types: WorkoutType[]; 
       )}
 
       {(types.length > 0 || adding) && (
-        <ul
-          className="mt-2 divide-y divide-zinc-800/80"
-          onPointerMove={onDragMove}
-          onPointerUp={onDragEnd}
-          onPointerCancel={onDragEnd}
-        >
+        <ul className="mt-2 divide-y divide-zinc-800/80">
           {types.map((t, i) => (
-            <li
-              key={t.id}
-              ref={(el) => {
-                rowRefs.current[i] = el;
-              }}
-            >
+            <li key={t.id} ref={register(t.id)}>
               <Removable>
                 <SplitRow
                   type={t}
                   index={i}
-                  dragging={dragging === i}
-                  onGrab={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    startDrag(i);
-                  }}
+                  dragging={dragging === t.id}
+                  onGrab={grab(t.id)}
                 />
               </Removable>
             </li>
