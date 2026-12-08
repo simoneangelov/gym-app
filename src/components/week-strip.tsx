@@ -87,15 +87,10 @@ function DayCell({
                 : isRest
                   ? "bg-zinc-800 font-semibold text-zinc-400"
                 : isToday
-                  ? "bg-accent/15 font-bold text-accent"
+                  ? "font-bold text-zinc-100"
                 : isFuture
                   ? "text-zinc-600"
                   : "text-zinc-300"
-      } ${
-        // Today: a solid accent ring with a gap around whatever the day shows (done, planned,
-        // rest), plus a "Today" tag under it, so it stands out among the other marked days.
-        // Picked, the selection frame takes its place (the tag stays).
-        isToday && !picked ? "outline-2 outline-offset-2 outline-accent" : ""
       }`}
     >
       {parse(day).getDate()}
@@ -117,6 +112,8 @@ function DayCell({
           <MoonIcon className="h-2.5 w-2.5" strokeWidth={2.5} />
         </span>
       )}
+      {/* Today is marked by this tag alone (no ring or fill of its own), under whatever the
+          day shows. */}
       {isToday && (
         <span
           aria-hidden
