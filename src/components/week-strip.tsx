@@ -258,7 +258,7 @@ export function WeekStrip({
   );
 
   // Which column (0-6) of this week the picked day is in, to point the panel at it.
-  const pickedColumn = pickedDay ? week.indexOf(pickedDay) : -1;
+  const pickedColumn = pickedDay ? (week as (string | null)[]).indexOf(pickedDay) : -1;
 
   return (
     <>
