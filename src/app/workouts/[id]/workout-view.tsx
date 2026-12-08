@@ -323,21 +323,14 @@ export async function WorkoutView({
       </span>
     );
 
-  /** The ⠿ handle and ⋯ menu side by side in a card's header (the handle only with 2+ cards). */
-  const withHandle = (cardKey: string, label: string, menu: React.ReactNode) =>
-    reorderable ? (
-      <div className="flex items-center">
-        <DragHandle cardKey={cardKey} label={label} />
-        {menu}
-      </div>
-    ) : (
-      menu
-    );
+  /** A card's ⠿ drag handle, for its top left corner (only with 2+ cards). */
+  const handleFor = (cardKey: string, label: string) =>
+    reorderable ? <DragHandle cardKey={cardKey} label={label} /> : undefined;
 
   const menuFor = (exId: string) => {
     const block = blocks.get(exId)!;
     return (
-      canEdit && withHandle(exId, block.name,
+      canEdit && (
         <ExerciseMenu
           workoutId={workout.id}
           exerciseId={exId}
@@ -357,7 +350,7 @@ export async function WorkoutView({
               sameSuperset: !!supersetOf.get(id) && supersetOf.get(id) === supersetOf.get(exId),
             }))}
           library={exerciseChoices}
-        />,
+        />
       )
     );
   };
@@ -406,6 +399,7 @@ export async function WorkoutView({
           )
         }
         current={live ? current.has(exId) : undefined}
+        handle={handleFor(exId, block.name)}
         actions={menuFor(exId)}
       >
         {block.equipment === "cardio" ? (
@@ -494,8 +488,9 @@ export async function WorkoutView({
         key={run.group}
         className={cardClass(isCurrent ? "current" : run.ids.some(logged) ? "done" : "upcoming")}
         title={<span className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{label}</span>}
+        handle={handleFor(run.group, label)}
         actions={
-          canEdit && withHandle(run.group, label,
+          canEdit && (
             <SupersetMenu
               workoutId={workout.id}
               members={per.map((p) => ({
@@ -516,7 +511,7 @@ export async function WorkoutView({
                   sameSuperset: supersetOf.get(id) === run.group,
                 }))}
               library={exerciseChoices}
-            />,
+            />
           )
         }
         // This workout's notes on its exercises, each by its color.
