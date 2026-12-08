@@ -157,9 +157,12 @@ function PlanRow({
   onToggle,
   onPlan,
   movedTo = null,
+  scheduledOn = null,
 }: {
   /** Skipped this week because a shift pushed it into next week: the day it's on now. */
   movedTo?: string | null;
+  /** An "any day" workout scheduled on the calendar this week: that day. */
+  scheduledOn?: string | null;
   item: PlanItem;
   today: string;
   week: string[];
@@ -169,11 +172,13 @@ function PlanRow({
   onToggle: () => void;
   onPlan: (plannedOn: string | null | "reset") => void;
 }) {
-  const label = movedTo ? `Moved to ${weekdayOf(movedTo, true)}` : whenLabel(item, today);
+  // An "any day" one scheduled on the calendar reads as planned for that day.
+  const on = item.plannedOn ?? (item.skipped ? null : scheduledOn);
+  const label = movedTo ? `Moved to ${weekdayOf(movedTo, true)}` : whenLabel({ ...item, plannedOn: on }, today);
   const changed = item.skipped || item.plannedOn !== item.defaultOn;
   const live = !!item.liveOn;
-  const isToday = !item.doneOn && (live || item.plannedOn === today);
-  const missed = !item.doneOn && !live && !item.skipped && !!item.plannedOn && item.plannedOn < today;
+  const isToday = !item.doneOn && (live || on === today);
+  const missed = !item.doneOn && !live && !item.skipped && !!on && on < today;
 
   return (
     <li>
@@ -651,6 +656,24 @@ export function ThisWeek({
   // A rest day has nothing planned on it, not even the split's usual workout for that day.
   for (const day of restDays) delete planned[day];
   const sheetDay = pickedDay ?? today;
+  // "Any day" split workouts scheduled on the calendar this week show that day: each type's
+  // scheduled days (not done yet) go to its open any-day slots in order, and the list sorts by them.
+  const scheduledOn = new Map<string, string>();
+  if (plan) {
+    const week = weekDays(plan.weekStart);
+    const days = shownItems
+      .filter((i) => i.kind === "workout" && i.typeId && i.day >= week[0] && i.day <= week[6] && !scheduledDone(i, calendar))
+      .sort((a, b) => a.day.localeCompare(b.day));
+    for (const i of days) {
+      const slot = items.find(
+        (s) => s.typeId === i.typeId && !s.plannedOn && !s.doneOn && !s.skipped && !s.liveOn && !scheduledOn.has(`${s.typeId}:${s.slot}`),
+      );
+      if (slot) scheduledOn.set(`${slot.typeId}:${slot.slot}`, i.day);
+    }
+  }
+  const sortKey = (i: PlanItem) =>
+    i.doneOn ?? i.plannedOn ?? scheduledOn.get(`${i.typeId}:${i.slot}`) ?? (i.skipped ? "99999" : "9999");
+  const shownPlanItems = [...items].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   // A split workout a shift pushed past Saturday is scheduled early next week instead.
   const movedOn = (typeId: string) => {
     if (!plan) return null;
@@ -713,7 +736,7 @@ export function ThisWeek({
           {/* The week's plan in day order. */}
           {plan && (
             <ul className="mt-4 space-y-1.5">
-              {items.map((item) => {
+              {shownPlanItems.map((item) => {
                 const key = `${item.typeId}:${item.slot}`;
                 return (
                   <PlanRow
@@ -727,6 +750,7 @@ export function ThisWeek({
                     onToggle={() => setOpenKey(openKey === key ? null : key)}
                     onPlan={(plannedOn) => onPlan(item, plannedOn)}
                     movedTo={item.skipped && !item.doneOn ? movedOn(item.typeId) : null}
+                    scheduledOn={scheduledOn.get(key) ?? null}
                   />
                 );
               })}
