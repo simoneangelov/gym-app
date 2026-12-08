@@ -5,7 +5,7 @@ import { ChevronDownIcon } from "./icons";
 
 /**
  * An exercise card whose title collapses it: tap the name to fold the sets away, tap again to
- * open. `actions` (the ⋯ menu) sit on the right and stay in the header either way.
+ * open. `actions` (the ⋯ menu) sit on the right, a drag `handle` on the left, and stay in the header either way.
  */
 export function CollapsibleCard({
   title,
@@ -13,6 +13,7 @@ export function CollapsibleCard({
   collapsedSubtitle,
   current,
   actions,
+  handle,
   className = "",
   children,
 }: {
@@ -27,6 +28,8 @@ export function CollapsibleCard({
    */
   current?: boolean;
   actions?: React.ReactNode;
+  /** A drag handle, in the header's top left corner (before the title). */
+  handle?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -43,6 +46,7 @@ export function CollapsibleCard({
     <section className={className}>
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 items-start">
+          {handle}
           {/* The heading holds the toggle button (a heading can't go inside a button). */}
           <h2 className="min-w-0">
             <button

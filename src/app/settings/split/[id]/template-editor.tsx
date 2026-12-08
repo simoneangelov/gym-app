@@ -1,7 +1,8 @@
 "use client";
 
 import { PICKER_SHEET, PICKER_SHEET_BODY } from "@/components/sheet";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { DRAG_HANDLE_CLASS, useDragReorder } from "@/components/use-drag-reorder";
 import {
   addTemplateExercise,
   deleteWorkoutTypeAndReturn,
@@ -39,6 +40,8 @@ function toBlocks(items: TemplateItem[]) {
   }
   return blocks;
 }
+
+const blockKey = (block: TemplateItem[]) => block.map((b) => b.exerciseId).join("+");
 
 function Pill({ equipment }: { equipment: string | null }) {
   if (!isEquipment(equipment)) return null;
@@ -238,7 +241,7 @@ function ItemRow({
 
 /**
  * A split workout's template page: rename it or change its times per week, and set the
- * exercises it starts with. Drag the handle to reorder, ⋯ to edit, superset or remove.
+ * exercises it starts with. Drag the ⠿ handle (top left of a card) to reorder, ⋯ to edit, superset or remove.
  */
 export function TemplateEditor({
   type,
@@ -249,57 +252,14 @@ export function TemplateEditor({
   items: TemplateItem[];
   exercises: ExerciseChoice[];
 }) {
-  // Local order while dragging; reset whenever the server sends a new list.
-  const [items, setItems] = useState(initial);
-  const [seen, setSeen] = useState(initial);
-  if (initial !== seen) {
-    setSeen(initial);
-    setItems(initial);
-  }
-  const blocks = toBlocks(items);
+  // Drag a block (an exercise or a whole superset) by its handle; local order while dragging.
+  const initialBlocks = useMemo(() => toBlocks(initial), [initial]);
   const [, start] = useTransition();
-  const blockRefs = useRef<(HTMLLIElement | null)[]>([]);
-  const [dragging, setDragging] = useState<number | null>(null);
-  // The same, but readable right away in the pointer handlers (state lags a render behind).
-  const dragRef = useRef<number | null>(null);
-  const itemsRef = useRef(items);
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
-  const startDrag = (i: number | null) => {
-    dragRef.current = i;
-    setDragging(i);
-  };
+  const { items: blocks, dragging, grab, register } = useDragReorder(initialBlocks, blockKey, (next) =>
+    start(() => reorderTemplate(type.id, next.flat().map((i) => i.exerciseId))),
+  );
+  const items = blocks.flat();
   const [editingHeader, setEditingHeader] = useState(false);
-
-  // Drag a block by its handle: as the finger passes another block's middle, they swap.
-  const onDragMove = (e: React.PointerEvent) => {
-    const from = dragRef.current;
-    if (from === null) return;
-    const y = e.clientY;
-    let target = from;
-    blockRefs.current.forEach((el, i) => {
-      if (!el || i === from) return;
-      const r = el.getBoundingClientRect();
-      const mid = r.top + r.height / 2;
-      if (i < from && y < mid) target = Math.min(target, i);
-      if (i > from && y > mid) target = Math.max(target, i);
-    });
-    if (target !== from) {
-      const next = toBlocks(itemsRef.current);
-      const [moved] = next.splice(from, 1);
-      next.splice(target, 0, moved);
-      itemsRef.current = next.flat();
-      setItems(itemsRef.current);
-      startDrag(target);
-    }
-  };
-  const onDragEnd = () => {
-    if (dragRef.current === null) return;
-    startDrag(null);
-    const ids = itemsRef.current.map((i) => i.exerciseId);
-    if (ids.join() !== initial.map((i) => i.exerciseId).join()) start(() => reorderTemplate(type.id, ids));
-  };
 
   // Add exercise dialog.
   const addDialog = useRef<HTMLDialogElement>(null);
@@ -398,28 +358,24 @@ export function TemplateEditor({
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">Template</h2>
-        <ul className="space-y-2" onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}>
-          {blocks.map((block, bi) => {
+        <ul className="space-y-2">
+          {blocks.map((block) => {
             const isGroup = block.length > 1;
             return (
               <li
-                key={block.map((b) => b.exerciseId).join("+")}
-                ref={(el) => {
-                  blockRefs.current[bi] = el;
-                }}
-                className={`flex items-stretch gap-1 rounded-2xl border bg-zinc-900 py-2 pr-2 transition-shadow ${
-                  dragging === bi ? "border-accent shadow-lg shadow-black/30" : "border-zinc-800/80"
+                key={blockKey(block)}
+                ref={register(blockKey(block))}
+                className={`flex items-start gap-1 rounded-2xl border bg-zinc-900 py-2 pr-2 transition-shadow ${
+                  dragging === blockKey(block) ? "relative z-10 border-accent shadow-lg shadow-black/30" : "border-zinc-800/80"
                 }`}
               >
-                {/* Drag handle: touch-action none so dragging doesn't scroll the page. */}
+                {/* Drag handle, in the card's top left corner. */}
                 <button
                   type="button"
                   aria-label={`Drag to reorder ${block.map((b) => b.name).join(" + ")}`}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    startDrag(bi);
-                  }}
-                  className="grid w-9 shrink-0 cursor-grab touch-none place-items-center text-zinc-600 active:cursor-grabbing"
+                  onPointerDown={grab(blockKey(block))}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className={`grid h-11 w-9 shrink-0 place-items-center rounded-xl text-zinc-500 active:text-accent ${DRAG_HANDLE_CLASS}`}
                 >
                   <GripIcon className="h-5 w-5" />
                 </button>
