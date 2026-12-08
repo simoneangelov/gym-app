@@ -10,7 +10,7 @@ import {
   recentMonths,
   weekDays,
 } from "@/lib/format";
-import { ChevronDownIcon, MoonIcon, PlusIcon, XIcon } from "./icons";
+import { ChevronDownIcon, DumbbellIcon, MoonIcon, PlusIcon, XIcon } from "./icons";
 
 /** `ongoing`: started and not finished yet (shown as "in progress", not as done). */
 type Workout = { id: string; name: string; performed_on: string; ongoing?: boolean };
@@ -70,7 +70,8 @@ function DayCell({
   // "done" circle.
   const inProgress = !!workouts && workouts.every((w) => w.ongoing);
 
-  // Planned and not done yet: a dashed outline (today keeps its solid accent ring).
+  // Planned and not done yet: a solid accent ring with a small dumbbell badge (like the rest
+  // day's moon), so a workout to come reads at a glance.
   const isPlanned = !workouts && !!planned?.length;
   // A rest day (with nothing done that day): a muted fill and a small moon.
   const isRest = !!rest && !workouts;
@@ -82,7 +83,7 @@ function DayCell({
           : workouts
             ? "bg-accent font-semibold text-zinc-950"
             : isPlanned
-                ? "border-2 border-dashed border-zinc-500 font-semibold text-zinc-200"
+                ? "border-2 border-accent font-semibold text-accent"
                 : isRest
                   ? "bg-zinc-800 font-semibold text-zinc-400"
                 : isToday
@@ -93,10 +94,24 @@ function DayCell({
       } ${
         // Today: a solid accent ring with a gap around whatever the day shows (done, planned,
         // rest), plus a "Today" tag under it, so it stands out among the other marked days.
-        isToday ? "outline-2 outline-offset-2 outline-accent" : picked ? "ring-2 ring-zinc-500" : ""
+        // Picked, the selection frame takes its place (the tag stays).
+        isToday && !picked ? "outline-2 outline-offset-2 outline-accent" : ""
       }`}
     >
       {parse(day).getDate()}
+      {/* Picked: a rounded square frame around the day, in the text color, a different shape
+          from every day marker (all circles), so the picked day is unmistakable. */}
+      {picked && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -inset-x-[5px] -inset-y-[7px] rounded-xl border-2 border-zinc-100 shadow-[0_0_14px_-4px_var(--color-zinc-100)]"
+        />
+      )}
+      {isPlanned && (
+        <span className="absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-accent text-zinc-950 shadow-[0_0_0_2px_var(--color-zinc-900)]">
+          <DumbbellIcon className="h-2.5 w-2.5" strokeWidth={3} />
+        </span>
+      )}
       {isRest && (
         <span className="absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-zinc-700 bg-bg text-zinc-300">
           <MoonIcon className="h-2.5 w-2.5" strokeWidth={2.5} />
@@ -149,7 +164,7 @@ function DayCell({
 
 /**
  * This week, Sunday to Saturday. Tapping the month name (or its caret) opens the calendar
- * full screen, scrolling through the months (a year back to six months ahead, opening on this one), until Done. Days with a workout are filled in (and planned ones dashed);
+ * full screen, scrolling through the months (a year back to six months ahead, opening on this one), until Done. Days with a workout are filled in (planned ones ringed, with a dumbbell);
  * tapping one picks it (`onPickPlanned`), e.g. to show that day under the days, in the same card.
  */
 export function WeekStrip({
@@ -172,7 +187,7 @@ export function WeekStrip({
    */
   onAdd?: () => void;
   workouts: Workout[];
-  /** Split workouts planned per day (YYYY-MM-DD), marked with a dashed outline. */
+  /** Split workouts planned per day (YYYY-MM-DD), marked with an accent ring and a dumbbell. */
   planned?: Record<string, string[]>;
   /** The day picked (tapped), and what to do when one with a workout or a plan is tapped. */
   pickedDay?: string | null;
@@ -348,9 +363,25 @@ export function WeekStrip({
                 {details}
               </section>
             ) : (
-              <p className="py-3 text-center text-xs text-zinc-500">
-                Tap a day to see it{addButton ? ", then + to add to it" : ""}.
-              </p>
+              <div className="space-y-2 py-3 text-center text-xs text-zinc-500">
+                {/* What the day markers mean. */}
+                <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-zinc-400">
+                  <li className="flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-full bg-accent" /> Done
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="relative h-3 w-3 rounded-full border-2 border-accent" />
+                    <DumbbellIcon className="-ml-1 h-3 w-3 text-accent" strokeWidth={3} /> Scheduled
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <MoonIcon className="h-3 w-3 text-zinc-300" strokeWidth={2.5} /> Rest
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-full border-2 border-dashed border-accent" /> In progress
+                  </li>
+                </ul>
+                <p>Tap a day to see it{addButton ? ", then + to add to it" : ""}.</p>
+              </div>
             )}
           </div>
         </div>,

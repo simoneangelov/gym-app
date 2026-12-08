@@ -18,7 +18,7 @@ import { progressMessage } from "@/lib/this-week";
 import { daysBetween, findMissed } from "@/lib/shift";
 import Link from "next/link";
 import { DaySheet } from "./day-sheet";
-import { CheckIcon, ChevronDownIcon, MoonIcon, NoteIcon, TrashIcon, XIcon } from "./icons";
+import { CheckIcon, ChevronDownIcon, DumbbellIcon, MoonIcon, NoteIcon, TrashIcon, XIcon } from "./icons";
 import { WeekStrip } from "./week-strip";
 
 const noop = () => () => {};
@@ -413,6 +413,15 @@ function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void
  * day (each with See workout), and what's still planned for it (the split's, and ones
  * scheduled from the calendar, each with its note). The + on the calendar adds to it.
  */
+/** A workout still to do on the picked day: the calendar's planned marker in small. */
+function PlannedDot() {
+  return (
+    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-accent text-accent">
+      <DumbbellIcon className="h-3 w-3" strokeWidth={3} />
+    </span>
+  );
+}
+
 function PickedDay({
   day,
   today,
@@ -508,10 +517,10 @@ function PickedDay({
         {planned.map((i) => (
           <li key={`${i.typeId}:${i.slot}`} className="space-y-1.5">
             <p className="flex items-center gap-2 font-semibold">
-              <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-zinc-400" /> {i.name}
+              <PlannedDot /> {i.name}
             </p>
             {readOnly ? (
-              i.note && <p className="pl-[18px] text-sm text-zinc-400">{i.note}</p>
+              i.note && <p className="pl-7 text-sm text-zinc-400">{i.note}</p>
             ) : (
               <PlanNote item={i} weekStart={plan.weekStart} />
             )}
@@ -521,14 +530,14 @@ function PickedDay({
           <li key={i.id} className="space-y-1.5">
             <div className="flex min-h-9 items-center justify-between gap-3">
               <p className="flex min-w-0 items-center gap-2 font-semibold">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-dashed border-zinc-400" />
+                <PlannedDot />
                 <span className="truncate">{scheduledName(i, types)}</span>
                 <span className="shrink-0 text-xs font-normal text-zinc-500">Scheduled</span>
               </p>
               {!readOnly && <RemoveButton label={`Unschedule ${scheduledName(i, types)}`} onRemove={() => onRemove(i.id)} />}
             </div>
             {readOnly ? (
-              i.note && <p className="pl-[18px] text-sm text-zinc-400">{i.note}</p>
+              i.note && <p className="pl-7 text-sm text-zinc-400">{i.note}</p>
             ) : (
               <ScheduledNote key={i.id} item={i} />
             )}
