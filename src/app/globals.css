@@ -174,6 +174,34 @@
   --ss-4: #cfd5dc;
 }
 
+/* Batman: Gotham at night. Blue-black page, cool slate greys, bat-signal yellow accent with
+   black text on it. Decorations in components/batman-decor.tsx. */
+:root[data-theme="batman"] {
+  color-scheme: dark;
+  --color-bg: #07090f;
+  --color-accent: #f7c613;
+  /* zinc-950 is text on the accent: near-black on yellow. */
+  --color-zinc-950: #0a0b0e;
+  --color-zinc-900: #121722;
+  --color-zinc-800: #1f2633;
+  --color-zinc-700: #2e3747;
+  --color-zinc-600: #465163;
+  --color-zinc-500: #727d90;
+  --color-zinc-400: #a2abbb;
+  --color-zinc-300: #c9d0dc;
+  --color-zinc-200: #e0e5ec;
+  --color-zinc-100: #eef1f6;
+  --color-zinc-50: #f8f9fb;
+  /* Done for today: steel blue, so it doesn't look like the yellow buttons. */
+  --color-done: #7ea6e0;
+  --color-on-done: #07090f;
+  /* Superset colors: signal yellow, steel blue, Gotham-alley red, gunmetal silver. */
+  --ss-1: #f7c613;
+  --ss-2: #6f95dc;
+  --ss-3: #e2483d;
+  --ss-4: #a2abbb;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -367,6 +395,56 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
 }
 :root[data-theme="bmw"] .card {
   background-color: var(--color-zinc-900);
+}
+
+/* Batman extras (components/batman-decor.tsx): bat in the header, bat + car on the yellow
+   cards, Gotham skyline and bat-signal behind the page. */
+:root:not([data-theme="batman"]) .bat-only,
+:root:not([data-theme="batman"]) .gotham-sky,
+:root[data-theme="batman"] .not-batman {
+  display: none;
+}
+:root[data-theme="batman"] .card {
+  background-color: var(--color-zinc-900);
+}
+/* Tinted panels (This week…) go solid too, so the searchlight doesn't shine through them. */
+:root[data-theme="batman"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 8%, var(--color-zinc-900));
+}
+.gotham-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  overflow: hidden;
+  /* Night sky: a little lighter and bluer toward the city's glow at the bottom. */
+  background: linear-gradient(to bottom, #07090f 0%, #0b1019 50%, #1a2234 100%);
+}
+.gotham-beam {
+  position: absolute;
+  /* A rooftop right of center; the beam leans right, toward the signal in the clouds. */
+  left: 58%;
+  bottom: 8rem;
+  width: 10rem;
+  height: 15rem;
+  margin-left: -5rem;
+  transform-origin: 50% 100%;
+  transform: rotate(16deg);
+  animation: gotham-sweep 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes gotham-sweep {
+  from {
+    transform: rotate(10deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gotham-beam {
+    animation: none;
+  }
 }
 
 /* White Christmas extras (components/christmas-decor.tsx and snow.tsx): bigger ❄ flakes, a
