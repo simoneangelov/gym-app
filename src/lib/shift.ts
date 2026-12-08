@@ -114,18 +114,22 @@ export type ShiftPlan = {
   moves: { id: string; day: string }[];
   /** Split workouts pushed past the end of their week, scheduled on their new day instead. */
   inserts: { day: string; typeId: string; note: string | null }[];
+  /** The missed days (before today) that end up empty, marked as rest days. */
+  restDays: string[];
 };
 
 /**
  * What shifting by `days` changes, starting from the earliest missed day. A split workout
  * moves within its week; one pushed past Saturday comes off that week and is scheduled on its
  * new day instead (for a whole week, not even that: next week has it on its usual day anyway).
+ * The missed day (and any day after it before today that the shift empties) becomes a rest
+ * day, unless a workout was logged on it.
  */
 export function planShift(input: ShiftInput, days: number): ShiftPlan | null {
   const missed = findMissed(input);
   if (!missed || days < 1) return null;
   const from = missed.day;
-  const plan: ShiftPlan = { plan: [], moves: [], inserts: [] };
+  const plan: ShiftPlan = { plan: [], moves: [], inserts: [], restDays: [] };
   for (const w of openWorkouts(input, from)) {
     const day = addDays(w.day, days);
     if (w.kind === "scheduled") {
@@ -142,5 +146,9 @@ export function planShift(input: ShiftInput, days: number): ShiftPlan | null {
     .filter((i) => i.kind === "rest" && i.day >= from)
     .sort((a, b) => b.day.localeCompare(a.day));
   for (const r of rests) plan.moves.push({ id: r.id, day: addDays(r.day, days) });
+  // Rest marks go on after the moves, so they never meet a rest day that hasn't moved yet.
+  for (let day = from; day < input.today && day < addDays(from, days); day = addDays(day, 1)) {
+    if (!input.workouts.some((w) => w.performed_on === day)) plan.restDays.push(day);
+  }
   return plan;
 }

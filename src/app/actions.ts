@@ -1028,6 +1028,13 @@ export async function shiftSchedule(input: { today: string; days: number }): Pro
     );
     if (error) return { error: error.message };
   }
+  if (plan.restDays.length) {
+    // The missed day becomes a rest day (anything still scheduled on it has just moved off).
+    const { error } = await supabase
+      .from("calendar_items")
+      .insert(plan.restDays.map((day) => ({ user_id: userId, day, kind: "rest" })));
+    if (error) return { error: error.message };
+  }
   refresh();
 }
 

@@ -90,6 +90,8 @@ describe("planShift", () => {
       { typeId: "arms", weekStart: "2026-12-06", slot: 0, plannedOn: null, note: null },
     ]);
     expect(plan.inserts).toEqual([{ day: "2026-12-13", typeId: "arms", note: null }]);
+    // Yesterday, the missed day, becomes a rest day.
+    expect(plan.restDays).toEqual(["2026-12-07"]);
     // Scheduled workouts and rest days move; the day's note stays.
     expect(plan.moves).toEqual([
       { id: "hike", day: "2026-12-10" },
@@ -108,6 +110,7 @@ describe("planShift", () => {
     ]);
     expect(plan.inserts).toEqual([]);
     expect(plan.moves).toEqual([{ id: "hike", day: "2026-12-16" }]);
+    expect(plan.restDays).toEqual(["2026-12-07"]);
   });
 
   it("keeps a note with its workout and leaves done ones alone", () => {
@@ -120,6 +123,13 @@ describe("planShift", () => {
     )!;
     expect(plan.plan.find((p) => p.typeId === "pull")).toMatchObject({ plannedOn: "2026-12-10", note: "Go heavy" });
     expect(plan.plan.some((p) => p.typeId === "legs")).toBe(false);
+  });
+
+  it("marks every emptied day before today as rest, except ones with a workout logged", () => {
+    // Thursday: Push (Mon) and Pull (Wed) missed; a hike was logged on Tuesday.
+    const thursday = input({ today: "2026-12-10", workouts: [{ performed_on: "2026-12-08", name: "Hike" }] });
+    expect(planShift(thursday, 3)!.restDays).toEqual(["2026-12-07", "2026-12-09"]);
+    expect(planShift(thursday, 1)!.restDays).toEqual(["2026-12-07"]);
   });
 
   it("does nothing when nothing was missed", () => {
