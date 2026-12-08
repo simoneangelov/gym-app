@@ -7,7 +7,7 @@
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient, getWeightUnit, requireUser } from "@/lib/supabase/server";
+import { createClient, getWeightUnit, requireUser, toCalendarItem } from "@/lib/supabase/server";
 import { createAdminClient, hasAdminKey } from "@/lib/supabase/admin";
 import {
   buildSetRows,
@@ -27,6 +27,9 @@ import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
 import { distanceUnitFor, parseDuration, toMeters, type DistanceUnit } from "@/lib/cardio";
 import { cleanDays } from "@/lib/schedule";
+import { addDays, daysBetween, planShift } from "@/lib/shift";
+import { localISODate } from "@/lib/format";
+import { isOngoing } from "@/lib/live";
 import { VISITOR_COOKIE } from "@/lib/visitor";
 import { CELEBRATE_COOKIE } from "@/lib/celebrate";
 
@@ -949,6 +952,82 @@ export async function removeCalendarItem(id: string): Promise<FormState> {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("calendar_items").delete().eq("id", id);
   if (error) return { error: error.message };
+  refresh();
+}
+
+/**
+ * Catches up after a missed workout (Log → This week): the earliest one missed this week lands
+ * `days` later (on today, or a week on) and every workout still to do after it moves by the
+ * same amount, rest days too. See planShift. `today` is the phone's own date.
+ */
+export async function shiftSchedule(input: { today: string; days: number }): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const { today, days } = input;
+  // The phone's date can differ from the server's by a day either way (time zones).
+  if (!isDay(today) || Math.abs(daysBetween(localISODate(new Date()), today)) > 1) return { error: "Check your phone's date." };
+  if (!Number.isInteger(days) || days < 1 || days > 7) return { error: "Pick a day or a week." };
+
+  const since = addDays(today, -14);
+  const [types, changes, workouts, items] = await Promise.all([
+    supabase.from("workout_types").select("*"),
+    supabase.from("week_plan").select("*").gte("week_start", since),
+    supabase
+      .from("workouts")
+      .select("name, performed_on, created_at, finished_at, workout_type_id")
+      .gte("performed_on", since),
+    supabase.from("calendar_items").select("*").gte("day", since).order("created_at"),
+  ]);
+  const error = types.error ?? changes.error ?? workouts.error ?? items.error;
+  if (error) return { error: error.message };
+  const logged = workouts.data ?? [];
+  const split = logged.filter((w) => w.workout_type_id);
+  const plan = planShift(
+    {
+      types: (types.data ?? []).map((t) => ({ id: t.id, name: t.name, per_week: t.per_week, days: t.days ?? [] })),
+      changes: (changes.data ?? []).map((r) => ({
+        typeId: r.workout_type_id,
+        weekStart: r.week_start,
+        slot: r.slot,
+        plannedOn: r.planned_on ?? null,
+        note: r.note ?? null,
+      })),
+      done: split.filter((w) => !isOngoing(w)).map((w) => ({ typeId: w.workout_type_id, date: w.performed_on })),
+      live: split.filter((w) => isOngoing(w)).map((w) => ({ typeId: w.workout_type_id, date: w.performed_on })),
+      items: (items.data ?? []).map(toCalendarItem),
+      workouts: logged,
+      today,
+    },
+    days,
+  );
+  if (!plan) return { error: "Nothing to move: no missed workout this week." };
+
+  // Split workouts first (one upsert), then calendar moves one by one, in order (rest days
+  // latest first, so two never share a day), then ones pushed into next week.
+  if (plan.plan.length) {
+    const { error } = await supabase.from("week_plan").upsert(
+      plan.plan.map((p) => ({
+        user_id: userId,
+        workout_type_id: p.typeId,
+        week_start: p.weekStart,
+        slot: p.slot,
+        planned_on: p.plannedOn,
+        note: p.note,
+      })),
+      { onConflict: "user_id,workout_type_id,week_start,slot" },
+    );
+    if (error) return { error: error.message };
+  }
+  for (const m of plan.moves) {
+    const { error } = await supabase.from("calendar_items").update({ day: m.day }).eq("id", m.id);
+    if (error) return { error: error.message };
+  }
+  if (plan.inserts.length) {
+    const { error } = await supabase.from("calendar_items").insert(
+      plan.inserts.map((i) => ({ user_id: userId, day: i.day, kind: "workout", workout_type_id: i.typeId, note: i.note })),
+    );
+    if (error) return { error: error.message };
+  }
   refresh();
 }
 
