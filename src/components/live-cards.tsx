@@ -6,6 +6,7 @@ import { LiveBadge } from "./live-badge";
 import { SubmitButton } from "./submit-button";
 import { LiveTimer } from "./live-timer";
 import { Monogram } from "./monogram";
+import { CardBat } from "./batman-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
@@ -83,6 +84,7 @@ export function LiveHero({
       <CandyStripe />
       <LiveryStripes />
       <CardCar />
+      <CardBat />
       {/* Barbie theme: a big faint monogram sticker on the banner. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={110} sparkle={false} />
