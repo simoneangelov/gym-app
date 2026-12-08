@@ -69,7 +69,7 @@ export default async function HistoryPage() {
   const distanceUnit = distanceUnitFor(unit);
   // Finished split workouts of the last week or so, for this week's progress under the calendar.
   const doneThisWeek = (calendarData ?? [])
-    .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(8))
+    .filter((w) => w.workout_type_id && !isOngoing(w) && w.performed_on >= daysAgoISO(9))
     .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
 
   const workouts = data ?? [];
