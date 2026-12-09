@@ -11,6 +11,7 @@ import {
   weekDays,
 } from "@/lib/format";
 import { ChevronDownIcon, DumbbellIcon, MoonIcon, PlusIcon, XIcon } from "./icons";
+import { DRAGGABLE_DAY_CLASS, useDragToDay } from "./use-drag-to-day";
 
 /** `ongoing`: started and not finished yet (shown as "in progress", not as done). */
 type Workout = { id: string; name: string; performed_on: string; ongoing?: boolean };
@@ -43,7 +44,13 @@ function DayCell({
   rest,
   noted,
   pickAny,
+  onPress,
+  dragState = null,
 }: {
+  /** Pressing it can pick up what's on the day, to drag to another day (see useDragToDay). */
+  onPress?: (e: React.PointerEvent) => void;
+  /** While dragging: this is the day being dragged from, or the one it would drop on. */
+  dragState?: "from" | "over" | null;
   /** Marked as a rest day: a muted fill with a small moon. */
   rest?: boolean;
   /** Has a note on it: a small dot under the date. */
@@ -94,6 +101,13 @@ function DayCell({
       }`}
     >
       {parse(day).getDate()}
+      {/* Where a drag would drop: a dashed accent frame, the day a bit bigger. */}
+      {dragState === "over" && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -inset-x-[5px] -inset-y-[7px] rounded-xl border-2 border-dashed border-accent bg-accent/15"
+        />
+      )}
       {/* Picked: a rounded square frame around the day, in the text color, a different shape
           from every day marker (all circles), so the picked day is unmistakable. */}
       {picked && (
@@ -137,7 +151,13 @@ function DayCell({
   }${inProgress ? ", in progress" : ""}${isPlanned ? `, planned: ${planned!.join(", ")}` : ""}${isRest ? ", rest day" : ""}${noted ? ", has a note" : ""}${isToday ? ", today" : ""}`;
 
   return (
-    <li className="flex justify-center">
+    <li
+      data-day={day}
+      onPointerDown={onPress}
+      className={`flex justify-center transition ${onPress ? DRAGGABLE_DAY_CLASS : ""} ${
+        dragState === "from" ? "opacity-40" : dragState === "over" ? "scale-110" : ""
+      }`}
+    >
       {(workouts || planned?.length || rest || noted || pickAny || (!!today && day < today)) && onPickPlanned ? (
         <button
           type="button"
@@ -173,7 +193,16 @@ export function WeekStrip({
   rest,
   noted,
   onAdd,
+  dragLabel,
+  onMoveDay,
 }: {
+  /**
+   * What a day has to drag to another day, named ("Push", "Rest day"), or null if nothing.
+   * Given with `onMoveDay`, days can be held and dragged (onto any day, even in the full-screen
+   * calendar); the drop is handed to `onMoveDay` to confirm.
+   */
+  dragLabel?: (day: string) => string | null;
+  onMoveDay?: (from: string, to: string) => void;
   /** Rest days (YYYY-MM-DD), shown muted with a small moon. */
   rest?: Set<string>;
   /** Days with a note, shown with a small dot. */
@@ -196,6 +225,7 @@ export function WeekStrip({
   const [expanded, setExpanded] = useState(false);
   const closeButton = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const { drag, press } = useDragToDay((from, to) => onMoveDay?.(from, to), scroller);
 
   // Full screen: the page behind doesn't scroll, Escape closes it, and focus starts on Close.
   useEffect(() => {
@@ -231,6 +261,11 @@ export function WeekStrip({
       rest={!!day && !!rest?.has(day)}
       noted={!!day && !!noted?.has(day)}
       pickAny={!!onAdd}
+      onPress={(() => {
+        const label = day && onMoveDay ? dragLabel?.(day) : null;
+        return day && label ? press(day, label) : undefined;
+      })()}
+      dragState={!drag || !day ? null : day === drag.from ? "from" : day === drag.over ? "over" : null}
     />
   );
 
@@ -377,13 +412,35 @@ export function WeekStrip({
                     <span className="h-3 w-3 rounded-full border-2 border-dashed border-accent" /> In progress
                   </li>
                 </ul>
-                <p>Tap a day to see it{addButton ? ", then + to add to it" : ""}.</p>
+                <p>
+                  Tap a day to see it{addButton ? ", then + to add to it" : ""}.
+                  {onMoveDay ? " Hold a day to drag it to another." : ""}
+                </p>
               </div>
             )}
           </div>
         </div>,
         document.body,
       )}
+
+      {/* What's being dragged, under the finger (a little above it, so the finger doesn't hide it). */}
+      {drag &&
+        createPortal(
+          <div
+            aria-hidden
+            // Kept on screen near the edges.
+            style={{ left: Math.min(Math.max(drag.x, 110), window.innerWidth - 110), top: drag.y - 44 }}
+            className="pointer-events-none fixed z-[60] max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-full truncate rounded-full bg-accent px-3 py-1.5 text-sm font-bold whitespace-nowrap text-zinc-950 shadow-[0_10px_30px_-8px_var(--color-accent)]"
+          >
+            {drag.label}
+            {drag.over && drag.over !== drag.from && (
+              <span className="ml-1.5 font-semibold opacity-70">
+                → {parse(drag.over).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
+              </span>
+            )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
