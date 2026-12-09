@@ -26,6 +26,8 @@ export function AddSetButton({
   tone = "text-accent",
   ghostBadge,
   outlined = false,
+  dumbbells = false,
+  hintHands,
 }: {
   workoutId: string;
   unit: WeightUnit;
@@ -46,19 +48,28 @@ export function AddSetButton({
   ghostBadge?: string;
   /** A full-width dashed accent box with a solid + (the main "log a set" action on a card). */
   outlined?: boolean;
+  /** Dumbbells: a weight per dumbbell. */
+  dumbbells?: boolean;
+  /** Each dumbbell of the previous dumbbell set, in the user's unit. */
+  hintHands?: number[];
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
   const [adding, showAdding] = useOptimistic(false);
-  const canRepeat = hintWeight !== undefined && hintReps !== undefined;
+  // Dumbbells repeat only a set that recorded each dumbbell; an older one opens the boxes.
+  const canRepeat = hintWeight !== undefined && hintReps !== undefined && (!dumbbells || !!hintHands);
 
   const repeat = () => {
     const fd = new FormData();
     fd.set("workout_id", workoutId);
     fd.set("exercise", exercise);
     fd.set("exercise_id", exerciseId);
-    fd.set("weight", String(hintWeight));
+    if (dumbbells && hintHands) {
+      fd.set("dumbbells", "1");
+      fd.set("weight", String(hintHands[0]));
+      fd.set("weight2", hintHands[1] === undefined ? "" : String(hintHands[1]));
+    } else fd.set("weight", String(hintWeight));
     fd.set("reps", String(hintReps));
     start(async () => {
       showAdding(true);
@@ -80,7 +91,9 @@ export function AddSetButton({
           </span>
         )}
         <span className="flex-1 text-base">
-          <span className="font-bold">{formatWeight(hintWeight ?? 0)}</span>
+          <span className="font-bold">
+            {dumbbells && hintHands ? hintHands.map(formatWeight).join(" + ") : formatWeight(hintWeight ?? 0)}
+          </span>
           <span className="text-zinc-500"> {unit}</span>
           <span className="px-1.5 text-zinc-600">×</span>
           <span className="font-bold">{hintReps}</span>
@@ -101,6 +114,8 @@ export function AddSetButton({
         hintWeight={hintWeight}
         error={error}
         ghostBadge={ghostBadge}
+        dumbbells={dumbbells}
+        hintHands={hintHands}
       />
     );
   }

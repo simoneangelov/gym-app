@@ -260,3 +260,61 @@ export function splitEquipment(typed: string): { name: string; equipment: Equipm
   }
   return { name, equipment: null };
 }
+
+// ---------- Equipment per workout ----------
+
+/**
+ * Can a card's equipment be switched? Every exercise but cardio, which is logged as runs and
+ * rides rather than weight × reps (and can't become a lift either).
+ */
+export function canSwitchEquipment(equipment: string | null | undefined) {
+  return equipment !== "cardio";
+}
+
+/** The equipment a card can switch to: the built-in ones but cardio. */
+export const SWITCHABLE_EQUIPMENT = EQUIPMENT_TYPES.filter((e) => e !== "cardio");
+
+/** Same equipment (your own ones compared by name, ignoring case)? */
+export function sameEquipment(
+  a: { equipment: string | null; custom: string | null },
+  b: { equipment: string | null; custom: string | null },
+) {
+  return equipmentKey(a.equipment, a.custom) === equipmentKey(b.equipment, b.custom);
+}
+
+// ---------- Dumbbells ----------
+
+/**
+ * A dumbbell set's two weight boxes, one per dumbbell. Both filled: two dumbbells, and the
+ * set's weight is their total (2 × 45 counts like a 90 lb bar). One filled: a single
+ * dumbbell. `hands` is what was typed, in order, without empty boxes.
+ */
+export function parseDumbbells(first: string, second: string): { weight: number; hands: number[] } | { error: string } {
+  const hands = [first, second].map((v) => v.trim()).filter((v) => v !== "").map(Number);
+  if (!hands.length) return { error: "Type the dumbbell's weight." };
+  if (hands.some((w) => !Number.isFinite(w) || w < 0)) return { error: "Weight looks off." };
+  return { weight: hands.reduce((a, b) => a + b, 0), hands };
+}
+
+/**
+ * A dumbbell set's weight as shown: "45 + 45" for two dumbbells, "45" for one (the caller adds
+ * "1 DB"). Weights already in the shown unit.
+ */
+export function dumbbellLabel(hands: number[], format: (n: number) => string) {
+  return hands.map(format).join(" + ");
+}
+
+/** The hand weights of a set, if it's a dumbbell set that recorded them. */
+export function handWeights(value: unknown): number[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > 2) return null;
+  const hands = value.map(Number);
+  return hands.every((n) => Number.isFinite(n)) ? hands : null;
+}
+
+/**
+ * Total weight moved in a session: weight × reps over every set but warm-ups (a dumbbell set's
+ * weight is both dumbbells together).
+ */
+export function weightMoved(sets: { weight: number; reps: number; set_type?: string | null }[]) {
+  return sets.reduce((n, s) => (s.set_type === "warmup" ? n : n + Number(s.weight) * s.reps), 0);
+}

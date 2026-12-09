@@ -193,6 +193,7 @@ export function ExerciseMenu({
         customEquipment={customEquipment}
         muscles={muscles}
         description={description}
+        workoutId={workoutId}
       />
       <ExerciseNoteDialog
         open={noteOpen}

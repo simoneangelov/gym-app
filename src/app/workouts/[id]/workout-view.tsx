@@ -22,7 +22,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { createAnonClient, getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
-import { equipmentLabel, groupSupersets, setBadges, setRounds } from "@/lib/sets";
+import { equipmentLabel, groupSupersets, handWeights, sameEquipment, setBadges, setRounds, weightMoved } from "@/lib/sets";
+import { EquipmentSwitch } from "@/components/equipment-switch";
 import { isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import { distanceUnitFor } from "@/lib/cardio";
 import { workoutStats } from "@/lib/workout-summary";
@@ -43,8 +44,18 @@ type SetRow = {
   set_type?: string | null;
   reps: number;
   weight: number;
+  /** A dumbbell set's dumbbells (pounds), if it recorded them. */
+  hand_weights?: number[] | null;
   exercise_id: string;
   exercises: ExerciseFields | null;
+};
+
+/** The equipment an exercise was done with in one workout (its card). */
+type CardRow = {
+  workout_id: string;
+  exercise_id: string;
+  equipment?: string | null;
+  custom_equipment?: string | null;
 };
 
 type PrevRow = {
@@ -52,7 +63,18 @@ type PrevRow = {
   workout_id: string;
   reps: number;
   weight: number;
+  set_type?: string | null;
+  hand_weights?: number[] | null;
   workouts: { performed_on: string } | null;
+};
+
+/** One earlier session of an exercise, for "Last time". */
+type PrevSession = {
+  date: string;
+  sets: PrevRow[];
+  equipment: string | null;
+  custom: string | null;
+  note?: string;
 };
 
 /**
@@ -114,11 +136,12 @@ export async function WorkoutView({
       .returns<{ exercise_id: string }[]>(),
     supabase.from("superset_members").select("exercise_id, superset_id").eq("workout_id", id),
     // Exercises added to the workout by name, which may not have any sets yet.
+    // "*" so this works whether or not the cards record their equipment yet.
     supabase
       .from("workout_exercises")
-      .select("exercise_id, created_at, exercises(*)")
+      .select("*, exercises(*)")
       .eq("workout_id", id)
-      .returns<{ exercise_id: string; created_at: string; exercises: ExerciseFields | null }[]>(),
+      .returns<(CardRow & { created_at: string; exercises: ExerciseFields | null })[]>(),
     // Cardio entries (runs, rides…); none until the table exists.
     supabase
       .from("cardio_entries")
@@ -163,6 +186,10 @@ export async function WorkoutView({
     ...new Set([...(recentSets ?? []).map((r) => r.exercise_id), ...byId.keys()]),
   ].flatMap((id) => byId.get(id) ?? []);
 
+  // The equipment each exercise is done with in this workout (picked on its card), else the
+  // exercise's own (what it starts with).
+  const cardOf = new Map((added ?? []).filter((a) => a.equipment).map((a) => [a.exercise_id, a]));
+
   // One card per exercise, in the order each was added or first logged. Exercises added by
   // name start with no sets.
   const events = [
@@ -188,8 +215,10 @@ export async function WorkoutView({
   for (const e of events) {
     const b = blocks.get(e.exerciseId) ?? {
       name: e.ex?.name ?? "Exercise",
-      equipment: e.ex?.equipment ?? null,
-      customEquipment: e.ex?.custom_equipment ?? null,
+      equipment: cardOf.get(e.exerciseId)?.equipment ?? e.ex?.equipment ?? null,
+      customEquipment: cardOf.has(e.exerciseId)
+        ? (cardOf.get(e.exerciseId)?.custom_equipment ?? null)
+        : (e.ex?.custom_equipment ?? null),
       muscles: e.ex?.muscles ?? null,
       description: e.ex?.description ?? null,
       unit: isWeightUnit(e.ex?.unit) ? e.ex.unit : null,
@@ -204,20 +233,31 @@ export async function WorkoutView({
   /** The unit an exercise's weights are shown and typed in: its own, else the account's. */
   const unitOf = (exId: string): WeightUnit => blocks.get(exId)?.unit ?? unit;
 
-  // "Last time" for each exercise: the most recent earlier workout that had it.
-  const lastTime = new Map<string, { date: string; sets: PrevRow[]; note?: string }>();
+  // "Last time" for each exercise: the most recent earlier workout that had it, whatever it
+  // was done with, and (when that was different equipment) the last time with this one.
+  const lastTime = new Map<string, PrevSession>();
+  const lastSame = new Map<string, PrevSession>();
   if (blocks.size) {
-    // Earlier sets of these exercises, and the notes left on them, fetched together.
-    const [{ data: prev }, { data: prevNotes }] = await Promise.all([
+    // Earlier sets of these exercises, the equipment each workout used, and the notes left on
+    // them, fetched together.
+    const [{ data: prev }, { data: prevCards }, { data: prevNotes }] = await Promise.all([
       supabase
         .from("workout_sets")
-        .select("exercise_id, workout_id, reps, weight, workouts!inner(performed_on)")
+        // "*" so this keeps working whether or not hand_weights exists yet.
+        .select("*, workouts!inner(performed_on)")
         .in("exercise_id", [...blocks.keys()])
         .neq("workout_id", id)
         .lte("workouts.performed_on", workout.performed_on)
         .order("created_at", { ascending: false })
-        .limit(500)
+        .limit(800)
         .returns<PrevRow[]>(),
+      supabase
+        .from("workout_exercises")
+        .select("*")
+        .in("exercise_id", [...blocks.keys()])
+        .neq("workout_id", id)
+        .limit(2000)
+        .returns<CardRow[]>(),
       supabase
         .from("workout_exercise_notes")
         .select("workout_id, exercise_id, note")
@@ -225,22 +265,36 @@ export async function WorkoutView({
         .neq("workout_id", id)
         .returns<{ workout_id: string; exercise_id: string; note: string }[]>(),
     ]);
-    const latestWorkout = new Map<string, { wid: string; date: string }>();
+    const cardKey = (wid: string, exId: string) => `${wid}:${exId}`;
+    const prevCard = new Map((prevCards ?? []).map((c) => [cardKey(c.workout_id, c.exercise_id), c]));
+    // Each exercise's earlier sessions, newest first.
+    const sessions = new Map<string, Map<string, PrevSession>>();
     for (const p of prev ?? []) {
-      const date = p.workouts?.performed_on ?? "";
-      const cur = latestWorkout.get(p.exercise_id);
-      if (!cur || date > cur.date) latestWorkout.set(p.exercise_id, { wid: p.workout_id, date });
+      const byWorkout = sessions.get(p.exercise_id) ?? new Map<string, PrevSession>();
+      const card = prevCard.get(cardKey(p.workout_id, p.exercise_id));
+      const ex = byId.get(p.exercise_id);
+      const session = byWorkout.get(p.workout_id) ?? {
+        date: p.workouts?.performed_on ?? "",
+        sets: [],
+        equipment: card?.equipment ?? ex?.equipment ?? null,
+        custom: card ? (card.custom_equipment ?? null) : (ex?.custom_equipment ?? null),
+      };
+      session.sets.unshift(p);
+      byWorkout.set(p.workout_id, session);
+      sessions.set(p.exercise_id, byWorkout);
     }
-    for (const [exId, { wid, date }] of latestWorkout) {
-      lastTime.set(exId, {
-        date,
-        sets: (prev ?? []).filter((p) => p.exercise_id === exId && p.workout_id === wid).reverse(),
-      });
-    }
-    // The note you left on it last time, shown by "Last time" (not carried over).
-    for (const n of prevNotes ?? []) {
-      const last = lastTime.get(n.exercise_id);
-      if (last && latestWorkout.get(n.exercise_id)?.wid === n.workout_id) last.note = n.note;
+    for (const [exId, byWorkout] of sessions) {
+      const newestFirst = [...byWorkout.entries()].sort((a, b) => b[1].date.localeCompare(a[1].date));
+      const block = blocks.get(exId)!;
+      const now = { equipment: block.equipment, custom: block.customEquipment };
+      const [wid, last] = newestFirst[0];
+      // The note you left on it last time, shown by "Last time" (not carried over).
+      last.note = prevNotes?.find((n) => n.exercise_id === exId && n.workout_id === wid)?.note;
+      lastTime.set(exId, last);
+      if (!sameEquipment(last, now)) {
+        const same = newestFirst.find(([, s]) => sameEquipment(s, now))?.[1];
+        if (same) lastSame.set(exId, same);
+      }
     }
   }
 
@@ -340,12 +394,69 @@ export async function WorkoutView({
   // With 2+ cards, a live workout's cards can be dragged into a new order.
   const reorderable = canEdit && runs.length > 1;
 
-  const equipmentPill = (block: { equipment: string | null; customEquipment: string | null }) =>
-    equipmentLabel(block.equipment, block.customEquipment) && (
-      <span className="shrink-0 rounded-full bg-(--pill-bg) px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)">
-        {equipmentLabel(block.equipment, block.customEquipment)}
-      </span>
+  // The equipment pill: while logging, tap it to switch what you're using today (not cardio).
+  const equipmentPill = (exId: string) => {
+    const block = blocks.get(exId)!;
+    return (
+      <EquipmentSwitch
+        workoutId={workout.id}
+        exerciseId={exId}
+        exerciseName={block.name}
+        equipment={block.equipment}
+        custom={block.customEquipment}
+        editable={canEdit && block.equipment !== "cardio"}
+        className="shrink-0 rounded-full bg-(--pill-bg) px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)"
+      />
     );
+  };
+
+  /** A set's dumbbells in an exercise's unit, if it recorded them. */
+  const handsIn = (set: { hand_weights?: unknown }, exId: string) =>
+    handWeights(set.hand_weights)?.map((h) => toUnit(h, unitOf(exId))) ?? null;
+
+  /** "45+45×10, 45+45×8": a session's sets, compactly. */
+  const setsText = (exId: string, list: PrevRow[]) =>
+    list
+      .map((x) => {
+        const hands = handsIn(x, exId);
+        const w = hands && hands.length === 2 ? hands.map(formatWeight).join("+") : formatWeight(toUnit(x.weight, unitOf(exId)));
+        return `${w}×${x.reps}`;
+      })
+      .join(", ");
+
+  /** "1,800 lb moved", or nothing for bodyweight (only the added weight is logged) or none. */
+  const movedText = (exId: string, session: PrevSession) => {
+    if (session.equipment === "bodyweight") return null;
+    const moved = weightMoved(session.sets.map((x) => ({ ...x, weight: toUnit(x.weight, unitOf(exId)) })));
+    return moved > 0 ? `${Math.round(moved).toLocaleString("en-US")} ${unitOf(exId)} moved` : null;
+  };
+
+  /** "Last time" under an exercise's name: when, with what, the sets and the weight moved. */
+  const lastTimeFor = (exId: string) => {
+    const prev = lastTime.get(exId);
+    if (!prev || isVisitor) return null;
+    const same = lastSame.get(exId);
+    const line = (label: string, session: PrevSession, showGear = true) => {
+      const moved = movedText(exId, session);
+      const gear = showGear && equipmentLabel(session.equipment, session.custom);
+      return (
+        <span className="block">
+          {label} ({formatDate(session.date)}){gear && <> · {gear}</>}:{" "}
+          <span className="tabular-nums text-zinc-400">{setsText(exId, session.sets)}</span>
+          {moved && <span className="tabular-nums"> · {moved}</span>}
+        </span>
+      );
+    };
+    return (
+      <p className="mt-0.5 space-y-0.5 text-xs text-zinc-500">
+        {line("Last time", prev)}
+        {/* Last time's note on it, as a reminder. */}
+        {prev.note && <span className="block text-zinc-400 italic">“{prev.note}”</span>}
+        {/* Switched equipment: the last time with this one too. */}
+        {same && line(`Last with ${equipmentLabel(same.equipment, same.custom)}`, same, false)}
+      </p>
+    );
+  };
 
   /** A card's ⠿ drag handle, for its top left corner (only with 2+ cards). */
   const handleFor = (cardKey: string, label: string) =>
@@ -383,31 +494,39 @@ export async function WorkoutView({
     );
   };
 
-  // Faded hints for a new set: the last set here, or for a fresh exercise the last set from last time.
+  // Faded hints for a new set: the last set here, or for a fresh exercise the last set from
+  // last time (with this equipment, if you've used it before).
   const hintsFor = (exId: string) => {
     const block = blocks.get(exId)!;
-    const from = block.sets.at(-1) ?? lastTime.get(exId)?.sets.at(-1);
+    const earlier = lastSame.get(exId) ?? lastTime.get(exId);
+    const from = block.sets.at(-1) ?? earlier?.sets.at(-1);
+    const dumbbells = block.equipment === "dumbbell";
+    const round = (n: number) => Number(formatWeight(n));
+    let hintHands = from ? handsIn(from, exId)?.map(round) : undefined;
+    // Coming from other equipment to dumbbells: the same total, split across two dumbbells.
+    const fromOther = !block.sets.length && earlier && earlier.equipment !== "dumbbell";
+    if (dumbbells && from && !hintHands && fromOther) {
+      const half = round(toUnit(from.weight, unitOf(exId)) / 2);
+      hintHands = [half, half];
+    }
     return {
       hintReps: from?.reps,
-      hintWeight: from ? Number(formatWeight(toUnit(from.weight, unitOf(exId)))) : undefined,
+      hintWeight: from ? round(toUnit(from.weight, unitOf(exId))) : undefined,
+      dumbbells,
+      hintHands: dumbbells ? hintHands : undefined,
     };
   };
 
   const renderCard = (exId: string) => {
     const block = blocks.get(exId)!;
     const badges = setBadges(block.sets.map((x) => x.set_type));
-    const prev = lastTime.get(exId);
     return (
       <Removable key={exId}>
       <CollapsibleCard
         className={cardClass(stateOf(exId))}
-        title={
-          // Equipment pill first, then the name, on one row.
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {equipmentPill(block)}
-            <span className="min-w-0 text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>
-          </span>
-        }
+        // Equipment pill first (tap to switch it), then the name.
+        leading={equipmentPill(exId)}
+        title={<span className="min-w-0 text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>}
         subtitle={
           (block.description || noteOf.has(exId)) && (
             <>
@@ -443,16 +562,7 @@ export async function WorkoutView({
         ) : (
         <>
         {/* "Last time" helps while you log; visitors just see this workout. */}
-        {prev && !isVisitor && (
-          <p className="mt-0.5 text-xs text-zinc-500">
-            Last time ({formatDate(prev.date)}):{" "}
-            <span className="tabular-nums text-zinc-400">
-              {prev.sets.map((s) => `${formatWeight(toUnit(s.weight, unitOf(exId)))}×${s.reps}`).join(", ")}
-            </span>
-            {/* Last time's note on it, as a reminder. */}
-            {prev.note && <span className="block text-zinc-400 italic">“{prev.note}”</span>}
-          </p>
-        )}
+        {lastTimeFor(exId)}
         <ol className="mt-3 space-y-1">
           {block.sets.map((s, i) => (
             <Removable key={s.id}>
@@ -468,6 +578,7 @@ export async function WorkoutView({
               unit={unitOf(exId)}
               readOnly={!canEdit}
               bodyweight={block.equipment === "bodyweight"}
+              hands={handsIn(s, exId)}
             />
             </Removable>
           ))}
@@ -608,6 +719,7 @@ export async function WorkoutView({
                                 // The set number is the round; only drop sets keep their "D".
                                 tag={set.set_type === "drop" ? undefined : null}
                                 bodyweight={p.block.equipment === "bodyweight"}
+                                hands={handsIn(set, p.id)}
                                 note={
                                   <>
                                     {equipmentLabel(p.block.equipment, p.block.customEquipment) && (

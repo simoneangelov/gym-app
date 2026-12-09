@@ -5,21 +5,23 @@ import { localISODate } from "@/lib/format";
 import { isWeightUnit } from "@/lib/units";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getViewer, getWeightUnit } from "@/lib/supabase/server";
-import { ExerciseDetail, type CardioRow, type ExerciseInfo, type SetRow } from "./exercise-detail";
+import { ExerciseDetail, type CardioRow, type CardEquipment, type ExerciseInfo, type SetRow } from "./exercise-detail";
 
 // The signed-in user's own data, read per request.
 export const instant = false;
 
 /** One exercise's page in History → Exercises: stats, next-time suggestion, records, chart and history. */
-export default async function ExercisePage({ params }: PageProps<"/history/exercises/[id]">) {
+export default async function ExercisePage({ params, searchParams }: PageProps<"/history/exercises/[id]">) {
   if (!hasSupabaseEnv) return <SetupNotice />;
   const { id } = await params;
+  // ?equipment=barbell: only the workouts done with that equipment.
+  const { equipment: only } = await searchParams;
   await connection();
   const { supabase, isVisitor } = await getViewer();
   // Visitors only get the visitor home.
   if (isVisitor) redirect("/");
 
-  const [unit, { data: exercise }, { data: rows }, { data: bwRows }, { data: cardioRows }] = await Promise.all([
+  const [unit, { data: exercise }, { data: rows }, { data: bwRows }, { data: cardioRows }, { data: cards }] = await Promise.all([
     getWeightUnit(),
     supabase
       .from("exercises")
@@ -41,6 +43,8 @@ export default async function ExercisePage({ params }: PageProps<"/history/exerc
       .eq("exercise_id", id)
       .order("created_at")
       .returns<CardioRow[]>(),
+    // The equipment each workout did it with ("*" so this works before cards record it).
+    supabase.from("workout_exercises").select("*").eq("exercise_id", id).returns<CardEquipment[]>(),
   ]);
   if (!exercise) notFound();
 
@@ -50,6 +54,8 @@ export default async function ExercisePage({ params }: PageProps<"/history/exerc
       rows={rows ?? []}
       bwRows={bwRows ?? []}
       cardioRows={cardioRows ?? []}
+      cards={cards ?? []}
+      only={typeof only === "string" ? only : null}
       // Its own lb/kg if it has one (set from its ⋯ menu), else the account's.
       unit={isWeightUnit(exercise.unit) ? exercise.unit : unit}
       today={localISODate(new Date())}

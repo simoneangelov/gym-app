@@ -3,7 +3,7 @@ import { ChevronDownIcon, ChevronLeftIcon } from "@/components/icons";
 import { cardioSummary, distanceUnitFor, formatDistance, formatDuration, fromMeters, paceAndSpeed } from "@/lib/cardio";
 import { prWorkouts, recentChange, repRecords, sessionPoints, setsLine, weeklyRate } from "@/lib/exercise-stats";
 import { formatDate, formatWeight } from "@/lib/format";
-import { equipmentLabel } from "@/lib/sets";
+import { equipmentKey, equipmentLabel } from "@/lib/sets";
 import { musclesLabel } from "@/lib/muscles";
 import { analyzeTrend, bodyWeightOn, withBodyWeight, workingSets, type TrendSession } from "@/lib/trends";
 import { toUnit, type WeightUnit } from "@/lib/units";
@@ -17,6 +17,9 @@ export type SetRow = {
   set_type: string | null;
   workouts: { performed_on: string; name: string };
 };
+/** The equipment one workout did the exercise with. */
+export type CardEquipment = { workout_id: string; equipment?: string | null; custom_equipment?: string | null };
+
 export type CardioRow = {
   id: string;
   workout_id: string;
@@ -65,7 +68,7 @@ function Change({ change, unit, since }: { change: number; unit: string; since: 
   );
 }
 
-function HistoryRow({ href, date, pr, line }: { href: string; date: string; pr?: boolean; line: string }) {
+function HistoryRow({ href, date, pr, line, gear }: { href: string; date: string; pr?: boolean; line: string; gear?: string | null }) {
   return (
     <li>
       <Link
@@ -75,6 +78,7 @@ function HistoryRow({ href, date, pr, line }: { href: string; date: string; pr?:
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2 text-sm text-zinc-400">
             {formatDate(date)}
+            {gear && <span className="text-xs text-zinc-500">· {gear}</span>}
             {pr && (
               <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
                 PR
@@ -111,12 +115,18 @@ export function ExerciseDetail({
   rows,
   bwRows,
   cardioRows,
+  cards = [],
+  only = null,
   unit,
   today,
   isVisitor,
 }: {
   exercise: ExerciseInfo;
   rows: SetRow[];
+  /** The equipment each workout used (its card). */
+  cards?: CardEquipment[];
+  /** Only workouts with this equipment (an equipmentKey), or all. */
+  only?: string | null;
   bwRows: { measured_on: string; weight: number }[];
   cardioRows: CardioRow[];
   unit: WeightUnit;
@@ -127,7 +137,51 @@ export function ExerciseDetail({
 
   const equipment = exercise.equipment ?? null;
   const isCardio = equipment === "cardio";
-  const bodyweight = equipment === "bodyweight";
+
+  // The equipment of each workout (else the exercise's own), and the different ones used.
+  const cardOf = new Map(cards.filter((c) => c.equipment).map((c) => [c.workout_id, c]));
+  const gearOf = (workoutId: string) => {
+    const c = cardOf.get(workoutId);
+    return c ? { equipment: c.equipment ?? null, custom: c.custom_equipment ?? null } : { equipment, custom: exercise.custom_equipment ?? null };
+  };
+  const used = new Map<string, string>();
+  for (const r of rows) {
+    const g = gearOf(r.workout_id);
+    const key = equipmentKey(g.equipment, g.custom);
+    if (key && !used.has(key)) used.set(key, equipmentLabel(g.equipment, g.custom)!);
+  }
+  const mixed = used.size > 1;
+  const filter = only && used.has(only) ? only : null;
+  rows = filter ? rows.filter((r) => { const g = gearOf(r.workout_id); return equipmentKey(g.equipment, g.custom) === filter; }) : rows;
+  const bodyweight = filter ? filter === "bodyweight" : equipment === "bodyweight";
+  const gearLabel = (workoutId: string) => {
+    if (!mixed) return null;
+    const g = gearOf(workoutId);
+    return equipmentLabel(g.equipment, g.custom);
+  };
+
+  // Done with more than one: All, or one equipment at a time (charts, records, history).
+  const filters = mixed && (
+    <nav aria-label="Filter by equipment" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+      {[["", "All"] as const, ...used].map(([key, text]) => {
+        const on = (filter ?? "") === key;
+        return (
+          <Link
+            key={key || "all"}
+            href={key ? `?equipment=${encodeURIComponent(key)}` : "?"}
+            replace
+            scroll={false}
+            aria-current={on ? "page" : undefined}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-sm transition active:scale-95 ${
+              on ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            {text}
+          </Link>
+        );
+      })}
+    </nav>
+  );
 
   const header = (
     <>
@@ -203,6 +257,7 @@ export function ExerciseDetail({
     return (
       <div className="space-y-5">
         {header}
+        {filters}
         <p className="card p-6 text-center text-zinc-400">No sets logged yet.</p>
       </div>
     );
@@ -235,6 +290,7 @@ export function ExerciseDetail({
   return (
     <div className="space-y-5">
       {header}
+      {filters}
 
       {/* Where you are: the headline number, how it's moved lately, and the chart. */}
       <section className="card space-y-4 p-4">
@@ -355,6 +411,7 @@ export function ExerciseDetail({
               date={session.date}
               pr={prs.has(session.workoutId)}
               line={setsLine(session.sets, label)}
+              gear={gearLabel(session.workoutId)}
             />
           ))}
         </ul>

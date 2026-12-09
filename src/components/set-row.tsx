@@ -33,6 +33,11 @@ type Props = {
   note?: React.ReactNode;
   /** A bodyweight exercise: the weight is what's added, shown as "BW" or "BW + 10 lb". */
   bodyweight?: boolean;
+  /**
+   * A dumbbell set's dumbbells (one or two), in the user's unit; `weight` is their total.
+   * Shown as "45 + 45 lb" (or "45 lb · 1 DB"), and edited a box per dumbbell.
+   */
+  hands?: number[] | null;
 };
 
 /**
@@ -55,6 +60,7 @@ export function SetRow({
   tag,
   note,
   bodyweight = false,
+  hands = null,
 }: Props) {
   const type = isSetType(setType) ? setType : "normal";
   const typeName =
@@ -114,7 +120,6 @@ export function SetRow({
   // A drop set right after this one: about 20% lighter, same reps (from what's in the boxes now).
   const addDropSet = () => {
     const current = form.current ? new FormData(form.current) : null;
-    const w = Number(current?.get("weight") || weight);
     const r = Number(current?.get("reps") || reps);
     const fd = new FormData();
     fd.set("workout_id", workoutId);
@@ -122,11 +127,23 @@ export function SetRow({
     fd.set("exercise_id", exerciseId);
     fd.set("after_set_id", id);
     fd.set("set_type", "drop");
-    fd.set("weight", String(dropSetWeight(w, unit)));
+    let dropped: number;
+    if (hands) {
+      // Each dumbbell about 20% lighter.
+      const typed = [current?.get("weight"), current?.get("weight2")].map((v) => String(v ?? "").trim());
+      const each = hands.map((h, i) => dropSetWeight(Number(typed[i] || h), unit));
+      fd.set("dumbbells", "1");
+      fd.set("weight", String(each[0]));
+      fd.set("weight2", each[1] === undefined ? "" : String(each[1]));
+      dropped = each.reduce((a, b) => a + b, 0);
+    } else {
+      dropped = dropSetWeight(Number(current?.get("weight") || weight), unit);
+      fd.set("weight", String(dropped));
+    }
     fd.set("reps", String(r));
     setEditing(false);
     startDrop(async () => {
-      showPendingDrop({ weight: dropSetWeight(w, unit), reps: r });
+      showPendingDrop({ weight: dropped, reps: r });
       const result = await addSet(undefined, fd);
       if (result?.error) {
         setError(result.error);
@@ -202,13 +219,25 @@ export function SetRow({
         >
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="workout_id" value={workoutId} />
-          <WeightTimesReps
-            unit={unit}
-            weight={Number(formatWeight(weight))}
-            reps={reps}
-            labels={false}
-            focus={editing === "row" ? undefined : editing}
-          />
+          {hands ? (
+            <WeightTimesReps
+              unit={unit}
+              dumbbells
+              weight={Number(formatWeight(hands[0]))}
+              weight2={hands[1] === undefined ? undefined : Number(formatWeight(hands[1]))}
+              reps={reps}
+              labels={false}
+              focus={editing === "row" ? undefined : editing}
+            />
+          ) : (
+            <WeightTimesReps
+              unit={unit}
+              weight={Number(formatWeight(weight))}
+              reps={reps}
+              labels={false}
+              focus={editing === "row" ? undefined : editing}
+            />
+          )}
         </form>
         {error && <p className="text-sm text-amber-400">{error}</p>}
       </li>
@@ -228,6 +257,16 @@ export function SetRow({
                 <span className="font-bold">&nbsp;+ {formatWeight(weight)}</span>
                 <span className="text-(--set-muted,var(--color-zinc-500))">&nbsp;{unit}</span>
               </>
+            )}
+          </>
+        ) : hands ? (
+          <>
+            <span className="font-bold">{hands.map(formatWeight).join(" + ")}</span>
+            <span className="text-(--set-muted,var(--color-zinc-500))">&nbsp;{unit}</span>
+            {hands.length === 1 && (
+              <span className="ml-1.5 rounded-md bg-current/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-(--set-muted,var(--color-zinc-500))">
+                1 DB
+              </span>
             )}
           </>
         ) : (
@@ -265,7 +304,13 @@ export function SetRow({
             setEditing(field === "weight" || field === "reps" ? field : "row");
           }}
           className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left tabular-nums transition hover:bg-zinc-800/30 active:bg-zinc-800/50"
-          aria-label={`${typeName}: ${formatWeight(weight)} ${unit} for ${reps} reps. Tap to edit.`}
+          aria-label={`${typeName}: ${
+            hands
+              ? hands.length === 2
+                ? `two dumbbells, ${hands.map(formatWeight).join(" and ")} ${unit}`
+                : `one ${formatWeight(hands[0])} ${unit} dumbbell`
+              : `${formatWeight(weight)} ${unit}`
+          } for ${reps} reps. Tap to edit.`}
         >
           {mark}
           {summary}

@@ -35,7 +35,7 @@ export function MuscleText({ muscles, className = "" }: { muscles?: unknown; cla
 
 // Your own equipment, loaded once per page (and again after you add one).
 let customCache: Promise<string[]> | null = null;
-function loadCustomEquipment(fresh = false) {
+export function loadCustomEquipment(fresh = false) {
   if (!customCache || fresh) customCache = listCustomEquipment().catch(() => []);
   return customCache;
 }

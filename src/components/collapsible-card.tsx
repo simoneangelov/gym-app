@@ -14,6 +14,7 @@ export function CollapsibleCard({
   current,
   actions,
   handle,
+  leading,
   className = "",
   children,
 }: {
@@ -28,6 +29,8 @@ export function CollapsibleCard({
    */
   current?: boolean;
   actions?: React.ReactNode;
+  /** Before the title, outside its fold toggle (so it can be its own button), e.g. the equipment pill. */
+  leading?: React.ReactNode;
   /** A drag handle, in the header's top left corner (before the title). */
   handle?: React.ReactNode;
   className?: string;
@@ -47,6 +50,7 @@ export function CollapsibleCard({
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 items-start">
           {handle}
+          {leading && <div className="mt-[3px] mr-2 shrink-0">{leading}</div>}
           {/* The heading holds the toggle button (a heading can't go inside a button). */}
           <h2 className="min-w-0">
             <button

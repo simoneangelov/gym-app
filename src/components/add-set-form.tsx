@@ -19,6 +19,10 @@ type Props = {
   error?: string | null;
   /** The new set's number badge, for the row shown while it saves. */
   ghostBadge?: string;
+  /** Dumbbells: a weight box per dumbbell. */
+  dumbbells?: boolean;
+  /** Hints for each dumbbell's box (the previous dumbbell set's), in the user's unit. */
+  hintHands?: number[];
 };
 
 /**
@@ -36,13 +40,21 @@ export function AddSetForm({
   hintWeight,
   error: initialError = null,
   ghostBadge,
+  dumbbells = false,
+  hintHands,
 }: Props) {
   const [error, setError] = useState<string | null>(initialError);
   const [, start] = useTransition();
   const [saving, showSaving] = useOptimistic<{ weight: string; reps: string } | null>(null);
   const autoSave = useAutoSubmit((data) =>
     start(async () => {
-      showSaving({ weight: String(data.get("weight")), reps: String(data.get("reps")) });
+      showSaving({
+        weight: [data.get("weight"), data.get("weight2")]
+          .map((v) => String(v ?? "").trim())
+          .filter(Boolean)
+          .join(" + "),
+        reps: String(data.get("reps")),
+      });
       const result = await addSet(undefined, data);
       setError(result?.error ?? null);
     }),
@@ -67,7 +79,14 @@ export function AddSetForm({
         <input type="hidden" name="workout_id" value={workoutId} />
         <input type="hidden" name="exercise" value={exercise} />
         <input type="hidden" name="exercise_id" value={exerciseId} />
-        <WeightTimesReps unit={unit} hintWeight={hintWeight} hintReps={hintReps} autoFocus />
+        <WeightTimesReps
+          unit={unit}
+          hintWeight={dumbbells && hintHands ? hintHands[0] : hintWeight}
+          hintWeight2={dumbbells ? hintHands?.[1] : undefined}
+          hintReps={hintReps}
+          dumbbells={dumbbells}
+          autoFocus
+        />
         {/* Lets Return on the keyboard submit (and so save) the form. */}
         <button type="submit" hidden />
         {error && (
