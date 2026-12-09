@@ -387,7 +387,7 @@ export async function WorkoutView({
       state === "current"
         ? "border-accent bg-zinc-900 shadow-[0_14px_34px_-14px_var(--color-accent)]"
         : live && state === "done"
-          ? "border-zinc-800/60 bg-zinc-900/40 opacity-75"
+          ? "done-card border-zinc-800/60 bg-zinc-900/40 opacity-75"
           : "border-zinc-800/80 bg-zinc-900"
     }`;
 
