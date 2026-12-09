@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Lobster } from "next/font/google";
 import { GothamSky } from "@/components/batman-decor";
+import { ParisToile } from "@/components/paris-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, TabBar } from "@/components/nav";
 import { Charms } from "@/components/charms";
@@ -58,6 +59,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div aria-hidden className="bmw-carbon" />
         {/* Batman: Gotham at night behind everything. */}
         <GothamSky />
+        {/* Emily in Paris: a faint toile of Paris things behind everything. */}
+        <ParisToile />
         <MonogramPattern />
         <Charms />
       </body>
