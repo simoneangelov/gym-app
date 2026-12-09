@@ -425,7 +425,7 @@ export async function WorkoutView({
         equipment={block.equipment}
         custom={block.customEquipment}
         editable={canEdit && block.equipment !== "cardio"}
-        className="shrink-0 rounded-full bg-(--pill-bg) px-2.5 py-1 text-xs leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)"
+        className="shrink-0 rounded-full bg-(--pill-bg) px-2.5 py-1.5 text-[11px] leading-none font-bold uppercase tracking-[0.14em] text-(--pill-fg)"
       />
     );
   };
@@ -434,7 +434,7 @@ export async function WorkoutView({
   const handsIn = (set: { hand_weights?: unknown }, exId: string) =>
     handWeights(set.hand_weights)?.map((h) => toUnit(h, unitOf(exId))) ?? null;
 
-  /** "45+45×10, 45+45×8": a session's sets, compactly. */
+  /** "45+45×10 · 45+45×8": a session's sets, compactly. */
   const setsText = (exId: string, list: PrevRow[]) =>
     list
       .map((x) => {
@@ -442,7 +442,7 @@ export async function WorkoutView({
         const w = hands && hands.length === 2 ? hands.map(formatWeight).join("+") : formatWeight(toUnit(x.weight, unitOf(exId)));
         return `${w}×${x.reps}`;
       })
-      .join(", ");
+      .join(" · ");
 
   /** "1,800 lb moved", or nothing for bodyweight (only the added weight is logged) or none. */
   const movedText = (exId: string, session: PrevSession) => {
@@ -456,25 +456,35 @@ export async function WorkoutView({
     const prev = lastTime.get(exId);
     if (!prev || isVisitor) return null;
     const same = lastSame.get(exId);
-    const line = (label: string, session: PrevSession, showGear = true) => {
-      const moved = movedText(exId, session);
-      const gear = showGear && equipmentLabel(session.equipment, session.custom);
+    // One earlier session: a small heading (when, with what, the weight moved), then its sets.
+    const session = (label: string, x: PrevSession, showGear = true) => {
+      const moved = movedText(exId, x);
+      const gear = showGear && equipmentLabel(x.equipment, x.custom);
       return (
-        <span className="block">
-          {label} ({formatDate(session.date)}){gear && <> · {gear}</>}:{" "}
-          <span className="tabular-nums text-zinc-400">{setsText(exId, session.sets)}</span>
-          {moved && <span className="tabular-nums"> · {moved}</span>}
-        </span>
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">
+            {label} · {formatDate(x.date)}
+            {gear && <> · {gear}</>}
+          </p>
+          <p className="mt-0.5 text-sm tabular-nums text-zinc-300">
+            {setsText(exId, x.sets)}
+            {moved && <span className="text-xs text-zinc-500"> · {moved}</span>}
+          </p>
+        </div>
       );
     };
     return (
-      <p className="mt-0.5 space-y-0.5 text-xs text-zinc-500">
-        {line("Last time", prev)}
+      <div className="mt-3 space-y-2 rounded-xl bg-zinc-800/40 px-3 py-2.5">
+        {session("Last time", prev)}
         {/* Last time's note on it, as a reminder. */}
-        {prev.note && <span className="block text-zinc-400 italic">“{prev.note}”</span>}
+        {prev.note && <p className="text-xs text-zinc-400 italic">“{prev.note}”</p>}
         {/* Switched equipment: the last time with this one too. */}
-        {same && line(`Last with ${equipmentLabel(same.equipment, same.custom)}`, same, false)}
-      </p>
+        {same && (
+          <div className="border-t border-zinc-700/50 pt-2">
+            {session(`Last with ${equipmentLabel(same.equipment, same.custom)}`, same, false)}
+          </div>
+        )}
+      </div>
     );
   };
 
@@ -544,8 +554,8 @@ export async function WorkoutView({
       <Removable key={exId}>
       <CollapsibleCard
         className={cardClass(stateOf(exId))}
-        // Equipment pill first (tap to switch it), then the name.
-        leading={equipmentPill(exId)}
+        // The name, with the equipment (tap to switch it) on its own row under it.
+        below={equipmentPill(exId)}
         title={<span className="min-w-0 text-xl leading-tight font-black tracking-tight break-words">{block.name}</span>}
         subtitle={
           (block.description || noteOf.has(exId)) && (
