@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Lobster } from "next/font/google";
 import { GothamSky } from "@/components/batman-decor";
 import { ParisToile } from "@/components/paris-decor";
+import { DateNightBackdrop } from "@/components/date-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, TabBar } from "@/components/nav";
 import { Charms } from "@/components/charms";
@@ -61,6 +62,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <GothamSky />
         {/* Emily in Paris: a faint toile of Paris things behind everything. */}
         <ParisToile />
+        {/* Date Night: candlelit burgundy with faint hearts and petals behind everything. */}
+        <DateNightBackdrop />
         <MonogramPattern />
         <Charms />
       </body>

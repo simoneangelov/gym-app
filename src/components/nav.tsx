@@ -5,6 +5,7 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getHeaderIdentity, getProfile, getViewer } from "@/lib/supabase/server";
 import { HeaderBat } from "./batman-decor";
 import { CafeAwning, HeaderEiffel } from "./paris-decor";
+import { HeartGarland, HeaderHearts } from "./date-decor";
 import { MStripe } from "./bmw-decor";
 import { StringLights } from "./christmas-decor";
 import { Monogram } from "./monogram";
@@ -25,6 +26,8 @@ export function Nav() {
       <MStripe />
       {/* Emily in Paris: a café awning. */}
       <CafeAwning />
+      {/* Date Night: a garland of little hearts. */}
+      <HeartGarland />
     </header>
   );
 }
@@ -33,7 +36,7 @@ function Title({ text, emoji }: { text: string; emoji?: string | null }) {
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
       {emoji && (
-        <span aria-hidden className="not-barbie not-batman not-paris shrink-0 text-2xl leading-none">
+        <span aria-hidden className="not-barbie not-batman not-paris not-date shrink-0 text-2xl leading-none">
           {emoji}
         </span>
       )}
@@ -41,6 +44,8 @@ function Title({ text, emoji }: { text: string; emoji?: string | null }) {
       <HeaderBat />
       {/* Emily in Paris theme: the Eiffel Tower instead of the emoji. */}
       <HeaderEiffel />
+      {/* Date Night theme: two hearts instead of the emoji. */}
+      <HeaderHearts />
       {/* Barbie theme: a hot-pink script monogram of the name's first letter instead of the emoji. */}
       <span className="barbie-only">
         <Monogram letter={text.trim().charAt(0).toUpperCase() || "S"} size={30} />
