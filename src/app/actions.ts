@@ -15,9 +15,9 @@ import {
   isEquipment,
   isSetType,
   isUniqueViolation,
-  equipmentLabel,
   normalizeEquipmentName,
   normalizeExerciseName,
+  parseDumbbells,
   parseSetInput,
   type Equipment,
 } from "@/lib/sets";
@@ -320,32 +320,29 @@ function exerciseFieldsFrom(
   };
 }
 
-/** "Row (TRX)": a name with its equipment, for "you already have" messages. */
-function withEquipment(name: string, f: { equipment: Equipment; custom_equipment: string | null }) {
-  return `${name} (${equipmentLabel(f.equipment, f.custom_equipment)})`;
+/** For a name that's taken: the equipment isn't part of an exercise any more. */
+function alreadyHave(name: string) {
+  return `You already have ${name}. Pick its equipment each time you log it.`;
 }
 
 /**
- * The user's exercise with this name (case-insensitive) and the form's equipment (see
- * exerciseFieldsFrom), created with the form's muscles and description if it doesn't exist
- * yet. Without a form, an existing exercise of that name with any equipment counts.
+ * The user's exercise with this name (case-insensitive), created with the form's equipment,
+ * muscles and description (see exerciseFieldsFrom) if it doesn't exist yet. One exercise per
+ * name: the form's equipment is what it's done with this time (`card`), not a different
+ * exercise. Only cardio is kept apart: a cardio "Rowing" and a weighted one are two exercises.
  */
 async function findOrCreateExercise(
   supabase: Supabase,
   name: string,
   formData?: FormData,
-): Promise<{ id: string } | { error: string }> {
+): Promise<{ id: string; card: CardEquipment | null } | { error: string }> {
   const fields = formData ? exerciseFieldsFrom(formData) : null;
   if (fields && "error" in fields) return fields;
+  const card = fields ? { equipment: fields.equipment, custom_equipment: fields.custom_equipment } : null;
   let query = supabase.from("exercises").select("id").ilike("name", escapeLike(name));
-  if (fields) {
-    query = query.eq("equipment", fields.equipment);
-    query = fields.custom_equipment
-      ? query.ilike("custom_equipment", escapeLike(fields.custom_equipment))
-      : query.is("custom_equipment", null);
-  }
+  if (fields) query = fields.equipment === "cardio" ? query.eq("equipment", "cardio") : query.neq("equipment", "cardio");
   const { data: existing } = await query.limit(1).maybeSingle();
-  if (existing) return { id: existing.id };
+  if (existing) return { id: existing.id, card };
   const description = formData ? descriptionFrom(formData) : null;
   const { data: created, error } = await supabase
     .from("exercises")
@@ -353,7 +350,51 @@ async function findOrCreateExercise(
     .select("id")
     .single();
   if (error) return { error: error.message };
-  return { id: created.id };
+  return { id: created.id, card };
+}
+
+/** The equipment an exercise was done with in one workout (its card). */
+type CardEquipment = { equipment: Equipment; custom_equipment: string | null };
+
+/**
+ * Sets what an exercise is done with in one workout, and makes it what the exercise starts
+ * with next time. Leaving dumbbells, its sets there drop their per-dumbbell weights (the
+ * total stays). Cardio can't switch, either way.
+ */
+async function setCardEquipment(supabase: Supabase, workoutId: string, exerciseId: string, card: CardEquipment) {
+  const { data: exercise } = await supabase.from("exercises").select("equipment").eq("id", exerciseId).maybeSingle();
+  if (!exercise) return { message: "That exercise no longer exists." };
+  if ((exercise.equipment === "cardio") !== (card.equipment === "cardio")) return { message: "Cardio can't switch equipment." };
+  const [{ error }, { error: defaultError }, { error: setsError }] = await Promise.all([
+    supabase
+      .from("workout_exercises")
+      .upsert({ workout_id: workoutId, exercise_id: exerciseId, ...card }, { onConflict: "workout_id,exercise_id" }),
+    supabase.from("exercises").update(card).eq("id", exerciseId),
+    card.equipment === "dumbbell"
+      ? Promise.resolve({ error: null })
+      : supabase
+          .from("workout_sets")
+          .update({ hand_weights: null })
+          .eq("workout_id", workoutId)
+          .eq("exercise_id", exerciseId)
+          .not("hand_weights", "is", null),
+  ]);
+  return error ?? defaultError ?? setsError ?? null;
+}
+
+/**
+ * Switches the equipment of an exercise in one workout (its card's equipment pill), e.g.
+ * Squat from dumbbells to a barbell. Its sets stay; "Last time" and its history show which
+ * equipment each workout used.
+ */
+export async function switchEquipment(workoutId: string, exerciseId: string, equipment: string, custom: string | null): Promise<FormState> {
+  const { supabase } = await requireUser();
+  if (!isEquipment(equipment) || equipment === "cardio") return { error: "Choose the equipment." };
+  const customName = normalizeEquipmentName(custom ?? "") || null;
+  if (customName && equipment !== "other") return { error: "Choose the equipment." };
+  const error = await setCardEquipment(supabase, workoutId, exerciseId, { equipment, custom_equipment: customName });
+  if (error) return { error: error.message };
+  refresh();
 }
 
 /**
@@ -365,16 +406,22 @@ export async function addExerciseToWorkout(_: FormState, formData: FormData): Pr
   if (!userId) return { error: "You are signed out." };
   const workoutId = str(formData, "workout_id");
   let exerciseId = str(formData, "exercise_id");
+  // Typed by name: the equipment picked with it is what it's done with this time.
+  let card: CardEquipment | null = null;
   if (!exerciseId) {
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
     const found = await findOrCreateExercise(supabase, name, formData);
     if ("error" in found) return { error: found.error };
     exerciseId = found.id;
+    card = found.card;
   }
   const { error } = await supabase
     .from("workout_exercises")
-    .upsert({ workout_id: workoutId, exercise_id: exerciseId }, { onConflict: "workout_id,exercise_id", ignoreDuplicates: true });
+    .upsert(
+      { workout_id: workoutId, exercise_id: exerciseId, ...(card ?? {}) },
+      { onConflict: "workout_id,exercise_id", ignoreDuplicates: true },
+    );
   if (error) return { error: error.message };
   refresh();
   return undefined;
@@ -419,12 +466,14 @@ export async function swapExerciseInWorkout(_: FormState, formData: FormData): P
   const workoutId = str(formData, "workout_id");
   const oldId = str(formData, "exercise_id");
   let newId = str(formData, "other_exercise_id");
+  let card: CardEquipment | null = null;
   if (!newId) {
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
     const found = await findOrCreateExercise(supabase, name, formData);
     if ("error" in found) return { error: found.error };
     newId = found.id;
+    card = found.card;
   }
   if (newId === oldId) return { error: "Pick a different exercise." };
 
@@ -463,7 +512,7 @@ export async function swapExerciseInWorkout(_: FormState, formData: FormData): P
   if (clearError) return { error: clearError.message };
   const { error } = await supabase
     .from("workout_exercises")
-    .insert({ workout_id: workoutId, exercise_id: newId, ...(spot ? { created_at: spot } : {}) });
+    .insert({ workout_id: workoutId, exercise_id: newId, ...(card ?? {}), ...(spot ? { created_at: spot } : {}) });
   if (error) return { error: error.message };
   const supersetId = (superset.data as { superset_id: string } | null)?.superset_id;
   if (supersetId) {
@@ -505,11 +554,14 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
   const workoutId = str(formData, "workout_id");
   // Weight comes in the exercise's unit (its own lb/kg, or the account's).
   const unit = await exerciseUnit(supabase, str(formData, "exercise_id"));
+  // Dumbbells: one box per dumbbell; the set's weight is their total.
+  const dumbbells = formData.has("dumbbells") ? parseDumbbells(str(formData, "weight"), str(formData, "weight2")) : null;
+  if (dumbbells && "error" in dumbbells) return { error: dumbbells.error };
   const parsed = parseSetInput(
     {
       exercise: str(formData, "exercise"),
       reps: str(formData, "reps"),
-      weight: str(formData, "weight"),
+      weight: dumbbells ? String(dumbbells.weight) : str(formData, "weight"),
       count: str(formData, "count"),
     },
     { maxWeight: maxWeightFor(unit) },
@@ -557,6 +609,7 @@ export async function addSet(_: FormState, formData: FormData): Promise<FormStat
     ...r,
     ...(isSetType(setType) && setType !== "normal" ? { set_type: setType } : {}),
     ...(createdAt ? { created_at: createdAt } : {}),
+    ...(dumbbells ? { hand_weights: dumbbells.hands.map((w) => fromUnit(w, unit)) } : {}),
   }));
   const { error } = await supabase.from("workout_sets").insert(rows);
   if (error) return { error: error.message };
@@ -579,7 +632,10 @@ export async function updateSet(_: FormState, formData: FormData): Promise<FormS
   const ownUnit = (setRow?.exercises as { unit?: unknown } | null | undefined)?.unit;
   const unit: WeightUnit = isWeightUnit(ownUnit) ? ownUnit : accountUnit;
   const reps = Number(str(formData, "reps"));
-  const weightInput = Number(str(formData, "weight") || 0);
+  // Dumbbells: one box per dumbbell; the set's weight is their total.
+  const dumbbells = formData.has("dumbbells") ? parseDumbbells(str(formData, "weight"), str(formData, "weight2")) : null;
+  if (dumbbells && "error" in dumbbells) return { error: dumbbells.error };
+  const weightInput = dumbbells ? dumbbells.weight : Number(str(formData, "weight") || 0);
 
   if (!Number.isInteger(reps) || reps < 0 || reps > 1000) return { error: "Reps must be a whole number." };
   const weightError = checkWeight(weightInput, unit);
@@ -590,6 +646,7 @@ export async function updateSet(_: FormState, formData: FormData): Promise<FormS
     .update({
       reps,
       weight: fromUnit(weightInput, unit),
+      ...(dumbbells ? { hand_weights: dumbbells.hands.map((w) => fromUnit(w, unit)) } : {}),
       ...(isSetType(str(formData, "set_type")) ? { set_type: str(formData, "set_type") } : {}),
     })
     .eq("id", id)
@@ -646,17 +703,19 @@ export async function supersetWith(_: FormState, formData: FormData): Promise<Fo
   const workoutId = str(formData, "workout_id");
   const anchor = str(formData, "exercise_id");
   let other = str(formData, "other_exercise_id");
+  let card: CardEquipment | null = null;
   if (!other) {
     const name = normalizeExerciseName(str(formData, "exercise")).slice(0, 80);
     if (!name) return { error: "Type the exercise's name." };
     const found = await findOrCreateExercise(supabase, name, formData);
     if ("error" in found) return { error: found.error };
     other = found.id;
+    card = found.card;
   }
   if (other === anchor) return { error: "Pick a different exercise." };
   const { error: addError } = await supabase
     .from("workout_exercises")
-    .upsert({ workout_id: workoutId, exercise_id: other }, { onConflict: "workout_id,exercise_id", ignoreDuplicates: true });
+    .upsert({ workout_id: workoutId, exercise_id: other, ...(card ?? {}) }, { onConflict: "workout_id,exercise_id", ignoreDuplicates: true });
   if (addError) return { error: addError.message };
   const linkError = await linkExercises(supabase, workoutId, anchor, other);
   if (linkError) return { error: linkError.message };
@@ -1252,19 +1311,18 @@ export async function createExercise(_: unknown, formData: FormData): Promise<{ 
   if (!name) return { error: "Type the exercise's name." };
   const fields = exerciseFieldsFrom(formData);
   if ("error" in fields) return fields;
-  let query = supabase.from("exercises").select("id").ilike("name", escapeLike(name)).eq("equipment", fields.equipment);
-  query = fields.custom_equipment
-    ? query.ilike("custom_equipment", escapeLike(fields.custom_equipment))
-    : query.is("custom_equipment", null);
+  // One exercise per name (cardio apart): the equipment is picked each time you do it.
+  let query = supabase.from("exercises").select("id").ilike("name", escapeLike(name));
+  query = fields.equipment === "cardio" ? query.eq("equipment", "cardio") : query.neq("equipment", "cardio");
   const { data: existing } = await query.limit(1).maybeSingle();
-  if (existing) return { error: `You already have ${withEquipment(name, fields)}.` };
+  if (existing) return { error: alreadyHave(name) };
   const description = descriptionFrom(formData);
   const { data, error } = await supabase
     .from("exercises")
     .insert({ name, ...fields, ...(description ? { description } : {}) })
     .select("id")
     .single();
-  if (isUniqueViolation(error)) return { error: `You already have ${withEquipment(name, fields)}.` };
+  if (isUniqueViolation(error)) return { error: alreadyHave(name) };
   if (error) return { error: error.message };
   refresh();
   return { id: data.id };
@@ -1279,6 +1337,7 @@ export async function renameExercise(_: FormState, formData: FormData): Promise<
     ? exerciseFieldsFrom(formData)
     : {};
   if ("error" in fields) return { error: fields.error };
+  const id = str(formData, "id");
   const { error } = await supabase
     .from("exercises")
     .update({
@@ -1286,11 +1345,21 @@ export async function renameExercise(_: FormState, formData: FormData): Promise<
       ...fields,
       ...(formData.has("description") ? { description: descriptionFrom(formData) } : {}),
     })
-    .eq("id", str(formData, "id"));
+    .eq("id", id);
   if (isUniqueViolation(error)) {
-    return { error: `You already have "${name}" with that equipment. Pick another name or equipment, or delete one of them.` };
+    return { error: `You already have "${name}". Pick another name, or delete one of them.` };
   }
   if (error) return { error: error.message };
+  // Edited from a workout's card: its equipment there changes too (elsewhere it's only what
+  // the exercise starts with next time).
+  const workoutId = str(formData, "workout_id");
+  if (workoutId && "equipment" in fields && fields.equipment) {
+    const cardError = await setCardEquipment(supabase, workoutId, id, {
+      equipment: fields.equipment,
+      custom_equipment: fields.custom_equipment,
+    });
+    if (cardError) return { error: cardError.message };
+  }
   // The name shows on workouts, Exercises and Analytics, so refresh them all.
   refresh();
   return { message: "Renamed." };

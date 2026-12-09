@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  canSwitchEquipment,
+  dumbbellLabel,
+  handWeights,
+  parseDumbbells,
+  sameEquipment,
+  weightMoved,
   buildSetRows,
   escapeLike,
   exerciseMatches,
@@ -218,5 +224,35 @@ describe("setRounds", () => {
   });
   it("puts a leading drop set in its own round", () => {
     expect(setRounds([{ set_type: "drop" }]).length).toBe(1);
+  });
+});
+
+describe("dumbbells", () => {
+  it("adds up two dumbbells and keeps one alone", () => {
+    expect(parseDumbbells("45", "45")).toEqual({ weight: 90, hands: [45, 45] });
+    expect(parseDumbbells("45", "")).toEqual({ weight: 45, hands: [45] });
+    expect(parseDumbbells("", " 30 ")).toEqual({ weight: 30, hands: [30] });
+    expect(parseDumbbells("", "")).toEqual({ error: "Type the dumbbell's weight." });
+    expect(parseDumbbells("-5", "")).toEqual({ error: "Weight looks off." });
+  });
+  it("labels and reads hand weights", () => {
+    expect(dumbbellLabel([45, 45], String)).toBe("45 + 45");
+    expect(handWeights(["45.00", "40.00"])).toEqual([45, 40]);
+    expect(handWeights(null)).toBeNull();
+    expect(handWeights([])).toBeNull();
+  });
+  it("counts weight moved without warm-ups", () => {
+    expect(
+      weightMoved([
+        { weight: 45, reps: 10, set_type: "warmup" },
+        { weight: 90, reps: 10 },
+        { weight: 70, reps: 8, set_type: "drop" },
+      ]),
+    ).toBe(1460);
+  });
+  it("compares equipment", () => {
+    expect(sameEquipment({ equipment: "other", custom: "TRX" }, { equipment: "other", custom: "trx" })).toBe(true);
+    expect(sameEquipment({ equipment: "barbell", custom: null }, { equipment: "dumbbell", custom: null })).toBe(false);
+    expect(canSwitchEquipment("cardio")).toBe(false);
   });
 });

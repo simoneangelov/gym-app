@@ -21,6 +21,7 @@ export function EditExerciseDialog({
   customEquipment,
   muscles,
   description,
+  workoutId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -31,6 +32,8 @@ export function EditExerciseDialog({
   customEquipment: string | null;
   muscles: string[] | null;
   description: string | null;
+  /** Opened from a workout's card: the equipment picked here is that workout's too. */
+  workoutId?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +85,7 @@ export function EditExerciseDialog({
             </button>
           </div>
           <input type="hidden" name="id" value={id} />
+          {workoutId && <input type="hidden" name="workout_id" value={workoutId} />}
           <label className="block space-y-1">
             <span className="text-sm text-zinc-400">Name</span>
             <input
@@ -95,12 +99,15 @@ export function EditExerciseDialog({
             />
           </label>
           <div className="space-y-1.5">
-            <span className="text-sm text-zinc-400">Equipment</span>
+            <span className="text-sm text-zinc-400">{workoutId ? "Equipment today" : "Usual equipment"}</span>
             <EquipmentChips defaultValue={isEquipment(equipment) ? equipment : null} defaultCustom={customEquipment} />
           </div>
           <MuscleChips defaultValue={muscles} />
           <DescriptionField defaultValue={description} />
-          <p className="text-xs text-zinc-500">Changes this exercise everywhere you&apos;ve logged it.</p>
+          <p className="text-xs text-zinc-500">
+            The name, muscles and description change everywhere you&apos;ve logged it. Equipment can differ each
+            workout: tap the pill on its card.
+          </p>
           <button className="btn-primary h-12 w-full text-base" disabled={pending}>
             {pending ? "Saving…" : "Save"}
           </button>

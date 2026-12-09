@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { breakUpSuperset, removeExerciseFromWorkout } from "@/app/actions";
 import { EditExerciseDialog } from "./edit-exercise-button";
+import { EquipmentSheet } from "./equipment-switch";
+import { equipmentLabel } from "@/lib/sets";
 import { ExerciseNoteDialog } from "./exercise-note";
 import { UnitSwitchItem } from "./unit-switch-item";
 import type { WeightUnit } from "@/lib/units";
 import type { ExerciseChoice } from "./exercise-picker";
-import { ChartIcon, DotsIcon, NoteIcon, PencilIcon, PlusIcon, SwapIcon, TrashIcon, UnlinkIcon } from "./icons";
+import { ChartIcon, DotsIcon, DumbbellIcon, NoteIcon, PencilIcon, PlusIcon, SwapIcon, TrashIcon, UnlinkIcon } from "./icons";
 import { SwapExerciseDialog } from "./swap-exercise";
 import { supersetColor } from "./superset-colors";
 import { SupersetDialog } from "./superset-button";
@@ -51,6 +53,7 @@ export function SupersetMenu({
   const [noting, setNoting] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [swapping, setSwapping] = useState<number | null>(null);
+  const [gear, setGear] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const wrap = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -125,6 +128,14 @@ export function SupersetMenu({
                 <span aria-hidden className={`h-3 w-3 shrink-0 rounded-sm ${supersetColor(i).swatch}`} />
                 <span className="truncate">{m.name}</span>
               </p>
+              {/* What it's done with today (not cardio). */}
+              {m.equipment !== "cardio" && (
+                <button type="button" role="menuitem" className={item} onClick={pick(() => setGear(i))}>
+                  <DumbbellIcon className="h-[18px] w-[18px] text-zinc-400" />
+                  <span className="min-w-0 flex-1 truncate">Equipment</span>
+                  <span className="shrink-0 text-xs text-zinc-500">{equipmentLabel(m.equipment, m.customEquipment) ?? "None"}</span>
+                </button>
+              )}
               <button type="button" role="menuitem" className={item} onClick={pick(() => setNoting(i))}>
                 <NoteIcon className="h-[18px] w-[18px] text-zinc-400" />
                 {m.note ? "Edit note" : "Add note"}
@@ -171,6 +182,18 @@ export function SupersetMenu({
         inSuperset={false}
       />
       {members.map((m, i) => (
+        <EquipmentSheet
+          key={`gear-${m.id}`}
+          open={gear === i}
+          onClose={() => setGear(null)}
+          workoutId={workoutId}
+          exerciseId={m.id}
+          exerciseName={m.name}
+          equipment={m.equipment}
+          custom={m.customEquipment}
+        />
+      ))}
+      {members.map((m, i) => (
         <ExerciseNoteDialog
           key={`note-${m.id}`}
           open={noting === i}
@@ -203,6 +226,7 @@ export function SupersetMenu({
           customEquipment={m.customEquipment}
           muscles={m.muscles}
           description={m.description}
+          workoutId={workoutId}
         />
       ))}
       {/* Swapping keeps the new one in this superset, in the same spot. */}
