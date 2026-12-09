@@ -1,12 +1,12 @@
 "use client";
 
 import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
-import { planWorkout, removeCalendarItem, setPlanNote, setScheduledNote, shiftSchedule } from "@/app/actions";
+import { moveToDay, planWorkout, removeCalendarItem, setPlanNote, setScheduledNote, shiftSchedule } from "@/app/actions";
+import { moveCalendarItems, moveName, sameWeek, type MoveItem } from "@/lib/move-day";
 import { dayItems, scheduledDone, scheduledName, type CalendarItem } from "@/lib/calendar";
 import { localISODate, weekDays } from "@/lib/format";
 import {
   DAY_LETTERS,
-  cleanDays,
   weekPlan,
   weekdayOf,
   type DoneWorkout,
@@ -18,6 +18,7 @@ import { progressMessage } from "@/lib/this-week";
 import { daysBetween, findMissed } from "@/lib/shift";
 import Link from "next/link";
 import { DaySheet } from "./day-sheet";
+import { MoveSheet } from "./move-sheet";
 import { CheckIcon, ChevronDownIcon, DumbbellIcon, MoonIcon, NoteIcon, TrashIcon, XIcon } from "./icons";
 import { WeekStrip } from "./week-strip";
 
@@ -570,7 +571,7 @@ export function ThisWeek({
   types,
   changes,
   done,
-  calendar,
+  calendar: savedCalendar,
   readOnly = false,
   workoutBase = "/workouts/",
   workoutQuery = "",
@@ -604,6 +605,12 @@ export function ThisWeek({
   // while they save; the saved version replaces them when the server answers.
   const [shownItems, applyEdit] = useOptimistic(calendarItems, applyCalendarEdit);
   const [calendarError, setCalendarError] = useState<string | null>(null);
+  // Finished workouts dragged to another day show there right away, too.
+  const [calendar, moveWorkouts] = useOptimistic(savedCalendar, (list, m: { ids: string[]; to: string }) =>
+    list.map((w) => (m.ids.includes(w.id) ? { ...w, performed_on: m.to } : w)),
+  );
+  // A drag on the calendar waiting to be confirmed.
+  const [moving, setMoving] = useState<{ from: string; to: string } | null>(null);
   function editCalendar(edit: CalendarEdit, save: () => Promise<{ error?: string } | undefined | void>) {
     setCalendarError(null);
     start(async () => {
@@ -636,11 +643,12 @@ export function ThisWeek({
     for (const i of items) {
       if (!i.doneOn && !i.skipped && i.plannedOn && i.plannedOn >= today) (planned[i.plannedOn] ??= []).push(i.name);
     }
-    // Half a year ahead, for the full-screen calendar.
+    // Half a year ahead, for the full-screen calendar: the usual days, unless that week's
+    // workout was moved (dragged) or skipped.
     for (let w = 1; w <= 27; w++) {
       const [y, m, d] = plan.weekStart.split("-").map(Number);
-      const days = weekDays(localISODate(new Date(y, m - 1, d + 7 * w)));
-      for (const t of types) for (const day of cleanDays(t.days)) (planned[days[day]] ??= []).push(t.name);
+      const later = weekPlan(types, shownChanges, [], localISODate(new Date(y, m - 1, d + 7 * w)));
+      for (const i of later.items) if (i.plannedOn && !i.skipped) (planned[i.plannedOn] ??= []).push(i.name);
     }
   }
 
@@ -690,6 +698,64 @@ export function ThisWeek({
       ? findMissed({ types, changes: shownChanges, done, live: liveSplit, items: shownItems, workouts: calendar, today })
       : null;
   const sheetItems = sheetDay ? dayItems(shownItems, sheetDay) : null;
+
+  /**
+   * What's on a day that can be dragged to another: workouts finished that day (not one in
+   * progress), and, today or later, what's still planned (the split's and ones scheduled from
+   * the calendar); its rest day and note too.
+   */
+  function movables(day: string): MoveItem[] {
+    if (!today) return [];
+    const its = dayItems(shownItems, day);
+    const out: MoveItem[] = [];
+    for (const w of calendar) if (w.performed_on === day && !w.ongoing) out.push({ kind: "done", id: w.id, name: w.name });
+    if (day >= today) {
+      if (!its.rest && types.length) {
+        const week = weekPlan(types, shownChanges, done, day, liveSplit);
+        for (const i of week.items)
+          if (i.plannedOn === day && !i.doneOn && !i.skipped && !i.liveOn)
+            out.push({ kind: "split", typeId: i.typeId, weekStart: week.weekStart, slot: i.slot, note: i.note, name: i.name });
+      }
+      for (const i of its.workouts)
+        if (!scheduledDone(i, calendar)) out.push({ kind: "scheduled", id: i.id, name: scheduledName(i, types) });
+    }
+    if (its.rest) out.push({ kind: "rest", id: its.rest.id });
+    if (its.note) out.push({ kind: "note", id: its.note.id, text: its.note.note ?? "" });
+    // Not something still saving.
+    return out.filter((i) => !("id" in i && i.id.startsWith("pending-")));
+  }
+  const dragLabel = (day: string) => {
+    const list = movables(day);
+    const names = list.filter((i) => i.kind !== "note").map(moveName);
+    return list.length ? (names.length ? names.join(" + ") : "Note") : null;
+  };
+  const moveSheet =
+    moving && today
+      ? {
+          ...moving,
+          items: movables(moving.from),
+          toRest: restDays.has(moving.to),
+          toPlanned: planned[moving.to] ?? [],
+        }
+      : null;
+
+  /** Applies a confirmed drag: shown right away, saved in the background. */
+  function confirmMove(to: string, chosen: MoveItem[]) {
+    if (!today) return;
+    setMoving(null);
+    setPickedDay(to);
+    setCalendarError(null);
+    start(async () => {
+      applyEdit({ type: "move", to, items: chosen });
+      const ids = chosen.flatMap((i) => (i.kind === "done" ? [i.id] : []));
+      if (ids.length) moveWorkouts({ ids, to });
+      for (const i of chosen)
+        if (i.kind === "split")
+          applyChange({ typeId: i.typeId, weekStart: i.weekStart, slot: i.slot, note: i.note, plannedOn: sameWeek(i.weekStart, to) ? to : null });
+      const result = await moveToDay({ to, today, items: chosen });
+      if (result?.error) setCalendarError(result.error);
+    });
+  }
 
   function onPlan(item: PlanItem, plannedOn: string | null | "reset") {
     if (!plan) return;
@@ -780,7 +846,17 @@ export function ThisWeek({
           {calendarError}
         </p>
       )}
+      {!readOnly && today && (
+        <MoveSheet
+          move={moveSheet}
+          today={today}
+          onClose={() => setMoving(null)}
+          onConfirm={(chosen) => moving && confirmMove(moving.to, chosen)}
+        />
+      )}
       <WeekStrip
+        dragLabel={readOnly ? undefined : dragLabel}
+        onMoveDay={readOnly ? undefined : (from, to) => setMoving({ from, to })}
         workouts={calendar}
         planned={planned}
         rest={restDays}
@@ -830,11 +906,14 @@ export type CalendarEdit =
   | { type: "remove"; id: string }
   | { type: "rest"; day: string; on: boolean }
   | { type: "note"; day: string; text: string }
-  | { type: "schedule"; day: string; typeId: string | null; name: string | null; note: string | null };
+  | { type: "schedule"; day: string; typeId: string | null; name: string | null; note: string | null }
+  | { type: "move"; to: string; items: MoveItem[] };
 
 function applyCalendarEdit(list: CalendarItem[], edit: CalendarEdit): CalendarItem[] {
   const temp = (day: string, kind: CalendarItem["kind"]) => `pending-${kind}-${day}-${list.length}`;
   switch (edit.type) {
+    case "move":
+      return moveCalendarItems(list, edit.items, edit.to, `pending-move-${list.length}`);
     case "remove":
       return list.filter((i) => i.id !== edit.id);
     case "rest": {

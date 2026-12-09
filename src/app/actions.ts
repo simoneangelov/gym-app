@@ -28,6 +28,7 @@ import type { TrendSession } from "@/lib/trends";
 import { distanceUnitFor, parseDuration, toMeters, type DistanceUnit } from "@/lib/cardio";
 import { cleanDays } from "@/lib/schedule";
 import { addDays, daysBetween, planShift } from "@/lib/shift";
+import { canMoveTo, isWorkout, mergeNotes, sameWeek, whyNot, type MoveItem } from "@/lib/move-day";
 import { localISODate } from "@/lib/format";
 import { isOngoing } from "@/lib/live";
 import { VISITOR_COOKIE } from "@/lib/visitor";
@@ -1030,10 +1031,96 @@ export async function shiftSchedule(input: { today: string; days: number }): Pro
   }
   if (plan.restDays.length) {
     // The missed day becomes a rest day (anything still scheduled on it has just moved off).
+    // An old rest mark still on it (one a later workout had replaced) would block the new one.
+    const { error: clearError } = await supabase.from("calendar_items").delete().in("day", plan.restDays).eq("kind", "rest");
+    if (clearError) return { error: clearError.message };
     const { error } = await supabase
       .from("calendar_items")
       .insert(plan.restDays.map((day) => ({ user_id: userId, day, kind: "rest" })));
     if (error) return { error: error.message };
+  }
+  refresh();
+}
+
+/**
+ * Moves things from one calendar day to another (dragged on Log's calendar, then confirmed):
+ * finished workouts (their date changes), workouts scheduled from the calendar, the split's
+ * planned workouts, a rest day, the day's note. A workout landing on a rest day replaces the
+ * rest; a rest day landing on scheduled workouts replaces them. See src/lib/move-day.ts.
+ */
+export async function moveToDay(input: { to: string; today: string; items: MoveItem[] }): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const { to, today, items } = input;
+  if (!isDay(to) || !isDay(today) || Math.abs(daysBetween(localISODate(new Date()), today)) > 1)
+    return { error: "Check your phone's date." };
+  if (!items.length) return { error: "Pick something to move." };
+  const bad = items.find((i) => !canMoveTo(i, to, today));
+  if (bad) return { error: whyNot(bad, to, today) ?? "Can't move that there." };
+
+  const fail = (e: { message: string }) => ({ error: e.message });
+  // Make room: a rest day replaces what's scheduled there, a workout replaces the rest day.
+  if (items.some((i) => i.kind === "rest")) {
+    const r = await supabase
+      .from("calendar_items")
+      .delete()
+      .eq("day", to)
+      .in("kind", ["rest", "workout"]);
+    if (r.error) return fail(r.error);
+  } else if (items.some(isWorkout)) {
+    const r = await supabase.from("calendar_items").delete().eq("day", to).eq("kind", "rest");
+    if (r.error) return fail(r.error);
+  }
+
+  for (const item of items) {
+    if (item.kind === "note") {
+      // One note a day: it joins the one already there.
+      const { data: there } = await supabase
+        .from("calendar_items")
+        .select("id, note")
+        .eq("day", to)
+        .eq("kind", "note")
+        .neq("id", item.id)
+        .maybeSingle();
+      const r = there
+        ? await supabase.from("calendar_items").update({ note: mergeNotes(there.note, item.text) }).eq("id", there.id)
+        : await supabase.from("calendar_items").update({ day: to }).eq("id", item.id).eq("kind", "note");
+      if (r.error) return fail(r.error);
+      if (there) {
+        const d = await supabase.from("calendar_items").delete().eq("id", item.id);
+        if (d.error) return fail(d.error);
+      }
+    } else if (item.kind === "rest" || item.kind === "scheduled") {
+      const r = await supabase
+        .from("calendar_items")
+        .update({ day: to })
+        .eq("id", item.id)
+        .eq("kind", item.kind === "rest" ? "rest" : "workout");
+      if (r.error) return fail(r.error);
+    } else if (item.kind === "done") {
+      const r = await supabase.from("workouts").update({ performed_on: to }).eq("id", item.id);
+      if (r.error) return fail(r.error);
+    } else {
+      // A split workout: moved within its week, or off its week and scheduled on the new day.
+      const inWeek = sameWeek(item.weekStart, to);
+      const r = await supabase.from("week_plan").upsert(
+        {
+          user_id: userId,
+          workout_type_id: item.typeId,
+          week_start: item.weekStart,
+          slot: item.slot,
+          planned_on: inWeek ? to : null,
+        },
+        { onConflict: "user_id,workout_type_id,week_start,slot" },
+      );
+      if (r.error) return fail(r.error);
+      if (!inWeek) {
+        const i = await supabase
+          .from("calendar_items")
+          .insert({ user_id: userId, day: to, kind: "workout", workout_type_id: item.typeId, note: item.note || null });
+        if (i.error) return fail(i.error);
+      }
+    }
   }
   refresh();
 }
