@@ -194,7 +194,7 @@ export function TodayStart({
   /** Recently finished workouts; the ones dated today count as done. */
   recent: Recent[];
   /** Finished split workouts of the last week or so, for "Done Tuesday" on the choices. */
-  doneThisWeek: { typeId: string; date: string }[];
+  doneThisWeek: { typeId: string | null; date: string; name?: string | null }[];
   /** This week's moved or skipped workouts (History → This week). */
   changes: PlanChange[];
   serverToday: string;

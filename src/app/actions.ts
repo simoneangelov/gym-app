@@ -1052,7 +1052,8 @@ export async function shiftSchedule(input: { today: string; days: number }): Pro
         plannedOn: r.planned_on ?? null,
         note: r.note ?? null,
       })),
-      done: split.filter((w) => !isOngoing(w)).map((w) => ({ typeId: w.workout_type_id, date: w.performed_on })),
+      // Custom workouts too: one fills whatever was planned that day.
+      done: logged.filter((w) => !isOngoing(w)).map((w) => ({ typeId: w.workout_type_id ?? null, date: w.performed_on, name: w.name })),
       live: split.filter((w) => isOngoing(w)).map((w) => ({ typeId: w.workout_type_id, date: w.performed_on })),
       items: (items.data ?? []).map(toCalendarItem),
       workouts: logged,

@@ -7,7 +7,13 @@ import { weekDays } from "./format";
 export type ScheduleType = { id: string; name: string; per_week: number; days?: number[] | null };
 /** One week_plan row: in the week starting `weekStart`, slot moved to `plannedOn`, or skipped (null). */
 export type PlanChange = { typeId: string; weekStart: string; slot: number; plannedOn: string | null; note?: string | null };
-export type DoneWorkout = { typeId: string; date: string };
+/**
+ * A finished workout: its split type, or null for one started without one (a custom one). A
+ * custom one named like a split workout counts as that one (`name`).
+ */
+export type DoneWorkout = { typeId: string | null; date: string; name?: string | null };
+
+const sameName = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
 
 export type PlanItem = {
   typeId: string;
@@ -69,7 +75,7 @@ export function weekPlan(
       };
     });
     const doneDates = done
-      .filter((d) => d.typeId === t.id && d.date >= week[0] && d.date <= today)
+      .filter((d) => (d.typeId ? d.typeId === t.id : sameName(d.name, t.name)) && d.date >= week[0] && d.date <= today)
       .map((d) => d.date)
       .sort();
     const rest: string[] = [];
@@ -95,6 +101,15 @@ export function weekPlan(
       if (match) match.liveOn = l.date;
     }
     items.push(...slots);
+  }
+  // A finished workout that isn't one of the split's (a custom one) still fills a workout
+  // planned that day, so that day doesn't read as missed.
+  const others = done
+    .filter((d) => !d.typeId && !types.some((t) => sameName(d.name, t.name)) && d.date >= week[0] && d.date <= today)
+    .map((d) => d.date);
+  for (const date of others.sort()) {
+    const slot = items.find((s) => !s.doneOn && !s.liveOn && !s.skipped && s.plannedOn === date);
+    if (slot) slot.doneOn = date;
   }
   const key = (i: PlanItem) => (i.doneOn ?? i.plannedOn ?? (i.skipped ? "99999" : "9999"));
   return { weekStart: week[0], items: items.sort((a, b) => key(a).localeCompare(key(b))) };

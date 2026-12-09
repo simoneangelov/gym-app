@@ -34,9 +34,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const startScreen = Promise.all([
     supabase
       .from("workouts")
-      .select("performed_on, created_at, finished_at, workout_type_id")
-      .gte("performed_on", daysAgoISO(8))
-      .not("workout_type_id", "is", null),
+      .select("name, performed_on, created_at, finished_at, workout_type_id")
+      .gte("performed_on", daysAgoISO(8)),
     getWorkoutTypes(),
     getPlanChanges(),
     getProfile(),
@@ -65,13 +64,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const ongoing = (recent ?? []).find((w) => isOngoing(w));
   if (ongoing) return <WorkoutView id={ongoing.id} onToday />;
 
-  // Finished split workouts of the last week or so, for "Done Tuesday" on the choices (the
-  // browser works out which of these are this week).
+  // Finished workouts of the last week or so, for "Done Tuesday" on the choices (the browser
+  // works out which of these are this week). Custom ones fill whatever was planned that day.
   const [{ data: lastWeek }, types, changes, profile, calendarItems] = await startScreen;
   const distanceUnit = distanceUnitFor(profile.weightUnit);
   const doneThisWeek = (lastWeek ?? [])
     .filter((w) => !isOngoing(w))
-    .map((w) => ({ typeId: w.workout_type_id as string, date: w.performed_on }));
+    .map((w) => ({ typeId: (w.workout_type_id as string | null) ?? null, date: w.performed_on, name: w.name }));
 
   // The server's guess at the viewer's date (the browser corrects it if its time zone differs).
   await connection();

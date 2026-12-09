@@ -31,7 +31,7 @@ export function doneThisWeek(dates: string[], today: string) {
  */
 export function splitProgress(
   types: { id: string; per_week: number }[],
-  done: { typeId: string; date: string }[],
+  done: { typeId: string | null; date: string }[],
   today: string,
 ) {
   const week = weekDays(today);

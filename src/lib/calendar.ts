@@ -35,10 +35,13 @@ export function scheduledDone(
   item: CalendarItem,
   workouts: { performed_on: string; name: string; workout_type_id?: string | null }[],
 ) {
-  return workouts.some(
-    (w) =>
-      w.performed_on === item.day &&
-      (item.typeId ? w.workout_type_id === item.typeId : w.name.trim().toLowerCase() === (item.name ?? "").trim().toLowerCase()),
+  const sameDay = workouts.filter((w) => w.performed_on === item.day);
+  return (
+    sameDay.some((w) =>
+      item.typeId ? w.workout_type_id === item.typeId : w.name.trim().toLowerCase() === (item.name ?? "").trim().toLowerCase(),
+    ) ||
+    // A custom workout logged that day counts for whatever was scheduled, whatever its name.
+    sameDay.some((w) => !w.workout_type_id)
   );
 }
 

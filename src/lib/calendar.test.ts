@@ -39,9 +39,14 @@ describe("scheduledDone", () => {
   it("matches a workout that day by type, or by name for a custom one", () => {
     const done = [{ performed_on: "2026-12-04", name: "hike ", workout_type_id: null }];
     expect(scheduledDone(item({ name: "Hike" }), done)).toBe(true);
-    expect(scheduledDone(item({ typeId: "legs" }), done)).toBe(false);
+    expect(scheduledDone(item({ typeId: "legs" }), [{ performed_on: "2026-12-04", name: "Push", workout_type_id: "push" }])).toBe(false);
     expect(scheduledDone(item({ typeId: "legs" }), [{ performed_on: "2026-12-04", name: "Legs", workout_type_id: "legs" }])).toBe(true);
     expect(scheduledDone(item({ name: "Hike", day: "2026-12-05" }), done)).toBe(false);
+  });
+  it("counts a custom workout that day for whatever was scheduled", () => {
+    const done = [{ performed_on: "2026-12-04", name: "Gym", workout_type_id: null }];
+    expect(scheduledDone(item({ typeId: "legs" }), done)).toBe(true);
+    expect(scheduledDone(item({ name: "Hike" }), done)).toBe(true);
   });
 });
 

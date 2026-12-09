@@ -25,6 +25,20 @@ describe("weekPlan", () => {
       ["Run", null, null],
     ]);
   });
+  it("lets a custom workout fill what was planned that day, so it isn't missed", () => {
+    const { items } = weekPlan(types, [], [{ typeId: null, date: "2026-11-24" }], "2026-11-25");
+    expect(items.map((i) => [i.name, i.plannedOn, i.doneOn])).toEqual([
+      ["Legs", "2026-11-23", null],
+      ["Push", "2026-11-24", "2026-11-24"],
+      ["Push", "2026-11-26", null],
+      ["Run", null, null],
+    ]);
+  });
+  it("counts a custom workout named like a split workout as that one", () => {
+    const { items } = weekPlan(types, [], [{ typeId: null, date: "2026-11-25", name: " legs" }], "2026-11-25");
+    expect(items.find((i) => i.typeId === "legs")?.doneOn).toBe("2026-11-25");
+    expect(items.filter((i) => i.doneOn)).toHaveLength(1);
+  });
   it("applies this week's moves and skips", () => {
     const { items } = weekPlan(
       types,

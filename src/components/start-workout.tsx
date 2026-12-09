@@ -156,13 +156,18 @@ export function StartWorkoutForm({
   title: string;
   types: WorkoutType[];
   /** Finished workouts of the split in the last week or so, to mark what's done this week. */
-  done?: { typeId: string; date: string }[];
+  done?: { typeId: string | null; date: string; name?: string | null }[];
   /** The viewer's date (YYYY-MM-DD); null until the browser knows it. */
   today?: string | null;
 }) {
   const [other, setOther] = useState(types.length === 0);
   const status = (t: WorkoutType) =>
-    today ? doneThisWeek(done.filter((d) => d.typeId === t.id).map((d) => d.date), today) : null;
+    today ? doneThisWeek(
+          done
+            .filter((d) => (d.typeId ? d.typeId === t.id : (d.name ?? "").trim().toLowerCase() === t.name.trim().toLowerCase()))
+            .map((d) => d.date),
+          today,
+        ) : null;
   // Up next: as given, else the first workout of the split not done as often as planned this week.
   const upNext =
     featured === null
