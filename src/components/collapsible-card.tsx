@@ -14,7 +14,7 @@ export function CollapsibleCard({
   current,
   actions,
   handle,
-  leading,
+  below,
   className = "",
   children,
 }: {
@@ -29,8 +29,8 @@ export function CollapsibleCard({
    */
   current?: boolean;
   actions?: React.ReactNode;
-  /** Before the title, outside its fold toggle (so it can be its own button), e.g. the equipment pill. */
-  leading?: React.ReactNode;
+  /** On its own row under the title, outside its fold toggle (so it can be its own button), e.g. the equipment pill. */
+  below?: React.ReactNode;
   /** A drag handle, in the header's top left corner (before the title). */
   handle?: React.ReactNode;
   className?: string;
@@ -47,25 +47,27 @@ export function CollapsibleCard({
 
   return (
     <section className={className}>
-      <div className="flex items-center gap-1">
+      <div className={`flex gap-1 ${below ? "items-start" : "items-center"}`}>
         <div className="flex min-w-0 flex-1 items-start">
           {handle}
-          {leading && <div className="mt-[3px] mr-2 shrink-0">{leading}</div>}
           {/* The heading holds the toggle button (a heading can't go inside a button). */}
-          <h2 className="min-w-0">
-            <button
-              type="button"
-              onClick={() => setOpen((o) => !o)}
-              aria-expanded={open}
-              className="-m-1 flex min-w-0 items-center gap-1.5 rounded-xl p-1 text-left active:bg-zinc-800/40"
-            >
-              <span className="min-w-0">{title}</span>
-              <ChevronDownIcon
-                aria-hidden
-                className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`}
-              />
-            </button>
-          </h2>
+          <div className="min-w-0">
+            <h2 className="min-w-0">
+              <button
+                type="button"
+                onClick={() => setOpen((o) => !o)}
+                aria-expanded={open}
+                className="-m-1 flex min-w-0 items-center gap-1.5 rounded-xl p-1 text-left active:bg-zinc-800/40"
+              >
+                <span className="min-w-0">{title}</span>
+                <ChevronDownIcon
+                  aria-hidden
+                  className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "" : "-rotate-90"}`}
+                />
+              </button>
+            </h2>
+            {below && <div className="mt-2 flex">{below}</div>}
+          </div>
         </div>
         {actions && <div className="-my-1 -mr-2 shrink-0">{actions}</div>}
       </div>
