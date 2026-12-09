@@ -267,6 +267,90 @@
   --ss-4: #ef5a6f;
 }
 
+/* Cat Café (key "cat"): warm oatmeal page, cocoa-brown text, marmalade-ginger accent with white
+   text on it (5.7:1), collar-teal for "done". Decorations in components/cat-decor.tsx. */
+:root[data-theme="cat"] {
+  color-scheme: light;
+  --color-bg: #fbf1e6;
+  --color-accent: #b04510;
+  /* zinc-950 is text on the accent: white on ginger. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #fffaf4;
+  --color-zinc-800: #f0dcc8;
+  --color-zinc-700: #e2c4a8;
+  --color-zinc-600: #bfa088;
+  /* Muted text, still 5.4:1 on the page. */
+  --color-zinc-500: #7a5c48;
+  --color-zinc-400: #5e4434;
+  --color-zinc-300: #4a3326;
+  --color-zinc-200: #3a271c;
+  --color-zinc-100: #2d1d14;
+  --color-zinc-50: #21150e;
+  --color-amber-400: #9a5b0a;
+  --color-red-400: #c81e1e;
+  --color-red-950: #fecaca;
+  /* Done for today: a teal collar, so it doesn't look like the ginger buttons (6:1 with white). */
+  --color-done: #2f6d62;
+  --color-on-done: #ffffff;
+  --pill-fg: #7a3f12;
+  --pill-bg: color-mix(in oklab, #b04510 11%, transparent);
+  /* Superset colors: ginger, teal, plum, slate blue. */
+  --ss-1: #b04510;
+  --ss-2: #2f6d62;
+  --ss-3: #8a4f9e;
+  --ss-4: #4f6f94;
+  /* Cat drawings: a ginger tabby with pink ears and cocoa eyes. */
+  --cat-fur: #b04510;
+  --cat-ear: #f4a7a0;
+  --cat-eye: #2d1d14;
+  --cat-outline: transparent;
+  --cat-stripes: #7a2f08;
+  --cat-whisker: #7a5c48;
+  --cat-nose: #f4a7a0;
+  --cat-pattern: #c9875a;
+  --cat-star: transparent;
+}
+
+/* Midnight Cat (key "cat-night"): deep night-blue page, moonlit lavender-grey text, amber
+   cat-eye accent with dark text on it (10:1), cat-eye green for "done". */
+:root[data-theme="cat-night"] {
+  color-scheme: dark;
+  --color-bg: #11121c;
+  --color-accent: #ffad42;
+  /* zinc-950 is text on the accent: near-black on amber. */
+  --color-zinc-950: #1a1206;
+  --color-zinc-900: #1b1c2b;
+  --color-zinc-800: #2a2c40;
+  --color-zinc-700: #3a3d56;
+  --color-zinc-600: #55597a;
+  /* Muted text, still 5.6:1 on the cards. */
+  --color-zinc-500: #8f93b3;
+  --color-zinc-400: #b5b8d2;
+  --color-zinc-300: #d3d5e6;
+  --color-zinc-200: #e5e6f1;
+  --color-zinc-100: #f1f1f8;
+  --color-zinc-50: #fafaff;
+  --color-done: #9ee6b0;
+  --color-on-done: #0e1a12;
+  --pill-fg: #c9b8ff;
+  --pill-bg: color-mix(in oklab, #c9b8ff 13%, transparent);
+  /* Superset colors: amber, cat-eye green, lavender, pink nose. */
+  --ss-1: #ffad42;
+  --ss-2: #8fdc8a;
+  --ss-3: #b49cff;
+  --ss-4: #ff8fab;
+  /* Cat drawings: a black cat with a moonlit outline and glowing amber eyes. */
+  --cat-fur: #0a0a12;
+  --cat-ear: #3a3d56;
+  --cat-eye: #ffad42;
+  --cat-outline: #8f93b3;
+  --cat-stripes: transparent;
+  --cat-whisker: #b5b8d2;
+  --cat-nose: #ff8fab;
+  --cat-pattern: #4a4e70;
+  --cat-star: #e9d58a;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -618,6 +702,123 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
 }
 @media (prefers-reduced-motion: reduce) {
   .date-flame {
+    animation: none;
+  }
+}
+
+/* Cat extras, for both cat themes (components/cat-decor.tsx): a cat face in the header, a paw
+   trail under it, a rounded title, a sitting cat + yarn on the accent cards, and faint paws,
+   yarn and fish behind the page (with a moon and stars for Midnight Cat). Only the tail moves. */
+:root:not([data-theme="cat"]):not([data-theme="cat-night"]) .cat-only,
+:root:not([data-theme="cat"]):not([data-theme="cat-night"]) .cat-backdrop,
+:root[data-theme="cat"] .not-cat,
+:root[data-theme="cat-night"] .not-cat {
+  display: none;
+}
+.cat-fur {
+  fill: var(--cat-fur);
+  stroke: var(--cat-outline);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.cat-ear {
+  fill: var(--cat-ear);
+}
+.cat-eye {
+  fill: var(--cat-eye);
+}
+.cat-nose {
+  fill: var(--cat-nose);
+}
+.cat-stripes {
+  stroke: var(--cat-stripes);
+}
+.cat-whiskers {
+  stroke: var(--cat-whisker);
+}
+.cat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+}
+.cat-backdrop > svg:first-child {
+  opacity: 0.26;
+}
+:root[data-theme="cat-night"] .cat-backdrop {
+  background: radial-gradient(70% 40% at 90% 0%, rgb(233 213 138 / 0.1), transparent 70%), #11121c;
+}
+:root[data-theme="cat-night"] .cat-backdrop > svg:first-child {
+  opacity: 0.55;
+}
+.cat-bg-paw,
+.cat-bg-yarn,
+.cat-bg-fish {
+  fill: var(--cat-pattern);
+}
+.cat-bg-thread {
+  fill: none;
+  stroke: var(--cat-pattern);
+}
+.cat-bg-star {
+  fill: var(--cat-star);
+}
+.cat-moon {
+  display: none;
+}
+:root[data-theme="cat-night"] .cat-moon {
+  display: block;
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 4.6rem);
+  right: 0.5rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  fill: #e9d58a;
+  opacity: 0.35;
+}
+:root[data-theme="cat"] .card,
+:root[data-theme="cat"] .done-card,
+:root[data-theme="cat-night"] .card,
+:root[data-theme="cat-night"] .done-card {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="cat"] .wc-solid,
+:root[data-theme="cat-night"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 7%, var(--color-zinc-900));
+}
+:root[data-theme="cat"] .btn-ghost,
+:root[data-theme="cat-night"] .btn-ghost {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="cat"] .site-title,
+:root[data-theme="cat-night"] .site-title {
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", var(--font-sans), sans-serif;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+:root[data-theme="cat"] [data-site-header],
+:root[data-theme="cat-night"] [data-site-header] {
+  margin-bottom: 0.875rem;
+}
+/* Paw prints walking right, left-right, in the accent color (drawn as a mask so both cat
+   themes share it). */
+.cat-paws {
+  background-color: color-mix(in oklab, var(--color-accent) 60%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='16' viewBox='0 0 48 16'%3E%3Cg fill='%23000'%3E%3Cg transform='translate(4 1) rotate(90 6 6) scale(.5)'%3E%3Cpath d='M12 12.4C15.8 12.4 19.2 16 19.2 19 19.2 21.4 17.1 22.5 15.3 21.8 14.1 21.3 13.1 20.8 12 20.8 10.9 20.8 9.9 21.3 8.7 21.8 6.9 22.5 4.8 21.4 4.8 19 4.8 16 8.2 12.4 12 12.4Z'/%3E%3Cellipse cx='4' cy='11' rx='2.3' ry='3'/%3E%3Cellipse cx='9' cy='5.6' rx='2.4' ry='3.2'/%3E%3Cellipse cx='15' cy='5.6' rx='2.4' ry='3.2'/%3E%3Cellipse cx='20' cy='11' rx='2.3' ry='3'/%3E%3C/g%3E%3Cg transform='translate(28 4) rotate(90 6 6) scale(.5)'%3E%3Cpath d='M12 12.4C15.8 12.4 19.2 16 19.2 19 19.2 21.4 17.1 22.5 15.3 21.8 14.1 21.3 13.1 20.8 12 20.8 10.9 20.8 9.9 21.3 8.7 21.8 6.9 22.5 4.8 21.4 4.8 19 4.8 16 8.2 12.4 12 12.4Z'/%3E%3Cellipse cx='4' cy='11' rx='2.3' ry='3'/%3E%3Cellipse cx='9' cy='5.6' rx='2.4' ry='3.2'/%3E%3Cellipse cx='15' cy='5.6' rx='2.4' ry='3.2'/%3E%3Cellipse cx='20' cy='11' rx='2.3' ry='3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0 / 48px 16px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='16' viewBox='0 0 48 16'%3E%3Cg fill='%23000'%3E%3Cg transform='translate(4 1) rotate(90 6 6) scale(.5)'%3E%3Cpath d='M12 12.4C15.8 12.4 19.2 16 19.2 19 19.2 21.4 17.1 22.5 15.3 21.8 14.1 21.3 13.1 20.8 12 20.8 10.9 20.8 9.9 21.3 8.7 21.8 6.9 22.5 4.8 21.4 4.8 19 4.8 16 8.2 12.4 12 12.4Z'/%3E%3Cellipse cx='4' cy='11' rx='2.3' ry='3'/%3E%3Cellipse cx='9' cy='5.6' rx='2.4' ry='3.2'/%3E%3Cellipse cx='15' cy='5.6' rx='2.4' ry='3.2'/%3E%3Cellipse cx='20' cy='11' rx='2.3' ry='3'/%3E%3C/g%3E%3Cg transform='translate(28 4) rotate(90 6 6) scale(.5)'%3E%3Cpath d='M12 12.4C15.8 12.4 19.2 16 19.2 19 19.2 21.4 17.1 22.5 15.3 21.8 14.1 21.3 13.1 20.8 12 20.8 10.9 20.8 9.9 21.3 8.7 21.8 6.9 22.5 4.8 21.4 4.8 19 4.8 16 8.2 12.4 12 12.4Z'/%3E%3Cellipse cx='4' cy='11' rx='2.3' ry='3'/%3E%3Cellipse cx='9' cy='5.6' rx='2.4' ry='3.2'/%3E%3Cellipse cx='15' cy='5.6' rx='2.4' ry='3.2'/%3E%3Cellipse cx='20' cy='11' rx='2.3' ry='3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0 / 48px 16px repeat-x;
+}
+.cat-tail {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: cat-swish 3.2s ease-in-out infinite alternate;
+}
+@keyframes cat-swish {
+  0% { transform: rotate(0); }
+  50% { transform: rotate(-6deg); }
+  100% { transform: rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cat-tail {
     animation: none;
   }
 }

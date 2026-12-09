@@ -15,6 +15,8 @@ const SWATCH: Record<Theme, string> = {
   batman: "linear-gradient(135deg, #07090f 50%, #f7c613 50%)",
   paris: "linear-gradient(135deg, #fbf3e9 50%, #cf1f4f 50% 75%, #1f3a6e 75%)",
   date: "linear-gradient(135deg, #1a0910 50%, #f27d9b 50% 75%, #f3c98b 75%)",
+  cat: "linear-gradient(135deg, #fbf1e6 50%, #b04510 50% 75%, #2f6d62 75%)",
+  "cat-night": "linear-gradient(135deg, #11121c 50%, #ffad42 50% 75%, #9ee6b0 75%)",
 };
 
 function apply(theme: Theme) {
