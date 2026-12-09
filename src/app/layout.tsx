@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Lobster } from "next/font/google";
 import { GothamSky } from "@/components/batman-decor";
 import { ParisToile } from "@/components/paris-decor";
 import { DateNightBackdrop } from "@/components/date-decor";
+import { CatBackdrop } from "@/components/cat-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, TabBar } from "@/components/nav";
 import { Charms } from "@/components/charms";
@@ -64,6 +65,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ParisToile />
         {/* Date Night: candlelit burgundy with faint hearts and petals behind everything. */}
         <DateNightBackdrop />
+        {/* Cat themes: faint paws, yarn and fish behind everything (moon and stars at night). */}
+        <CatBackdrop />
         <MonogramPattern />
         <Charms />
       </body>
