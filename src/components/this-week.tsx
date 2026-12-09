@@ -736,6 +736,8 @@ export function ThisWeek({
           items: movables(moving.from),
           toRest: restDays.has(moving.to),
           toPlanned: planned[moving.to] ?? [],
+          toDone: calendar.filter((w) => w.performed_on === moving.to && !w.ongoing).map((w) => w.name),
+          toNote: notedDays.has(moving.to),
         }
       : null;
 
