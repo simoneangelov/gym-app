@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { leaveComment } from "@/app/actions";
 import { CardBat } from "./batman-decor";
 import { CardParis } from "./paris-decor";
+import { CardDate } from "./date-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
@@ -37,6 +38,7 @@ export function CommentBox({ member, workout, memberName }: { member: string; wo
       <CardCar />
       <CardBat />
       <CardParis />
+      <CardDate />
       <input type="hidden" name="member" value={member} />
       {workout && <input type="hidden" name="workout" value={workout} />}
       <h2 className="relative flex items-center gap-2 text-lg font-black tracking-tight">

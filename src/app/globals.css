@@ -236,6 +236,37 @@
   --ss-4: #7b5ea7;
 }
 
+/* Date Night (key "date"): deep burgundy page, blush text, rose accent with dark wine text on
+   it, candlelight champagne for "done". Decorations in components/date-decor.tsx. */
+:root[data-theme="date"] {
+  color-scheme: dark;
+  --color-bg: #1a0910;
+  --color-accent: #f27d9b;
+  /* zinc-950 is text on the accent: dark wine on rose (7.2:1). */
+  --color-zinc-950: #2a0613;
+  --color-zinc-900: #2a111c;
+  --color-zinc-800: #3f1a2a;
+  --color-zinc-700: #57263a;
+  --color-zinc-600: #74384f;
+  /* Muted text, still 5:1 on the page. */
+  --color-zinc-500: #b48596;
+  --color-zinc-400: #d6b0bd;
+  --color-zinc-300: #ebccd6;
+  --color-zinc-200: #f5dfe6;
+  --color-zinc-100: #fcedf1;
+  --color-zinc-50: #fff7f9;
+  /* Done for today: candlelight champagne, so it doesn't look like the rose buttons. */
+  --color-done: #f3c98b;
+  --color-on-done: #2a0613;
+  --pill-fg: #f7b3c5;
+  --pill-bg: color-mix(in oklab, #f7b3c5 13%, transparent);
+  /* Superset colors: rose, champagne, lilac, wine red (lifted to read on burgundy). */
+  --ss-1: #f27d9b;
+  --ss-2: #f3c98b;
+  --ss-3: #c7a2f2;
+  --ss-4: #ef5a6f;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -523,6 +554,72 @@ body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
 }
 :root[data-theme="paris"] [data-site-header] {
   margin-bottom: 0.875rem;
+}
+
+/* Date Night extras (components/date-decor.tsx): two hearts in the header, a heart garland
+   under it, a script title, wine glasses + rose + candle on the rose cards, and a candlelit
+   backdrop with faint hearts and petals. Only the candle flames move. */
+:root:not([data-theme="date"]) .date-only,
+:root:not([data-theme="date"]) .date-backdrop,
+:root[data-theme="date"] .not-date {
+  display: none;
+}
+.date-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  /* Candlelight: a warm glow rising from the bottom, a soft rose glow up top. */
+  background:
+    radial-gradient(120% 45% at 50% 105%, rgb(243 160 90 / 0.22), transparent 70%),
+    radial-gradient(90% 35% at 85% -5%, rgb(242 125 155 / 0.16), transparent 70%),
+    #1a0910;
+}
+.date-backdrop svg {
+  opacity: 0.45;
+}
+/* Ghost buttons (the other split workouts) go solid so the petals don't show through. */
+:root[data-theme="date"] .btn-ghost {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="date"] .card,
+:root[data-theme="date"] .done-card {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="date"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 8%, var(--color-zinc-900));
+}
+:root[data-theme="date"] .site-title {
+  font-family: var(--font-monogram), ui-serif, Georgia, serif;
+  font-weight: 400;
+  font-size: 1.3rem;
+  letter-spacing: 0.01em;
+  color: var(--color-zinc-50);
+}
+/* Little rose and champagne hearts on a fine string. */
+.date-garland {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='16' viewBox='0 0 44 16'%3E%3Cpath d='M0 3 Q11 7 22 3 T44 3' fill='none' stroke='%23b48596' stroke-opacity='.6' stroke-width='.8'/%3E%3Cpath d='M11 15 C7.5 12.2 5.5 10.4 5.5 8.2 C5.5 6.6 6.8 5.6 8.2 5.6 C9.3 5.6 10.4 6.2 11 7.2 C11.6 6.2 12.7 5.6 13.8 5.6 C15.2 5.6 16.5 6.6 16.5 8.2 C16.5 10.4 14.5 12.2 11 15 Z' fill='%23f27d9b'/%3E%3Cpath d='M33 12 C30.8 10.3 29.6 9.2 29.6 7.8 C29.6 6.8 30.4 6.2 31.3 6.2 C32 6.2 32.6 6.6 33 7.2 C33.4 6.6 34 6.2 34.7 6.2 C35.6 6.2 36.4 6.8 36.4 7.8 C36.4 9.2 35.2 10.3 33 12 Z' fill='%23f3c98b'/%3E%3C/svg%3E")
+    0 0 / 44px 16px repeat-x;
+}
+:root[data-theme="date"] [data-site-header] {
+  margin-bottom: 0.875rem;
+}
+.date-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: date-flicker 2.4s ease-in-out infinite alternate;
+}
+@keyframes date-flicker {
+  0% { transform: scale(1, 1) rotate(0); }
+  40% { transform: scale(0.94, 1.06) rotate(-3deg); }
+  70% { transform: scale(1.04, 0.95) rotate(2deg); }
+  100% { transform: scale(0.97, 1.03) rotate(-1deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-flame {
+    animation: none;
+  }
 }
 
 /* White Christmas extras (components/christmas-decor.tsx and snow.tsx): bigger ❄ flakes, a
