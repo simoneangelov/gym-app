@@ -7,6 +7,7 @@ import { localISODate } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { doneThisWeek } from "@/lib/this-week";
 import { CardBat } from "./batman-decor";
+import { CardParis } from "./paris-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
@@ -89,6 +90,7 @@ function UpNextButton({
       <LiveryStripes />
       <CardCar />
       <CardBat />
+      <CardParis />
       {/* Barbie theme: a faint monogram sticker, like the live banner's. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={96} sparkle={false} />
