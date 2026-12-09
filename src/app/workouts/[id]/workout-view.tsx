@@ -10,7 +10,7 @@ import { AddSetButton } from "@/components/add-set-button";
 import { CardioLog, type CardioEntry } from "@/components/cardio";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetRow } from "@/components/set-row";
-import { ChevronLeftIcon, ReopenIcon, TrashIcon } from "@/components/icons";
+import { CheckIcon, ChevronLeftIcon, PencilIcon, PlayIcon, TrashIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
 import { ExerciseNote } from "@/components/exercise-note";
 import { Removable } from "@/components/removable";
@@ -88,7 +88,10 @@ export async function WorkoutView({
   fromToday = false,
   member,
   browsing = false,
+  editing = false,
 }: {
+  /** A finished workout opened for editing (?edit=1): everything can be changed, as while live. */
+  editing?: boolean;
   /** A signed-in member looking at someone else's workout (Settings → See other members): read
       as a visitor, read-only, back to that member. */
   browsing?: boolean;
@@ -311,9 +314,14 @@ export async function WorkoutView({
   // Started and not finished yet: the page switches to its "live" look.
   const live = isOngoing(workout);
   const { showTimer } = await getProfile();
-  // Logging (add sets and exercises, edit or remove them) only while it's live; a finished
-  // workout is for looking back at, with "Continue workout" to reopen it.
-  const canEdit = !isVisitor && live;
+  // Logging (add sets and exercises, edit or remove them) while it's live. A finished workout
+  // is for looking back at; Edit opens it for changes (without making it live again), and
+  // Continue reopens it as your live workout.
+  const fixing = !isVisitor && !live && editing;
+  const canEdit = !isVisitor && (live || fixing);
+  // This page with and without ?edit=1 (keeping where it was opened from).
+  const pageHref = `/workouts/${id}${fromToday ? "?from=today" : ""}`;
+  const editHref = `${pageHref}${fromToday ? "&" : "?"}edit=1`;
   // A visitor's comment box says whose workout it is.
   let visitorMemberName: string | null = null;
   if (isVisitor && !browsing) {
@@ -349,7 +357,19 @@ export async function WorkoutView({
 
   const heading = (
     <div className="min-w-0">
-      <h1 className="text-2xl font-bold tracking-tight break-words">{workout.name}</h1>
+      <div className="flex items-start justify-between gap-2">
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight break-words">{workout.name}</h1>
+        {/* Editing: the name, date and notes are in this dialog. */}
+        {fixing && (
+          <EditWorkoutDialog
+            id={workout.id}
+            name={workout.name}
+            date={workout.performed_on}
+            notes={workout.notes ?? null}
+            className="-mt-1.5 -mr-2 shrink-0 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+          />
+        )}
+      </div>
       <p className="text-sm text-zinc-500">
         {formatDate(workout.performed_on)}
         {/* Counts are for you; visitors just get the date. */}
@@ -796,7 +816,21 @@ export async function WorkoutView({
           className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[70vh] bg-[radial-gradient(ellipse_at_top,var(--color-accent),transparent_70%)] opacity-25"
         />
       )}
-      {!live && (
+      {!live && fixing && (
+        // Editing a finished workout: what's going on, and Done to go back to the summary.
+        <div className="flex items-center justify-between gap-3">
+          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-accent">
+            <PencilIcon className="h-4 w-4" /> Editing
+          </p>
+          <Link
+            href={pageHref}
+            className="btn-primary -mr-1 inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm"
+          >
+            <CheckIcon className="h-4 w-4" /> Done
+          </Link>
+        </div>
+      )}
+      {!live && !fixing && (
         // Back to History (or Today); for your own finished workout, continue, edit and delete on the right.
         <div className="flex items-center justify-between">
           <Link
@@ -806,27 +840,27 @@ export async function WorkoutView({
             <ChevronLeftIcon className="h-5 w-5" /> {back.label}
           </Link>
           {!isVisitor && (
-            <div className="-mr-2 flex items-center text-zinc-400">
-              {/* Reopen it: live again, to add exercises and sets. */}
+            <div className="-mr-2 flex items-center gap-1 text-zinc-400">
+              {/* Reopen it: live again on Today, to keep going. */}
               <form action={resumeWorkout}>
                 <input type="hidden" name="id" value={workout.id} />
                 <SubmitButton
-                  className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-zinc-800 hover:text-accent active:scale-95"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-zinc-800 px-3.5 text-sm font-semibold text-zinc-200 transition hover:border-accent hover:text-accent active:scale-95"
                   confirmText={`Continue ${workout.name}? It goes back to being your live workout on Today.`}
                   confirmLabel="Yes, continue"
                   confirmTone="accent"
-                  aria-label="Continue workout"
                 >
-                  <ReopenIcon className="h-[18px] w-[18px]" />
+                  <PlayIcon className="h-3.5 w-3.5" /> Continue
                 </SubmitButton>
               </form>
-              <EditWorkoutDialog
-                id={workout.id}
-                name={workout.name}
-                date={workout.performed_on}
-                notes={workout.notes ?? null}
-                className="hover:bg-zinc-800 hover:text-zinc-100"
-              />
+              {/* Edit everything in it: sets, exercises, equipment, cardio, name and notes. */}
+              <Link
+                href={editHref}
+                aria-label="Edit workout"
+                className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
+              >
+                <PencilIcon className="h-[18px] w-[18px]" />
+              </Link>
               <form action={deleteWorkout}>
                 <input type="hidden" name="id" value={workout.id} />
                 {fromToday && <input type="hidden" name="return_to" value="/" />}
@@ -863,6 +897,13 @@ export async function WorkoutView({
 
       {/* Finishing is the quiet button at the end of the page. */}
       {live && !isVisitor && <FinishBar id={workout.id} />}
+
+      {/* Editing a finished workout: Done at the end too, after the last change. */}
+      {fixing && (
+        <Link href={pageHref} className="btn-primary mt-2 inline-flex h-12 w-full items-center justify-center gap-1.5 text-base">
+          <CheckIcon className="h-5 w-5" /> Done editing
+        </Link>
+      )}
 
     </div>
   );

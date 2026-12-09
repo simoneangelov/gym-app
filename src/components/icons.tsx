@@ -149,14 +149,6 @@ export const PlayIcon = (p: P) => (
   </svg>
 );
 
-/** A circular arrow back to the start: reopen ("Continue workout" on a finished one). */
-export const ReopenIcon = (p: P) => (
-  <svg {...base} {...p}>
-    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-    <path d="M3 3v5h5" />
-  </svg>
-);
-
 /** A crescent moon: a rest day. */
 export const MoonIcon = (p: P) => (
   <svg {...base} {...p}>
