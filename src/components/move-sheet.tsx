@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { canMoveTo, isWorkout, moveKey, moveName, whyNot, type MoveItem } from "@/lib/move-day";
-import { CheckIcon, DumbbellIcon, MoonIcon, NoteIcon, XIcon } from "./icons";
+import { CheckIcon, ChevronLeftIcon, DumbbellIcon, MoonIcon, NoteIcon, XIcon } from "./icons";
 
 function parse(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -32,6 +32,76 @@ function ItemIcon({ item }: { item: MoveItem }) {
   );
 }
 
+/** What a day shows on the calendar: finished workouts, planned ones, a rest day, a note. */
+type DayState = { done: string[]; planned: string[]; rest: boolean; note: boolean };
+
+/** The day's calendar marker, in small: filled when done, ringed with a dumbbell when planned, a moon when resting. */
+function Marker({ day, state }: { day: string; state: DayState }) {
+  const done = state.done.length > 0;
+  const planned = !done && state.planned.length > 0;
+  const rest = !done && state.rest;
+  return (
+    <span
+      className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold tabular-nums ${
+        done
+          ? "bg-accent text-zinc-950"
+          : planned
+            ? "border-2 border-accent text-accent"
+            : rest
+              ? "bg-zinc-800 text-zinc-300"
+              : "border border-dashed border-zinc-700 text-zinc-400"
+      }`}
+    >
+      {parse(day).getDate()}
+      {planned && (
+        <span className="absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-accent text-zinc-950">
+          <DumbbellIcon className="h-2.5 w-2.5" strokeWidth={3} />
+        </span>
+      )}
+      {rest && (
+        <span className="absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-zinc-700 bg-bg text-zinc-300">
+          <MoonIcon className="h-2.5 w-2.5" strokeWidth={2.5} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** What the day says, in words: "Pull", "Rest day", "Nothing". */
+const stateText = (s: DayState) => {
+  const names = [...s.done, ...s.planned];
+  const parts = names.length ? [names.join(", ")] : s.rest ? ["Rest day"] : [];
+  if (s.note) parts.push("note");
+  return parts.length ? parts.join(" + ") : "Nothing";
+};
+
+/** One day as it is now, an arrow, and the day as it will be. */
+function BeforeAfter({ day, before, after, highlight }: { day: string; before: DayState; after: DayState; highlight: boolean }) {
+  const card = (state: DayState, label: string, on: boolean) => (
+    <div
+      className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-2 py-2 ${
+        on ? "border-accent/70 bg-accent/10" : "border-zinc-800 bg-zinc-900"
+      }`}
+    >
+      <Marker day={day} state={state} />
+      <span className="min-w-0">
+        <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">{label}</span>
+        <span className={`line-clamp-2 block text-[13px] leading-tight font-semibold [overflow-wrap:anywhere] [word-break:normal] hyphens-auto ${on ? "text-zinc-100" : "text-zinc-300"}`}>{stateText(state)}</span>
+      </span>
+    </div>
+  );
+  return (
+    <div>
+      <p className="mb-1 text-xs font-semibold text-zinc-400">{longDate(day)}</p>
+      <div className="flex items-center gap-1">
+        {card(before, "Now", false)}
+        <ChevronLeftIcon aria-hidden className="h-5 w-5 shrink-0 rotate-180 text-zinc-400" strokeWidth={2.5} />
+        {card(after, "After", highlight)}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Confirms a drag on the calendar before anything changes: what moves from which day to which
  * (each thing on the day can be ticked off, when there's more than one), and what it replaces
@@ -52,6 +122,10 @@ export function MoveSheet({
     toRest: boolean;
     /** Workouts still planned on the to day (replaced if a rest day lands there). */
     toPlanned: string[];
+    /** Workouts finished on the to day. */
+    toDone: string[];
+    /** The to day has a note. */
+    toNote: boolean;
   } | null;
   today: string;
   onClose: () => void;
@@ -80,13 +154,41 @@ export function MoveSheet({
   const chosen = items.filter((i) => !off.has(moveKey(i)) && canMoveTo(i, to, today));
   const many = items.length > 1;
   const restMoves = chosen.some((i) => i.kind === "rest");
+  // Both days before and after, for the picture.
+  const names = (list: MoveItem[], kinds: MoveItem["kind"][]) => list.filter((i) => kinds.includes(i.kind)).map(moveName);
+  const fromBefore: DayState = {
+    done: names(items, ["done"]),
+    planned: names(items, ["split", "scheduled"]),
+    rest: items.some((i) => i.kind === "rest"),
+    note: items.some((i) => i.kind === "note"),
+  };
+  const left = items.filter((i) => !chosen.includes(i));
+  const fromAfter: DayState = {
+    done: names(left, ["done"]),
+    planned: names(left, ["split", "scheduled"]),
+    rest: left.some((i) => i.kind === "rest"),
+    note: left.some((i) => i.kind === "note"),
+  };
+  const toBefore: DayState = {
+    done: move?.toDone ?? [],
+    planned: move?.toRest ? [] : (move?.toPlanned ?? []),
+    rest: !!move?.toRest,
+    note: !!move?.toNote,
+  };
+  const toAfter: DayState = {
+    done: [...toBefore.done, ...names(chosen, ["done"])],
+    // A rest day landing replaces what's planned; a workout landing replaces the rest day.
+    planned: restMoves ? [] : [...toBefore.planned, ...names(chosen, ["split", "scheduled"])],
+    rest: restMoves || (toBefore.rest && !chosen.some(isWorkout)),
+    note: toBefore.note || chosen.some((i) => i.kind === "note"),
+  };
   const replaces =
     !move
       ? null
-      : restMoves && move.toPlanned.length
-        ? `Replaces ${move.toPlanned.join(", ")} planned on ${shortDay(to)} with a rest day.`
-        : !restMoves && move.toRest && chosen.some(isWorkout)
-          ? `${shortDay(to)} is a rest day. It won't be anymore.`
+      : restMoves && toBefore.planned.length
+        ? `${toBefore.planned.join(", ")} comes off ${shortDay(to)}.`
+        : !restMoves && toBefore.rest && chosen.some(isWorkout)
+          ? `${shortDay(to)} stops being a rest day.`
           : null;
   const title =
     chosen.length === 1 ? `Move ${moveName(chosen[0])}?` : chosen.length ? `Move ${chosen.length} things?` : "Move to another day?";
@@ -121,6 +223,8 @@ export function MoveSheet({
             </button>
           </div>
 
+          {/* With one thing to move, the picture below says it all; with more, pick which. */}
+          {many && (
           <ul className="space-y-1.5">
             {items.map((item) => {
               const key = moveKey(item);
@@ -181,13 +285,14 @@ export function MoveSheet({
               );
             })}
           </ul>
-
-          {replaces && (
-            <p className="flex items-start gap-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-300">
-              <MoonIcon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} />
-              {replaces}
-            </p>
           )}
+
+          {/* Before and after, both days: what each is now, and what it will be. */}
+          <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <BeforeAfter day={to} before={toBefore} after={toAfter} highlight />
+            <BeforeAfter day={move.from} before={fromBefore} after={fromAfter} highlight={false} />
+            {replaces && <p className="text-sm font-medium text-zinc-200">{replaces}</p>}
+          </div>
 
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="btn-ghost h-12 flex-1 text-base">
