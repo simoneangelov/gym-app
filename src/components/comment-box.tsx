@@ -8,6 +8,7 @@ import { CardDate } from "./date-decor";
 import { CardCat } from "./cat-decor";
 import { CardDoom } from "./doom-decor";
 import { CardBouquet } from "./bouquet-decor";
+import { CardPoke } from "./pokemon-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
@@ -45,6 +46,7 @@ export function CommentBox({ member, workout, memberName }: { member: string; wo
       <CardCat />
       <CardDoom />
       <CardBouquet />
+      <CardPoke />
       <input type="hidden" name="member" value={member} />
       {workout && <input type="hidden" name="workout" value={workout} />}
       <h2 className="relative flex items-center gap-2 text-lg font-black tracking-tight">
