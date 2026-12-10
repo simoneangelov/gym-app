@@ -85,7 +85,7 @@ export default async function ExercisesPage() {
       equipment,
       custom_equipment: ex.custom_equipment ?? null,
       muscles: ex.muscles ?? null,
-      last: null, lastLabel: null, best: null, spark: [] };
+      last: null, lastLabel: null, best: null, spark: [], sessions: 0 };
 
     if (equipment === "cardio") {
       const entries = (cardio ?? []).filter((c) => c.exercise_id === ex.id && c.workouts);
@@ -95,6 +95,7 @@ export default async function ExercisesPage() {
       return {
         ...base,
         last: last.workouts!.performed_on,
+        sessions: new Set(entries.map((e) => e.workouts!.performed_on)).size,
         lastLabel: shortDate(last.workouts!.performed_on),
         best: longest.distance_m
           ? `${formatDistance(longest.distance_m, distanceUnit)} ${distanceUnit}`
@@ -130,6 +131,7 @@ export default async function ExercisesPage() {
       ...base,
       last,
       lastLabel: shortDate(last),
+      sessions: points.length,
       best: weight ? `${weight} × ${best.reps}` : `${best.reps} reps`,
       spark: points.slice(-SPARK).map((p) => (weighted ? p.e1rm : p.reps)),
     };

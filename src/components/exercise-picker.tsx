@@ -11,7 +11,7 @@ import {
   splitEquipment,
   type Equipment,
 } from "@/lib/sets";
-import { cleanMuscles, MUSCLE_LABELS, MUSCLES, muscleSearchText, type Muscle } from "@/lib/muscles";
+import { cleanMuscles, guessMuscles, MUSCLE_LABELS, MUSCLES, muscleSearchText, type Muscle } from "@/lib/muscles";
 import { DescriptionField } from "./description-field";
 import { EquipmentChips, EquipmentTag, MuscleChips, MuscleText } from "./equipment";
 import { ChevronLeftIcon, PlusIcon } from "./icons";
@@ -44,21 +44,31 @@ export function equipmentFilters(exercises: Pick<ExerciseChoice, "equipment" | "
   return [...seen].map(([key, label]) => ({ key, label }));
 }
 
-/** Muscle filter chips for the muscles tagged in a list, head to toe. */
-export function muscleFilters(exercises: Pick<ExerciseChoice, "muscles">[]) {
-  const tagged = new Set(exercises.flatMap((e) => cleanMuscles(e.muscles)));
+/**
+ * The muscles an exercise counts as working for the filters: the ones picked for it, else a
+ * guess from its name ("Bench Press" → Chest). Cardio has none.
+ */
+export function filterMuscles(e: Pick<ExerciseChoice, "name" | "equipment" | "muscles">): Muscle[] {
+  const picked = cleanMuscles(e.muscles);
+  if (picked.length || e.equipment === "cardio") return picked;
+  return guessMuscles(e.name);
+}
+
+/** Muscle filter chips for the muscles in a list (picked or guessed), head to toe. */
+export function muscleFilters(exercises: Pick<ExerciseChoice, "name" | "equipment" | "muscles">[]) {
+  const tagged = new Set(exercises.flatMap(filterMuscles));
   return MUSCLES.filter((m) => tagged.has(m));
 }
 
 /** Does an exercise pass the equipment and muscle filters (null: any)? */
 export function passesFilters(
-  e: Pick<ExerciseChoice, "equipment" | "custom_equipment" | "muscles">,
+  e: Pick<ExerciseChoice, "name" | "equipment" | "custom_equipment" | "muscles">,
   equipment: string | null,
   muscle: Muscle | null,
 ) {
   return (
     (!equipment || equipmentKey(e.equipment, e.custom_equipment) === equipment) &&
-    (!muscle || cleanMuscles(e.muscles).includes(muscle))
+    (!muscle || filterMuscles(e).includes(muscle))
   );
 }
 
@@ -68,8 +78,8 @@ const filterChip = (on: boolean) =>
   }`;
 
 /**
- * Filter chips for an exercise list: one row of equipment (with All, which clears both) and,
- * once any exercise has muscles, one row of muscles. Each row swipes sideways; tapping the
+ * Filter chips for an exercise list: one row of equipment (with All, which clears every filter)
+ * and, once any exercise has muscles (picked or guessed from its name), one row of muscles. Each row swipes sideways; tapping the
  * picked chip again clears it.
  */
 export function ExerciseFilters({
@@ -79,31 +89,44 @@ export function ExerciseFilters({
   onEquipment,
   onMuscle,
   bleed = "-mx-5 px-5",
+  othersActive = false,
+  onClear,
+  wrapWide = false,
 }: {
-  exercises: Pick<ExerciseChoice, "equipment" | "custom_equipment" | "muscles">[];
+  exercises: Pick<ExerciseChoice, "name" | "equipment" | "custom_equipment" | "muscles">[];
   equipment: string | null;
   muscle: Muscle | null;
   onEquipment: (key: string | null) => void;
   onMuscle: (m: Muscle | null) => void;
   /** Negative margin plus padding so the rows scroll to the container's edges. */
   bleed?: string;
+  /** Other filters (outside these chips) are on, so All isn't lit. */
+  othersActive?: boolean;
+  /** All also clears those other filters. */
+  onClear?: () => void;
+  /** On desktop (lg+), wrap the chips onto more lines instead of swiping. */
+  wrapWide?: boolean;
 }) {
+  const clear = () => (onEquipment(null), onMuscle(null), onClear?.());
+  const none = !equipment && !muscle && !othersActive;
   const equipmentChips = equipmentFilters(exercises);
   const muscleChips = muscleFilters(exercises);
   const showEquipment = equipmentChips.length > 1 || !!equipment;
   const showMuscles = muscleChips.length > 0;
   if (!showEquipment && !showMuscles) return null;
   // Room above and below so the chips' outlines aren't cut off; no scrollbar.
-  const row = `no-scrollbar ${bleed} flex shrink-0 items-center gap-2 overflow-x-auto py-0.5`;
+  const row = `no-scrollbar ${bleed} flex shrink-0 items-center gap-2 overflow-x-auto py-0.5 ${
+    wrapWide ? "lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0" : ""
+  }`;
   return (
     <div className="mt-3 shrink-0 space-y-2">
       {showEquipment && (
         <div className={row} role="group" aria-label="Filter by equipment">
           <button
             type="button"
-            onClick={() => (onEquipment(null), onMuscle(null))}
-            aria-pressed={!equipment && !muscle}
-            className={filterChip(!equipment && !muscle)}
+            onClick={clear}
+            aria-pressed={none}
+            className={filterChip(none)}
           >
             All
           </button>
@@ -123,7 +146,7 @@ export function ExerciseFilters({
       {showMuscles && (
         <div className={row} role="group" aria-label="Filter by muscle">
           {!showEquipment && (
-            <button type="button" onClick={() => onMuscle(null)} aria-pressed={!muscle} className={filterChip(!muscle)}>
+            <button type="button" onClick={clear} aria-pressed={none} className={filterChip(none)}>
               All
             </button>
           )}

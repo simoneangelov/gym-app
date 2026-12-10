@@ -22,7 +22,84 @@ export type ExerciseListRow = {
   best: string | null;
   /** Recent sessions' est. 1RM (or reps, distance), oldest first, for the little trend line. */
   spark: number[];
+  /** How many workouts it's been done in. */
+  sessions: number;
 };
+
+const WHEN = {
+  any: "Any time",
+  week: "Past week",
+  month: "Past 30 days",
+  stale: "Not in 30+ days",
+  never: "Never done",
+} as const;
+type When = keyof typeof WHEN;
+
+const SORTS = {
+  recent: "Recent",
+  most: "Most done",
+  az: "A–Z",
+} as const;
+type Sort = keyof typeof SORTS;
+
+/** Today in the phone's own time zone, YYYY-MM-DD. */
+function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Whole days from one YYYY-MM-DD to another. */
+function daysBetween(from: string, to: string) {
+  const ms = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  return Math.round((ms(to) - ms(from)) / 86_400_000);
+}
+
+function passesWhen(last: string | null, when: When, today: string) {
+  if (when === "any") return true;
+  if (when === "never") return !last;
+  if (!last) return false;
+  const ago = daysBetween(last, today);
+  return when === "week" ? ago < 7 : when === "month" ? ago < 30 : ago >= 30;
+}
+
+/** A small pill that opens the phone's own picker; shows the chosen option. */
+function PillSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  on,
+}: {
+  label: string;
+  value: T;
+  options: Record<T, string>;
+  onChange: (v: T) => void;
+  /** Lit up (accent outline) when it's narrowing the list. */
+  on?: boolean;
+}) {
+  return (
+    <label
+      className={`relative flex h-8 shrink-0 items-center gap-1 rounded-full border pr-2.5 pl-3 text-xs font-medium whitespace-nowrap transition ${
+        on ? "border-accent bg-zinc-900 text-accent" : "border-zinc-800 bg-zinc-900 text-zinc-300"
+      }`}
+    >
+      <span className="sr-only">{label}</span>
+      {options[value]}
+      <ChevronDownIcon className="h-3.5 w-3.5 opacity-70" />
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+      >
+        {(Object.keys(options) as T[]).map((k) => (
+          <option key={k} value={k}>
+            {options[k]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 /** A tiny trend line: no axes, just the shape of the last few sessions. */
 function Sparkline({ values }: { values: number[] }) {
@@ -52,7 +129,8 @@ function Sparkline({ values }: { values: number[] }) {
 /**
  * History → Exercises: one row per exercise (name, equipment, last time, a small trend line
  * and the best set), most recent first. Each opens the exercise's own page. The + adds a new
- * exercise to your library; a search box shows up once the list gets long.
+ * exercise to your library; a search box shows up once the list gets long. Filters: equipment
+ * and muscle chips, when you last did it, and a sort (recent, most done, A–Z).
  */
 export function ExerciseList({
   rows,
@@ -71,8 +149,16 @@ export function ExerciseList({
   const list = useRef<HTMLUListElement>(null);
   const [equipment, setEquipment] = useState<string | null>(null);
   const [muscle, setMuscle] = useState<Muscle | null>(null);
-  const filtering = !!query.trim() || !!equipment || !!muscle;
-  const shown = rows.filter((r) => passesFilters(r, equipment, muscle) && exerciseMatches(exerciseSearchText(r), query));
+  const [when, setWhen] = useState<When>("any");
+  const [sort, setSort] = useState<Sort>("recent");
+  const filtering = !!query.trim() || !!equipment || !!muscle || when !== "any";
+  const today = localToday();
+  const shown = rows.filter(
+    (r) => passesFilters(r, equipment, muscle) && passesWhen(r.last, when, today) && exerciseMatches(exerciseSearchText(r), query),
+  );
+  // Rows come most recent first; the other sorts fall back to that order on ties.
+  if (sort === "az") shown.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "most") shown.sort((a, b) => b.sessions - a.sessions);
 
   useEffect(() => {
     if (added) list.current?.querySelector(`[data-id="${added}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -113,8 +199,20 @@ export function ExerciseList({
           muscle={muscle}
           onEquipment={setEquipment}
           onMuscle={setMuscle}
+          othersActive={when !== "any"}
+          onClear={() => setWhen("any")}
+          wrapWide
           bleed="-mx-4 px-4"
         />
+      )}
+      {rows.length > 3 && (
+        <div className="flex items-center gap-2">
+          <p className="mr-auto px-1 text-xs text-zinc-500 tabular-nums" aria-live="polite">
+            {shown.length} {shown.length === 1 ? "exercise" : "exercises"}
+          </p>
+          <PillSelect label="Last done" value={when} options={WHEN} onChange={setWhen} on={when !== "any"} />
+          <PillSelect label="Sort by" value={sort} options={SORTS} onChange={setSort} />
+        </div>
       )}
       {rows.length === 0 && <p className="card p-6 text-center text-zinc-400">{empty}</p>}
       {shown.length > 0 && (
@@ -132,6 +230,9 @@ export function ExerciseList({
                   <span className="mt-1 flex items-center gap-2 text-xs text-zinc-500">
                     <EquipmentTag equipment={r.equipment} custom={r.custom_equipment} />
                     {r.lastLabel && <span className="truncate">{r.lastLabel}</span>}
+                    {sort === "most" && r.sessions > 0 && (
+                      <span className="shrink-0 tabular-nums">{r.sessions === 1 ? "once" : `${r.sessions} times`}</span>
+                    )}
                   </span>
                   <MuscleText muscles={r.muscles} className="mt-1 block" />
                 </span>
