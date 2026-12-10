@@ -351,6 +351,40 @@
   --cat-star: #e9d58a;
 }
 
+/* Pokémon (key "pokemon"): sunny cream page, deep navy text, capture-ball red accent with white
+   text on it (5.3:1), classic blue for "done". Decorations in components/pokemon-decor.tsx. */
+:root[data-theme="pokemon"] {
+  color-scheme: light;
+  --color-bg: #fdf6e3;
+  --color-accent: #d42a20;
+  /* zinc-950 is text on the accent: white on red. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #ffffff;
+  --color-zinc-800: #f0e2bc;
+  --color-zinc-700: #e2cd96;
+  --color-zinc-600: #b39d6c;
+  /* Muted text, still 5.5:1 on the page. */
+  --color-zinc-500: #4f5e86;
+  --color-zinc-400: #3b4870;
+  --color-zinc-300: #2c3860;
+  --color-zinc-200: #212b4f;
+  --color-zinc-100: #182040;
+  --color-zinc-50: #10162e;
+  --color-amber-400: #9a5b00;
+  --color-red-400: #c81e1e;
+  --color-red-950: #fecaca;
+  /* Done for today: classic blue, so it doesn't look like the red buttons (6:1 with white). */
+  --color-done: #2a5db0;
+  --color-on-done: #ffffff;
+  --pill-fg: #2a5db0;
+  --pill-bg: color-mix(in oklab, #2a5db0 10%, transparent);
+  /* Superset colors: red, blue, grass green, electric gold. */
+  --ss-1: #d42a20;
+  --ss-2: #2a5db0;
+  --ss-3: #3a8a3a;
+  --ss-4: #c08600;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -857,6 +891,76 @@ summary::-webkit-details-marker {
 }
 @media (prefers-reduced-motion: reduce) {
   .cat-tail {
+    animation: none;
+  }
+}
+
+/* Pokémon extras (components/pokemon-decor.tsx): a capture ball in the header that wobbles now
+   and then, type badges under the header, a bold rounded blue title, a ball outline and bolts on
+   the red cards, and faint balls and badges behind the page. */
+:root:not([data-theme="pokemon"]) .poke-only,
+:root:not([data-theme="pokemon"]) .poke-backdrop,
+:root[data-theme="pokemon"] .not-poke {
+  display: none;
+}
+.poke-bolt {
+  fill: #f2b705;
+}
+.poke-flame {
+  fill: #ef6a1f;
+}
+.poke-leaf {
+  fill: #3a9a46;
+}
+.poke-drop {
+  fill: #2f7bd6;
+}
+.poke-spark {
+  fill: #f2b705;
+}
+.poke-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  background: radial-gradient(80% 45% at 100% 0%, rgb(255 203 46 / 0.22), transparent 70%), #fdf6e3;
+}
+.poke-backdrop > svg {
+  opacity: 0.16;
+}
+:root[data-theme="pokemon"] .card,
+:root[data-theme="pokemon"] .done-card {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="pokemon"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 7%, var(--color-zinc-900));
+}
+:root[data-theme="pokemon"] .btn-ghost {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="pokemon"] .site-title {
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", var(--font-sans), sans-serif;
+  font-weight: 900;
+  letter-spacing: 0;
+  color: #2a5db0;
+}
+:root[data-theme="pokemon"] [data-site-header] {
+  margin-bottom: 1rem;
+}
+/* The header ball gives a quick shake every few seconds, like it's about to pop open. */
+.poke-wobble {
+  transform-origin: 50% 90%;
+  animation: poke-wobble 4.5s ease-in-out infinite;
+}
+@keyframes poke-wobble {
+  0%, 76%, 100% { transform: rotate(0); }
+  80% { transform: rotate(-14deg); }
+  85% { transform: rotate(12deg); }
+  90% { transform: rotate(-7deg); }
+  95% { transform: rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .poke-wobble {
     animation: none;
   }
 }
