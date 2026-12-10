@@ -11,6 +11,7 @@ import { CardParis } from "./paris-decor";
 import { CardDate } from "./date-decor";
 import { CardCat } from "./cat-decor";
 import { CardDoom } from "./doom-decor";
+import { CardBouquet } from "./bouquet-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
@@ -97,6 +98,7 @@ function UpNextButton({
       <CardDate />
       <CardCat />
       <CardDoom />
+      <CardBouquet />
       {/* Barbie theme: a faint monogram sticker, like the live banner's. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={96} sparkle={false} />
