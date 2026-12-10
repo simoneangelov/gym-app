@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Lobster } from "next/font/google";
+import { Cormorant_Garamond, Geist, Geist_Mono, Lobster } from "next/font/google";
 import { GothamSky } from "@/components/batman-decor";
 import { ParisToile } from "@/components/paris-decor";
 import { DateNightBackdrop } from "@/components/date-decor";
 import { CatBackdrop } from "@/components/cat-decor";
 import { GlamBackdrop } from "@/components/glam-decor";
+import { BouquetBackdrop } from "@/components/bouquet-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, SideBar, TabBar } from "@/components/nav";
 import { Charms } from "@/components/charms";
@@ -17,6 +18,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 // Script for the Barbie theme's monogram (an original mark, not a brand logo).
 const script = Lobster({ variable: "--font-lobster", weight: "400", subsets: ["latin"] });
+// Elegant serif italic for the Bouquet theme's title.
+const florist = Cormorant_Garamond({ variable: "--font-florist", weight: "600", style: "italic", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Lift Log",
@@ -43,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme={DEFAULT_THEME}
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${florist.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
@@ -71,6 +74,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <CatBackdrop />
         {/* Getting Ready: a faint scatter of lipsticks, brushes, dryers and perfume behind everything. */}
         <GlamBackdrop />
+        {/* Bouquet: faint scattered blooms and eucalyptus behind everything. */}
+        <BouquetBackdrop />
         <MonogramPattern />
         <Charms />
       </body>

@@ -11,6 +11,7 @@ import { CardParis } from "./paris-decor";
 import { CardDate } from "./date-decor";
 import { CardCat } from "./cat-decor";
 import { CardVanity } from "./glam-decor";
+import { CardBouquet } from "./bouquet-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
@@ -94,6 +95,7 @@ export function LiveHero({
       <CardDate />
       <CardCat />
       <CardVanity />
+      <CardBouquet />
       {/* Barbie theme: a big faint monogram sticker on the banner. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={110} sparkle={false} />
