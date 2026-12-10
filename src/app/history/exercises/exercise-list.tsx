@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EquipmentTag, MuscleText } from "@/components/equipment";
-import { ExerciseFilters, exerciseSearchText, passesFilters } from "@/components/exercise-picker";
-import type { Muscle } from "@/lib/muscles";
+import { exerciseSearchText, filterMuscles } from "@/components/exercise-picker";
+import { MUSCLE_LABELS, MUSCLES } from "@/lib/muscles";
 import { ChevronDownIcon } from "@/components/icons";
 import { exerciseMatches } from "@/lib/sets";
 import { NewExerciseButton } from "./new-exercise-button";
@@ -24,6 +24,8 @@ export type ExerciseListRow = {
   spark: number[];
   /** How many workouts it's been done in. */
   sessions: number;
+  /** Every equipment it's been done with (filter key and label). */
+  equipmentUsed: { key: string; label: string }[];
 };
 
 const WHEN = {
@@ -69,8 +71,11 @@ function PillSelect<T extends string>({
   options,
   onChange,
   on,
+  display,
 }: {
   label: string;
+  /** What the pill says, if not the chosen option's text. */
+  display?: string;
   value: T;
   options: Record<T, string>;
   onChange: (v: T) => void;
@@ -84,7 +89,7 @@ function PillSelect<T extends string>({
       }`}
     >
       <span className="sr-only">{label}</span>
-      {options[value]}
+      <span className="max-w-36 truncate">{display ?? options[value]}</span>
       <ChevronDownIcon className="h-3.5 w-3.5 opacity-70" />
       <select
         value={value}
@@ -129,8 +134,9 @@ function Sparkline({ values }: { values: number[] }) {
 /**
  * History → Exercises: one row per exercise (name, equipment, last time, a small trend line
  * and the best set), most recent first. Each opens the exercise's own page. The + adds a new
- * exercise to your library; a search box shows up once the list gets long. Filters: equipment
- * and muscle chips, when you last did it, and a sort (recent, most done, A–Z).
+ * exercise to your library; a search box shows up once the list gets long. Filters are small
+ * dropdown pills: equipment (any it's been done with), muscle (picked, else guessed from the
+ * name), when you last did it, and a sort (recent, most done, A–Z).
  */
 export function ExerciseList({
   rows,
@@ -147,14 +153,42 @@ export function ExerciseList({
   // A just-added exercise: scrolled to and briefly highlighted once it shows up in the list.
   const [added, setAdded] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
-  const [equipment, setEquipment] = useState<string | null>(null);
-  const [muscle, setMuscle] = useState<Muscle | null>(null);
+  const [equipment, setEquipment] = useState("all");
+  const [muscle, setMuscle] = useState("all");
   const [when, setWhen] = useState<When>("any");
   const [sort, setSort] = useState<Sort>("recent");
-  const filtering = !!query.trim() || !!equipment || !!muscle || when !== "any";
+  const narrowed = equipment !== "all" || muscle !== "all" || when !== "any";
+  const filtering = !!query.trim() || narrowed;
   const today = localToday();
+  const musclesOf = (r: ExerciseListRow) => filterMuscles(r) as string[];
+
+  // Dropdown choices: everything you've done exercises with (built-in and your own), and every
+  // muscle (picked or guessed from the name), each with how many exercises have it.
+  const equipmentCount = new Map<string, { label: string; n: number }>();
+  for (const r of rows)
+    for (const e of r.equipmentUsed) {
+      const c = equipmentCount.get(e.key) ?? { label: e.label, n: 0 };
+      c.n++;
+      equipmentCount.set(e.key, c);
+    }
+  const equipmentOptions: Record<string, string> = { all: "All equipment" };
+  for (const [key, c] of [...equipmentCount].sort((a, b) => a[1].label.localeCompare(b[1].label)))
+    equipmentOptions[key] = `${c.label} (${c.n})`;
+  if (equipment !== "all" && !equipmentOptions[equipment]) equipmentOptions[equipment] = "Equipment";
+  const muscleOptions: Record<string, string> = { all: "All muscles" };
+  for (const m of MUSCLES) {
+    const n = rows.filter((r) => musclesOf(r).includes(m)).length;
+    if (n) muscleOptions[m] = `${MUSCLE_LABELS[m]} (${n})`;
+  }
+  // The pill shows the name without the count.
+  const pillLabel = (opts: Record<string, string>, v: string) => opts[v]?.replace(/ \(\d+\)$/, "");
+
   const shown = rows.filter(
-    (r) => passesFilters(r, equipment, muscle) && passesWhen(r.last, when, today) && exerciseMatches(exerciseSearchText(r), query),
+    (r) =>
+      (equipment === "all" || r.equipmentUsed.some((e) => e.key === equipment)) &&
+      (muscle === "all" || musclesOf(r).includes(muscle)) &&
+      passesWhen(r.last, when, today) &&
+      exerciseMatches(exerciseSearchText(r), query),
   );
   // Rows come most recent first; the other sorts fall back to that order on ties.
   if (sort === "az") shown.sort((a, b) => a.name.localeCompare(b.name));
@@ -193,26 +227,43 @@ export function ExerciseList({
         </div>
       )}
       {rows.length > 3 && (
-        <ExerciseFilters
-          exercises={rows}
-          equipment={equipment}
-          muscle={muscle}
-          onEquipment={setEquipment}
-          onMuscle={setMuscle}
-          othersActive={when !== "any"}
-          onClear={() => setWhen("any")}
-          wrapWide
-          bleed="-mx-4 px-4"
-        />
-      )}
-      {rows.length > 3 && (
-        <div className="flex items-center gap-2">
-          <p className="mr-auto px-1 text-xs text-zinc-500 tabular-nums" aria-live="polite">
-            {shown.length} {shown.length === 1 ? "exercise" : "exercises"}
-          </p>
-          <PillSelect label="Last done" value={when} options={WHEN} onChange={setWhen} on={when !== "any"} />
-          <PillSelect label="Sort by" value={sort} options={SORTS} onChange={setSort} />
-        </div>
+        <>
+          {/* Swipes sideways if it doesn't fit. */}
+          <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 py-0.5 lg:mx-0 lg:flex-wrap lg:px-0">
+            <PillSelect
+              label="Equipment"
+              value={equipment}
+              options={equipmentOptions}
+              display={equipment === "all" ? "Equipment" : pillLabel(equipmentOptions, equipment)}
+              onChange={setEquipment}
+              on={equipment !== "all"}
+            />
+            <PillSelect
+              label="Muscle"
+              value={muscle}
+              options={muscleOptions}
+              display={muscle === "all" ? "Muscle" : pillLabel(muscleOptions, muscle)}
+              onChange={setMuscle}
+              on={muscle !== "all"}
+            />
+            <PillSelect label="Last done" value={when} options={WHEN} onChange={setWhen} on={when !== "any"} />
+            <PillSelect label="Sort by" value={sort} options={SORTS} onChange={setSort} />
+          </div>
+          <div className="flex min-h-5 items-center gap-3 px-1 text-xs text-zinc-500">
+            <p className="tabular-nums" aria-live="polite">
+              {shown.length} {shown.length === 1 ? "exercise" : "exercises"}
+            </p>
+            {narrowed && (
+              <button
+                type="button"
+                onClick={() => (setEquipment("all"), setMuscle("all"), setWhen("any"))}
+                className="font-semibold text-accent"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </>
       )}
       {rows.length === 0 && <p className="card p-6 text-center text-zinc-400">{empty}</p>}
       {shown.length > 0 && (
