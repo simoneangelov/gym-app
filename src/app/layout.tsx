@@ -5,6 +5,7 @@ import { ParisToile } from "@/components/paris-decor";
 import { DateNightBackdrop } from "@/components/date-decor";
 import { CatBackdrop } from "@/components/cat-decor";
 import { BouquetBackdrop } from "@/components/bouquet-decor";
+import { PokeBackdrop } from "@/components/pokemon-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, SideBar, TabBar } from "@/components/nav";
 import { Charms } from "@/components/charms";
@@ -73,6 +74,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <CatBackdrop />
         {/* Bouquet: faint scattered blooms and eucalyptus behind everything. */}
         <BouquetBackdrop />
+        {/* Pokémon: faint capture balls and type badges behind everything. */}
+        <PokeBackdrop />
         <MonogramPattern />
         <Charms />
       </body>
