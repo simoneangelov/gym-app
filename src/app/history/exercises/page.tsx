@@ -8,6 +8,7 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { e1rm, topSet, withBodyWeight, workingSets, type TrendSession } from "@/lib/trends";
 import { isWeightUnit, toUnit } from "@/lib/units";
+import { equipmentKey, equipmentLabel } from "@/lib/sets";
 import { ExerciseList, type ExerciseListRow } from "./exercise-list";
 
 type ExerciseRow = {
@@ -18,6 +19,8 @@ type ExerciseRow = {
   muscles?: string[] | null;
   /** Its own lb/kg, if set. */
   unit?: string | null;
+  /** Each workout's equipment for it (equipment can change per workout). */
+  workout_exercises?: { equipment: string | null; custom_equipment: string | null }[];
   workout_sets: {
     reps: number;
     weight: number;
@@ -32,6 +35,16 @@ type CardioRow = {
   duration_seconds: number | null;
   workouts: { performed_on: string } | null;
 };
+
+/** Each equipment (filter key and label) once, in the order given. */
+function equipmentUsed(list: { equipment: string | null; custom_equipment: string | null }[]) {
+  const seen = new Map<string, string>();
+  for (const e of list) {
+    const key = equipmentKey(e.equipment, e.custom_equipment);
+    if (key && !seen.has(key)) seen.set(key, equipmentLabel(e.equipment, e.custom_equipment)!);
+  }
+  return [...seen].map(([key, label]) => ({ key, label }));
+}
 
 const SPARK = 12; // sessions in each row's trend line
 
@@ -60,7 +73,9 @@ export default async function ExercisesPage() {
     supabase
       .from("exercises")
       // "*" so this keeps working whether or not newer columns exist yet.
-      .select("*, workout_sets(reps, weight, set_type, workout_id, workouts(performed_on))")
+      .select(
+        "*, workout_exercises(equipment, custom_equipment), workout_sets(reps, weight, set_type, workout_id, workouts(performed_on))",
+      )
       .order("name")
       .returns<ExerciseRow[]>(),
     supabase.from("body_weights").select("measured_on, weight").order("measured_on"),
@@ -85,6 +100,11 @@ export default async function ExercisesPage() {
       equipment,
       custom_equipment: ex.custom_equipment ?? null,
       muscles: ex.muscles ?? null,
+      // Every equipment it's been done with, and what it starts with next time.
+      equipmentUsed: equipmentUsed([
+        { equipment, custom_equipment: ex.custom_equipment ?? null },
+        ...(ex.workout_exercises ?? []),
+      ]),
       last: null, lastLabel: null, best: null, spark: [], sessions: 0 };
 
     if (equipment === "cardio") {

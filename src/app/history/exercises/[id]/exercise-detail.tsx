@@ -4,10 +4,10 @@ import { cardioSummary, distanceUnitFor, formatDistance, formatDuration, fromMet
 import { prWorkouts, recentChange, repRecords, sessionPoints, setsLine, weeklyRate } from "@/lib/exercise-stats";
 import { formatDate, formatWeight } from "@/lib/format";
 import { equipmentKey, equipmentLabel } from "@/lib/sets";
-import { musclesLabel } from "@/lib/muscles";
 import { analyzeTrend, bodyWeightOn, withBodyWeight, workingSets, type TrendSession } from "@/lib/trends";
 import { toUnit, type WeightUnit } from "@/lib/units";
 import { ExerciseActions } from "./exercise-actions";
+import { MuscleLine } from "./muscle-line";
 import { ExerciseChart, type ChartMetric } from "./exercise-chart";
 
 export type SetRow = {
@@ -210,7 +210,15 @@ export function ExerciseDetail({
           </span>
         )}
         <h1 className="mt-2 text-3xl leading-tight font-black tracking-tight break-words">{exercise.name}</h1>
-        {musclesLabel(exercise.muscles) && <p className="mt-1 text-sm font-medium text-zinc-400">{musclesLabel(exercise.muscles)}</p>}
+        <MuscleLine
+          id={exercise.id}
+          name={exercise.name}
+          equipment={equipment}
+          customEquipment={exercise.custom_equipment ?? null}
+          muscles={exercise.muscles ?? null}
+          description={exercise.description ?? null}
+          canEdit={!isVisitor}
+        />
         {exercise.description && <p className="mt-1 text-sm text-zinc-400">{exercise.description}</p>}
       </header>
     </>
