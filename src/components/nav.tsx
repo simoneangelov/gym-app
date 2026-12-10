@@ -7,6 +7,7 @@ import { HeaderBat } from "./batman-decor";
 import { CafeAwning, HeaderEiffel } from "./paris-decor";
 import { HeartGarland, HeaderHearts } from "./date-decor";
 import { HeaderCat, PawTrail } from "./cat-decor";
+import { DoomPlate, HeaderDoom } from "./doom-decor";
 import { MStripe } from "./bmw-decor";
 import { StringLights } from "./christmas-decor";
 import { Monogram } from "./monogram";
@@ -31,6 +32,8 @@ export function Nav() {
       <HeartGarland />
       {/* Cat themes: a trail of paw prints. */}
       <PawTrail />
+      {/* Doomsday: a riveted steel plate. */}
+      <DoomPlate />
     </header>
   );
 }
@@ -39,7 +42,7 @@ function Title({ text, emoji, wrap }: { text: string; emoji?: string | null; /**
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
       {emoji && (
-        <span aria-hidden className="not-barbie not-batman not-paris not-date not-cat shrink-0 text-2xl leading-none">
+        <span aria-hidden className="not-barbie not-batman not-paris not-date not-cat not-doom shrink-0 text-2xl leading-none">
           {emoji}
         </span>
       )}
@@ -51,6 +54,8 @@ function Title({ text, emoji, wrap }: { text: string; emoji?: string | null; /**
       <HeaderHearts />
       {/* Cat themes: a cat face instead of the emoji. */}
       <HeaderCat />
+      {/* Doomsday theme: a hooded iron mask instead of the emoji. */}
+      <HeaderDoom />
       {/* Barbie theme: a hot-pink script monogram of the name's first letter instead of the emoji. */}
       <span className="barbie-only">
         <Monogram letter={text.trim().charAt(0).toUpperCase() || "S"} size={30} />

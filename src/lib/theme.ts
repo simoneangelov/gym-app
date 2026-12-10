@@ -1,4 +1,4 @@
-export const THEMES = ["dark", "light", "pink", "christmas", "white-christmas", "bmw", "batman", "paris", "date", "cat", "cat-night"] as const;
+export const THEMES = ["dark", "light", "pink", "christmas", "white-christmas", "bmw", "batman", "paris", "date", "cat", "cat-night", "doom"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const DEFAULT_THEME: Theme = "dark";
@@ -18,6 +18,7 @@ export const THEME_LABELS: Record<Theme, string> = {
   date: "Date Night",
   cat: "Cat Café",
   "cat-night": "Midnight Cat",
+  doom: "Doomsday",
 };
 
 /** Page background per theme; also used for the browser's theme-color. */
@@ -33,6 +34,7 @@ export const THEME_BG: Record<Theme, string> = {
   date: "#1a0910",
   cat: "#fbf1e6",
   "cat-night": "#11121c",
+  doom: "#090c0a",
 };
 
 export function isTheme(v: unknown): v is Theme {

@@ -17,6 +17,7 @@ const SWATCH: Record<Theme, string> = {
   date: "linear-gradient(135deg, #1a0910 50%, #f27d9b 50% 75%, #f3c98b 75%)",
   cat: "linear-gradient(135deg, #fbf1e6 50%, #b04510 50% 75%, #2f6d62 75%)",
   "cat-night": "linear-gradient(135deg, #11121c 50%, #ffad42 50% 75%, #9ee6b0 75%)",
+  doom: "linear-gradient(135deg, #090c0a 50%, #46e08a 50% 75%, #8a9a94 75%)",
 };
 
 function apply(theme: Theme) {
