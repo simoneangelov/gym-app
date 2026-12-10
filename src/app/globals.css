@@ -421,6 +421,18 @@ summary::-webkit-details-marker {
 .picker-sheet[open] {
   animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* Tablets and desktop: the same pop-ups are centered cards, so they fade in instead. */
+@keyframes pop-in {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+@media (width >= 40rem) {
+  .picker-sheet[open] {
+    animation-name: pop-in;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .picker-sheet[open] {
     animation: none;
