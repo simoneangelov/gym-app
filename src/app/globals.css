@@ -385,6 +385,40 @@
   --doom-glow: #7dffaa;
 }
 
+/* Getting Ready (key "glam"): blush-nude page, espresso text, lipstick-rose accent with white
+   text on it (6:1), rose gold for "done". Decorations in components/glam-decor.tsx. */
+:root[data-theme="glam"] {
+  color-scheme: light;
+  --color-bg: #fbeee8;
+  --color-accent: #b0365b;
+  /* zinc-950 is text on the accent: white on lipstick rose. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #fffaf7;
+  --color-zinc-800: #f2dcd4;
+  --color-zinc-700: #e6c4b8;
+  --color-zinc-600: #c7a49c;
+  /* Muted text, still 5.3:1 on the page. */
+  --color-zinc-500: #7d5a5e;
+  --color-zinc-400: #634448;
+  --color-zinc-300: #4f3438;
+  --color-zinc-200: #42292d;
+  --color-zinc-100: #3d2428;
+  --color-zinc-50: #2c181b;
+  --color-amber-400: #9a5b0a;
+  --color-red-400: #c81e1e;
+  --color-red-950: #fecaca;
+  /* Done for today: rose gold, so it doesn't look like the lipstick buttons (5.7:1 with white). */
+  --color-done: #93564a;
+  --color-on-done: #ffffff;
+  --pill-fg: #8c4a5e;
+  --pill-bg: color-mix(in oklab, #b0365b 10%, transparent);
+  /* Superset colors: lipstick, rose gold, mauve, champagne bronze. */
+  --ss-1: #b0365b;
+  --ss-2: #93564a;
+  --ss-3: #8a5a9e;
+  --ss-4: #9a6a2a;
+}
+
 /* Bouquet (key "bouquet"): an upscale florist's bouquet. Tissue-cream page, deep plum-brown ink,
    dusty-rose accent with white text on it (5.7:1), eucalyptus sage for "done". Decorations in
    components/bouquet-decor.tsx. */
@@ -1046,6 +1080,65 @@ summary::-webkit-details-marker {
 }
 @media (prefers-reduced-motion: reduce) {
   .poke-wobble {
+    animation: none;
+  }
+}
+
+/* Getting Ready extras (components/glam-decor.tsx): a lipstick in the header, a bar of vanity
+   bulbs under it, a glam serif title, a bulb-lit vanity mirror + lipstick, perfume and brush on
+   the lipstick cards, and a faint scatter of beauty things behind the page. Only the mirror
+   bulbs twinkle. */
+:root:not([data-theme="glam"]) .glam-only,
+:root:not([data-theme="glam"]) .glam-backdrop,
+:root[data-theme="glam"] .not-glam {
+  display: none;
+}
+.glam-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  /* A soft vanity glow from the top, warm blush toward the bottom. */
+  background:
+    radial-gradient(90% 40% at 50% -8%, rgb(255 246 232 / 0.9), transparent 70%),
+    radial-gradient(120% 45% at 50% 108%, rgb(240 196 186 / 0.45), transparent 70%),
+    #fbeee8;
+}
+.glam-backdrop > svg {
+  opacity: 0.32;
+}
+:root[data-theme="glam"] .card,
+:root[data-theme="glam"] .done-card,
+:root[data-theme="glam"] .btn-ghost {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="glam"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 6%, var(--color-zinc-900));
+}
+:root[data-theme="glam"] .site-title {
+  font-family: "Didot", "Bodoni 72", "Playfair Display", Georgia, ui-serif, serif;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--color-zinc-50);
+}
+:root[data-theme="glam"] [data-site-header] {
+  margin-bottom: 0.875rem;
+}
+/* Round warm-white bulbs with a soft glow, on a thin rose-gold bar. */
+.glam-bulbs {
+  background:
+    radial-gradient(circle at 50% 7px, #fffdf6 0 3.2px, rgb(255 226 178 / 0.75) 3.6px, rgb(255 226 178 / 0) 6.5px) 0 0 / 24px 14px repeat-x,
+    linear-gradient(90deg, #c98f78, #e8bfa8 50%, #c98f78) 0 0 / 100% 3px no-repeat;
+}
+.glam-bulb {
+  animation: glam-twinkle 2.8s ease-in-out infinite alternate;
+}
+@keyframes glam-twinkle {
+  0% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glam-bulb {
     animation: none;
   }
 }

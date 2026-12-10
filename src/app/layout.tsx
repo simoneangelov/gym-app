@@ -5,6 +5,7 @@ import { ParisToile } from "@/components/paris-decor";
 import { DateNightBackdrop } from "@/components/date-decor";
 import { CatBackdrop } from "@/components/cat-decor";
 import { DoomBackdrop } from "@/components/doom-decor";
+import { GlamBackdrop } from "@/components/glam-decor";
 import { BouquetBackdrop } from "@/components/bouquet-decor";
 import { PokeBackdrop } from "@/components/pokemon-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
@@ -77,6 +78,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <CatBackdrop />
         {/* Doomsday: iron plates, a castle on a crag and green energy behind everything. */}
         <DoomBackdrop />
+        {/* Getting Ready: a faint scatter of lipsticks, brushes, dryers and perfume behind everything. */}
+        <GlamBackdrop />
         {/* Bouquet: faint scattered blooms and eucalyptus behind everything. */}
         <BouquetBackdrop />
         {/* Pokémon: faint capture balls and type badges behind everything. */}
