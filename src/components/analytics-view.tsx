@@ -141,16 +141,18 @@ export function AnalyticsView({ stats, types, unit }: { stats: Stats; types: Wor
   const maxSets = Math.max(1, ...stats.mostTrained.map((e) => e.sets));
 
   return (
-    <div className="space-y-4">
+    <div data-wide className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4 xl:gap-4">
         <Tile value={target ? `${inWeek.length}/${target}` : String(inWeek.length)} label="This week" sub={target ? "of your split" : undefined} />
         <Tile value={String(streak)} label="Week streak" sub={streak === 1 ? "week in a row" : "weeks in a row"} />
         <Tile value={String(inMonth.length)} label="This month" sub="workouts" />
         <Tile value={compact(monthVolume)} label="Volume this month" sub={`${unit} lifted`} />
       </div>
 
+      {/* Wide desktop: the cards flow into two columns. */}
+      <div className="space-y-4 xl:columns-2 xl:gap-4 xl:space-y-0 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
       <Card title="This week's split">
         {types.length ? (
           <ul className="space-y-3">
@@ -247,6 +249,7 @@ export function AnalyticsView({ stats, types, unit }: { stats: Stats; types: Wor
           <p className="mt-3 text-center text-xs text-zinc-500">Since {parse(stats.firstDate).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</p>
         )}
       </Card>
+      </div>
     </div>
   );
 }

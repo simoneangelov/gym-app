@@ -11,7 +11,7 @@ import { MStripe } from "./bmw-decor";
 import { StringLights } from "./christmas-decor";
 import { Monogram } from "./monogram";
 import { ThemeSync } from "./theme-picker";
-import { HeaderLinks, TabBarLinks } from "./nav-links";
+import { HeaderLinks, SideBarLinks, TabBarLinks } from "./nav-links";
 
 export function Nav() {
   return (
@@ -35,7 +35,7 @@ export function Nav() {
   );
 }
 
-function Title({ text, emoji }: { text: string; emoji?: string | null }) {
+function Title({ text, emoji, wrap }: { text: string; emoji?: string | null; /** Sidebar: wrap long names instead of cutting them off. */ wrap?: boolean }) {
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
       {emoji && (
@@ -55,7 +55,7 @@ function Title({ text, emoji }: { text: string; emoji?: string | null }) {
       <span className="barbie-only">
         <Monogram letter={text.trim().charAt(0).toUpperCase() || "S"} size={30} />
       </span>
-      <span className="site-title truncate">{text}</span>
+      <span className={`site-title ${wrap ? "leading-tight" : "truncate"}`}>{text}</span>
     </Link>
   );
 }
@@ -111,4 +111,35 @@ async function TabBarInner() {
   const { userId } = await getViewer();
   if (!userId) return null;
   return <TabBarLinks />;
+}
+
+/**
+ * Left sidebar on desktop (lg and up), for signed-in members: the title and the four tabs. When
+ * it shows, it replaces the header and the page shifts right to make room (see [data-sidebar]
+ * in globals.css). Phones keep the bottom tab bar, tablets the header links.
+ */
+export function SideBar() {
+  return (
+    <Suspense>
+      <SideBarInner />
+    </Suspense>
+  );
+}
+
+async function SideBarInner() {
+  if (!hasSupabaseEnv) return null;
+  const { userId } = await getViewer();
+  if (!userId) return null;
+  const { name, emoji } = await getHeaderIdentity();
+  return (
+    <aside
+      data-sidebar
+      className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-zinc-900 bg-bg px-4 py-6 lg:flex"
+    >
+      <div className="px-2">
+        <Title text={name ? `${name}'s workouts` : "My workouts"} emoji={emoji} wrap />
+      </div>
+      <SideBarLinks />
+    </aside>
+  );
 }

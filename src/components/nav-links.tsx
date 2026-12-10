@@ -18,7 +18,7 @@ const LINKS = [
   { href: "/settings", label: "Settings", Icon: SettingsIcon, match: (p: string) => p.startsWith("/settings") },
 ];
 
-/** Inline links in the header, shown on tablet and desktop widths. */
+/** Inline links in the header, shown on tablet widths (desktop has the sidebar instead). */
 export function HeaderLinks() {
   const path = usePathname();
   return (
@@ -75,6 +75,29 @@ export function TabBarLinks() {
           <TabLink key={l.href} {...l} active={l.match(path)} />
         ))}
       </div>
+    </nav>
+  );
+}
+
+/**
+ * Sidebar links on desktop: icon and label, the current page filled with a soft accent. Always
+ * on screen, so you can leave a live workout (its banner hides the header on phones) at any time.
+ */
+export function SideBarLinks() {
+  const path = usePathname();
+  return (
+    <nav aria-label="Main" className="mt-8 flex flex-col gap-1">
+      {LINKS.map(({ href, label, Icon, match }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={match(path) ? "page" : undefined}
+          className="flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-zinc-100 aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent"
+        >
+          <Icon className="h-5 w-5 shrink-0" />
+          {label}
+        </Link>
+      ))}
     </nav>
   );
 }

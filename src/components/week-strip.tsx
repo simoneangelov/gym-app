@@ -347,7 +347,7 @@ export function WeekStrip({
           and the picked day in a panel along the bottom. On <body>, so nothing on the page can
           sit on top of it. */}
       {expanded && today && createPortal(
-        <div role="dialog" aria-modal="true" aria-label="Calendar" className="fixed inset-0 z-40 flex flex-col bg-bg">
+        <div role="dialog" aria-modal="true" aria-label="Calendar" data-full-calendar className="fixed inset-0 z-40 flex flex-col bg-bg">
           <div className="mx-auto w-full max-w-md px-4 pt-[max(env(safe-area-inset-top),1rem)]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-2xl font-black tracking-tight">Calendar</h2>

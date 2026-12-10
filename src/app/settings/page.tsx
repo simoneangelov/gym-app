@@ -57,8 +57,11 @@ export default async function SettingsPage() {
   }));
 
   return (
-    <div className="space-y-4">
+    <div data-wide className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+
+      {/* Wide desktop: the sections flow into two columns. */}
+      <div className="space-y-4 xl:columns-2 xl:gap-4 xl:space-y-0 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
 
       <Section title="You">
         <NameForm name={profile.displayName} emoji={profile.emoji} theme={profile.theme} />
@@ -144,6 +147,7 @@ export default async function SettingsPage() {
           <button className="btn-ghost w-full">Sign out</button>
         </form>
       </Section>
+      </div>
     </div>
   );
 }

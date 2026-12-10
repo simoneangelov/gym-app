@@ -5,7 +5,7 @@ import { ParisToile } from "@/components/paris-decor";
 import { DateNightBackdrop } from "@/components/date-decor";
 import { CatBackdrop } from "@/components/cat-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
-import { Nav, TabBar } from "@/components/nav";
+import { Nav, SideBar, TabBar } from "@/components/nav";
 import { Charms } from "@/components/charms";
 import { MonogramPattern } from "@/components/monogram-pattern";
 import { Snow } from "@/components/snow";
@@ -50,7 +50,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full font-sans">
         <AuthLinkHandler />
         <Nav />
-        <main className="mx-auto w-full max-w-xl px-safe pt-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.5rem)] sm:pb-24">
+        <SideBar />
+        <main className="mx-auto w-full max-w-xl px-safe lg:max-w-2xl lg:px-8 lg:pt-8 pt-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.5rem)] sm:pb-24">
           {children}
         </main>
         <TabBar />
