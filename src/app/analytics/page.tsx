@@ -2,8 +2,9 @@ import { redirect } from "next/navigation";
 import { AnalyticsView } from "@/components/analytics-view";
 import { SetupNotice } from "@/components/setup-notice";
 import { summarize, type AnalyticsSet, type AnalyticsWorkout } from "@/lib/analytics";
+import { muscleSetsByDay, type MuscleSetRow } from "@/lib/muscle-sets";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { getViewer, getWeightUnit, getWorkoutTypes } from "@/lib/supabase/server";
+import { getProfile, getViewer, getWeightUnit, getWorkoutTypes } from "@/lib/supabase/server";
 
 // Built from the viewer's own (or, for visitors, the shared) data, read per request.
 export const instant = false;
@@ -27,21 +28,32 @@ export default async function AnalyticsPage() {
   // Visitors only get the visitor home.
   if (isVisitor) redirect("/");
 
-  const [unit, types, workouts, sets] = await Promise.all([
+  const [unit, profile, types, workouts, sets] = await Promise.all([
     getWeightUnit(),
+    getProfile(),
     getWorkoutTypes(),
     readAll<AnalyticsWorkout>((from, to) =>
       supabase.from("workouts").select("id, performed_on, workout_type_id").order("performed_on").range(from, to),
     ),
-    readAll<AnalyticsSet>((from, to) =>
+    readAll<AnalyticsSet & MuscleSetRow>((from, to) =>
       supabase
         .from("workout_sets")
-        .select("workout_id, exercise_id, reps, weight, exercises(name)")
+        .select("workout_id, exercise_id, reps, weight, set_type, exercises(name, equipment, muscles)")
         .order("created_at")
         .range(from, to)
-        .returns<AnalyticsSet[]>(),
+        .returns<(AnalyticsSet & MuscleSetRow)[]>(),
     ),
   ]);
 
-  return <AnalyticsView stats={summarize(workouts, sets, unit)} types={types} unit={unit} />;
+  const muscleDays = muscleSetsByDay(new Map(workouts.map((w) => [w.id, w.performed_on])), sets);
+
+  return (
+    <AnalyticsView
+      stats={summarize(workouts, sets, unit)}
+      types={types}
+      unit={unit}
+      muscleDays={muscleDays}
+      pinnedMuscles={profile.pinnedMuscles}
+    />
+  );
 }

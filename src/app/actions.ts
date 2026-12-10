@@ -21,7 +21,7 @@ import {
   parseSetInput,
   type Equipment,
 } from "@/lib/sets";
-import { cleanMuscles, type Muscle } from "@/lib/muscles";
+import { MUSCLES, cleanMuscles, type Muscle } from "@/lib/muscles";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
@@ -1212,6 +1212,19 @@ export async function setSplitInOrder(formData: FormData) {
   const { error } = await supabase.from("profiles").upsert({
     user_id: userId,
     split_in_order: str(formData, "value") === "true",
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  refresh();
+}
+
+/** Analytics → Sets per muscle: the muscles to show (any order; saved head to toe). */
+export async function setPinnedMuscles(muscles: string[]) {
+  const { supabase, userId } = await requireUser();
+  if (!userId) redirect("/login");
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: userId,
+    pinned_muscles: MUSCLES.filter((m) => muscles.includes(m)),
     updated_at: new Date().toISOString(),
   });
   if (error) throw new Error(error.message);
