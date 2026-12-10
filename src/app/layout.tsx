@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Geist, Geist_Mono, Lobster } from "next/font/google";
+import { Cinzel, Cormorant_Garamond, Geist, Geist_Mono, Lobster } from "next/font/google";
 import { GothamSky } from "@/components/batman-decor";
 import { ParisToile } from "@/components/paris-decor";
 import { DateNightBackdrop } from "@/components/date-decor";
 import { CatBackdrop } from "@/components/cat-decor";
+import { DoomBackdrop } from "@/components/doom-decor";
 import { GlamBackdrop } from "@/components/glam-decor";
 import { BouquetBackdrop } from "@/components/bouquet-decor";
 import { PokeBackdrop } from "@/components/pokemon-decor";
@@ -19,6 +20,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 // Script for the Barbie theme's monogram (an original mark, not a brand logo).
 const script = Lobster({ variable: "--font-lobster", weight: "400", subsets: ["latin"] });
+// Carved Roman capitals for the Doomsday theme's title (an open-source font, not a film's lettering).
+const carved = Cinzel({ variable: "--font-cinzel", weight: "700", subsets: ["latin"] });
 // Elegant serif italic for the Bouquet theme's title.
 const florist = Cormorant_Garamond({ variable: "--font-florist", weight: "600", style: "italic", subsets: ["latin"] });
 
@@ -47,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme={DEFAULT_THEME}
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${florist.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${carved.variable} ${florist.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
@@ -73,6 +76,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <DateNightBackdrop />
         {/* Cat themes: faint paws, yarn and fish behind everything (moon and stars at night). */}
         <CatBackdrop />
+        {/* Doomsday: iron plates, a castle on a crag and green energy behind everything. */}
+        <DoomBackdrop />
         {/* Getting Ready: a faint scatter of lipsticks, brushes, dryers and perfume behind everything. */}
         <GlamBackdrop />
         {/* Bouquet: faint scattered blooms and eucalyptus behind everything. */}

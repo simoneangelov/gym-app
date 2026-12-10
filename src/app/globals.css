@@ -351,6 +351,40 @@
   --cat-star: #e9d58a;
 }
 
+/* Doomsday (key "doom"): an iron-and-green night. Near-black page with a green cast, gunmetal
+   greys, glowing energy-green accent with near-black text on it (11:1), brushed steel for
+   "done". Decorations in components/doom-decor.tsx. */
+:root[data-theme="doom"] {
+  color-scheme: dark;
+  --color-bg: #090c0a;
+  --color-accent: #46e08a;
+  /* zinc-950 is text on the accent: near-black green. */
+  --color-zinc-950: #04140a;
+  --color-zinc-900: #111714;
+  --color-zinc-800: #1d2621;
+  --color-zinc-700: #2b3631;
+  --color-zinc-600: #445049;
+  /* Muted text, still 5.2:1 on the cards. */
+  --color-zinc-500: #7f8d87;
+  --color-zinc-400: #a9b5b0;
+  --color-zinc-300: #c9d2ce;
+  --color-zinc-200: #dde4e1;
+  --color-zinc-100: #edf1ef;
+  --color-zinc-50: #f7f9f8;
+  /* Done for today: brushed steel, so it doesn't look like the green buttons. */
+  --color-done: #b7c3bf;
+  --color-on-done: #0b0f0d;
+  --pill-fg: #7fe8a9;
+  --pill-bg: color-mix(in oklab, #46e08a 12%, transparent);
+  /* Superset colors: energy green, steel, arcane teal, old brass. */
+  --ss-1: #46e08a;
+  --ss-2: #b7c3bf;
+  --ss-3: #2fc4b2;
+  --ss-4: #d6a645;
+  /* The mask's eyes. */
+  --doom-glow: #7dffaa;
+}
+
 /* Getting Ready (key "glam"): blush-nude page, espresso text, lipstick-rose accent with white
    text on it (6:1), rose gold for "done". Decorations in components/glam-decor.tsx. */
 :root[data-theme="glam"] {
@@ -1255,4 +1289,94 @@ summary::-webkit-details-marker {
 /* Solid behind the leaves so the page doesn't scroll through the garland. */
 .bouquet-garland {
   background-color: var(--color-bg);
+}
+
+/* Doomsday extras (components/doom-decor.tsx): a hooded iron mask with glowing eyes in the
+   header, a riveted plate under it, carved capitals for the title, the mask + a sigil on the
+   green cards, and iron plates, a castle on a crag and a rising green glow behind the page.
+   Only the sigils turn (slowly) and the eyes pulse; neither with reduced motion. */
+:root:not([data-theme="doom"]) .doom-only,
+:root:not([data-theme="doom"]) .doom-backdrop,
+:root[data-theme="doom"] .not-doom {
+  display: none;
+}
+.doom-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  overflow: hidden;
+  /* Green energy rising from below the castle, a faint cold sheen up top. */
+  background:
+    radial-gradient(110% 38% at 50% 104%, rgb(70 224 138 / 0.2), transparent 72%),
+    radial-gradient(80% 30% at 15% -5%, rgb(159 179 172 / 0.08), transparent 70%),
+    #090c0a;
+}
+.doom-plates {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+}
+.doom-sky-sigil {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: 26rem;
+  height: 26rem;
+  margin-left: -13rem;
+  color: #46e08a;
+  opacity: 0.06;
+}
+.doom-spin {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: doom-turn 90s linear infinite;
+}
+@keyframes doom-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.doom-eyes {
+  filter: drop-shadow(0 0 1.5px var(--doom-glow));
+  animation: doom-pulse 3.6s ease-in-out infinite alternate;
+}
+@keyframes doom-pulse {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .doom-spin,
+  .doom-eyes {
+    animation: none;
+  }
+}
+/* A strip of riveted steel with a thin seam of green light along its bottom edge. */
+.doom-plate {
+  background:
+    radial-gradient(circle at 10px 50%, #7f8d87 1.2px, transparent 1.6px) 0 0 / 40px 100% repeat-x,
+    linear-gradient(to right, transparent 39px, #090c0a 39px 40px) 0 0 / 40px 100% repeat-x,
+    linear-gradient(to bottom, #2b3631, #1a221e 70%, #46e08a 70%, rgb(70 224 138 / 0.15) 100%);
+  box-shadow: 0 2px 8px rgb(70 224 138 / 0.18);
+}
+:root[data-theme="doom"] [data-site-header] {
+  margin-bottom: 0.75rem;
+}
+:root[data-theme="doom"] .site-title {
+  font-family: var(--font-cinzel), ui-serif, Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-zinc-100);
+}
+:root[data-theme="doom"] .card,
+:root[data-theme="doom"] .done-card,
+:root[data-theme="doom"] .btn-ghost {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="doom"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 7%, var(--color-zinc-900));
 }

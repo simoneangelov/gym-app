@@ -7,6 +7,7 @@ import { HeaderBat } from "./batman-decor";
 import { CafeAwning, HeaderEiffel } from "./paris-decor";
 import { HeartGarland, HeaderHearts } from "./date-decor";
 import { HeaderCat, PawTrail } from "./cat-decor";
+import { DoomPlate, HeaderDoom } from "./doom-decor";
 import { HeaderLipstick, VanityBulbs } from "./glam-decor";
 import { EucalyptusGarland, HeaderRose } from "./bouquet-decor";
 import { HeaderBall, TypeStrip } from "./pokemon-decor";
@@ -34,6 +35,8 @@ export function Nav() {
       <HeartGarland />
       {/* Cat themes: a trail of paw prints. */}
       <PawTrail />
+      {/* Doomsday: a riveted steel plate. */}
+      <DoomPlate />
       {/* Getting Ready: a strip of vanity bulbs. */}
       <VanityBulbs />
       {/* Bouquet: a eucalyptus garland. */}
@@ -48,7 +51,7 @@ function Title({ text, emoji, wrap }: { text: string; emoji?: string | null; /**
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
       {emoji && (
-        <span aria-hidden className="not-barbie not-batman not-paris not-date not-cat not-glam not-bouquet not-poke shrink-0 text-2xl leading-none">
+        <span aria-hidden className="not-barbie not-batman not-paris not-date not-cat not-doom not-glam not-bouquet not-poke shrink-0 text-2xl leading-none">
           {emoji}
         </span>
       )}
@@ -60,6 +63,8 @@ function Title({ text, emoji, wrap }: { text: string; emoji?: string | null; /**
       <HeaderHearts />
       {/* Cat themes: a cat face instead of the emoji. */}
       <HeaderCat />
+      {/* Doomsday theme: a hooded iron mask instead of the emoji. */}
+      <HeaderDoom />
       {/* Getting Ready theme: a lipstick instead of the emoji. */}
       <HeaderLipstick />
       {/* Bouquet theme: a garden rose instead of the emoji. */}

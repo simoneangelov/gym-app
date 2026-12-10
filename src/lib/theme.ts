@@ -1,4 +1,4 @@
-export const THEMES = ["dark", "light", "pink", "christmas", "white-christmas", "bmw", "batman", "paris", "date", "cat", "cat-night", "glam", "bouquet", "pokemon"] as const;
+export const THEMES = ["dark", "light", "pink", "christmas", "white-christmas", "bmw", "batman", "paris", "date", "cat", "cat-night", "doom", "glam", "bouquet", "pokemon"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const DEFAULT_THEME: Theme = "dark";
@@ -18,6 +18,7 @@ export const THEME_LABELS: Record<Theme, string> = {
   date: "Date Night",
   cat: "Cat Café",
   "cat-night": "Midnight Cat",
+  doom: "Doomsday",
   glam: "Getting Ready",
   bouquet: "Bouquet",
   pokemon: "Pokémon",
@@ -36,6 +37,7 @@ export const THEME_BG: Record<Theme, string> = {
   date: "#1a0910",
   cat: "#fbf1e6",
   "cat-night": "#11121c",
+  doom: "#090c0a",
   glam: "#fbeee8",
   bouquet: "#f7efe8",
   pokemon: "#fdf6e3",
