@@ -10,6 +10,7 @@ import { CardBat } from "./batman-decor";
 import { CardParis } from "./paris-decor";
 import { CardDate } from "./date-decor";
 import { CardCat } from "./cat-decor";
+import { CardDoom } from "./doom-decor";
 import { CardBouquet } from "./bouquet-decor";
 import { CardPoke } from "./pokemon-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
@@ -94,6 +95,7 @@ export function LiveHero({
       <CardParis />
       <CardDate />
       <CardCat />
+      <CardDoom />
       <CardBouquet />
       <CardPoke />
       {/* Barbie theme: a big faint monogram sticker on the banner. */}
