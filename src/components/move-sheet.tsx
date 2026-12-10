@@ -199,7 +199,7 @@ export function MoveSheet({
       aria-labelledby="move-sheet-title"
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-3xl border border-b-0 border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-3xl border border-b-0 border-zinc-800 bg-bg p-0 text-left text-zinc-100 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm sm:m-auto sm:w-[calc(100%-2rem)] sm:rounded-3xl sm:border-b"
     >
       {move && (
         <div className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
