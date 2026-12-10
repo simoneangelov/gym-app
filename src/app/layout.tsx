@@ -4,6 +4,7 @@ import { GothamSky } from "@/components/batman-decor";
 import { ParisToile } from "@/components/paris-decor";
 import { DateNightBackdrop } from "@/components/date-decor";
 import { CatBackdrop } from "@/components/cat-decor";
+import { GlamBackdrop } from "@/components/glam-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, SideBar, TabBar } from "@/components/nav";
 import { Charms } from "@/components/charms";
@@ -68,6 +69,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <DateNightBackdrop />
         {/* Cat themes: faint paws, yarn and fish behind everything (moon and stars at night). */}
         <CatBackdrop />
+        {/* Getting Ready: a faint scatter of lipsticks, brushes, dryers and perfume behind everything. */}
+        <GlamBackdrop />
         <MonogramPattern />
         <Charms />
       </body>
