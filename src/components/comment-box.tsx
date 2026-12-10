@@ -6,6 +6,7 @@ import { CardBat } from "./batman-decor";
 import { CardParis } from "./paris-decor";
 import { CardDate } from "./date-decor";
 import { CardCat } from "./cat-decor";
+import { CardBouquet } from "./bouquet-decor";
 import { CardPoke } from "./pokemon-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
@@ -42,6 +43,7 @@ export function CommentBox({ member, workout, memberName }: { member: string; wo
       <CardParis />
       <CardDate />
       <CardCat />
+      <CardBouquet />
       <CardPoke />
       <input type="hidden" name="member" value={member} />
       {workout && <input type="hidden" name="workout" value={workout} />}
