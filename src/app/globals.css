@@ -487,8 +487,34 @@ summary::-webkit-details-marker {
 /* On a live workout the full-width banner replaces the site header. Routes you navigated
    away from stay in the DOM, hidden by React's <Activity> with an inline display: none, so
    only a banner that is actually showing counts. */
-body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
-  display: none;
+/* Phones only: on wider screens there's no tab bar, so the header (tablets) or the sidebar
+   (desktop) stays and you can always leave the workout. */
+@media (width < 40rem) {
+  body:has([data-live-hero]:not([style*="display: none"] *)) [data-site-header] {
+    display: none;
+  }
+}
+
+/* Desktop: the sidebar (components/nav.tsx) replaces the header, and the page moves over to
+   make room for it. */
+@media (width >= 64rem) {
+  body:has([data-sidebar]) {
+    padding-left: 15rem;
+  }
+  body:has([data-sidebar]) [data-site-header] {
+    display: none;
+  }
+  /* The full-screen calendar covers the page, not the sidebar. */
+  body:has([data-sidebar]) [data-full-calendar] {
+    left: 15rem;
+  }
+}
+/* Pages with side-by-side columns on wide screens (Log, Analytics, Settings) mark themselves
+   data-wide. Only a page that is showing counts (see the live banner above). */
+@media (width >= 80rem) {
+  main:has([data-wide]:not([style*="display: none"] *)) {
+    max-width: 72rem;
+  }
 }
 
 /* Christmas themes: falling snow (components/snow.tsx). Snow only moves (transform), so it

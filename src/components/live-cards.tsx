@@ -76,12 +76,13 @@ export function LiveHero({
   );
 
   return (
-    // Bleeds out of the page's side and top padding to span the whole screen width. On this
-    // page the site header is hidden (see [data-live-hero] in globals.css), so the banner is
-    // the top of the screen and pads itself past the notch.
+    // Phones and tablets: bleeds out of the page's side and top padding to span the whole
+    // screen width. On phones the site header is hidden (see [data-live-hero] in globals.css),
+    // so the banner is the top of the screen and pads itself past the notch. Desktop: a big
+    // rounded card in the page column, beside the sidebar.
     <section
       data-live-hero
-      className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)]"
+      className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 overflow-hidden bg-accent pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-6 text-zinc-950 shadow-[0_18px_50px_-18px_var(--color-accent)] lg:left-0 lg:mt-0 lg:w-full lg:translate-x-0 lg:rounded-3xl lg:pt-6"
     >
       <Glow />
       <CandyStripe />
@@ -95,7 +96,7 @@ export function LiveHero({
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={110} sparkle={false} />
       </span>
-      <div className="relative mx-auto max-w-xl px-safe">
+      <div className="relative mx-auto max-w-xl px-safe lg:max-w-none lg:px-6">
         {/* Opened from History: back on the left, edit on the right, on their own row. */}
         {backHref && (
           <div className="-mx-2 mb-4 flex h-11 items-center justify-between">

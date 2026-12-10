@@ -75,14 +75,18 @@ export default async function HistoryPage() {
   const workouts = data ?? [];
 
   return (
-    <div className="space-y-6">
-      <HistoryTabs active="workouts" />
+    // Wide desktop: two columns, this week and the calendar on the left (staying in view),
+    // Recent on the right.
+    <div data-wide className="space-y-6 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8 xl:gap-y-6 xl:space-y-0">
+      <div className="xl:col-span-2">
+        <HistoryTabs active="workouts" />
+      </div>
 
       {/* New comments from visitors: a small pill, only while there are unseen ones. */}
       {comments.unread > 0 && (
         <Link
           href="/comments"
-          className="wc-solid flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 text-sm font-semibold transition active:scale-[0.99]"
+          className="wc-solid flex min-h-11 items-center xl:col-span-2 justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 text-sm font-semibold transition active:scale-[0.99]"
         >
           <span>
             {comments.unread} new comment{comments.unread === 1 ? "" : "s"} from visitors
@@ -92,15 +96,17 @@ export default async function HistoryPage() {
       )}
 
       {/* This week first (progress and plan), then the calendar, then every workout. */}
-      <ThisWeek
-        types={types}
-        changes={changes}
-        done={doneThisWeek}
-        calendarItems={calendarItems}
-        calendar={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
-      />
+      <div className="space-y-6 xl:sticky xl:top-8">
+        <ThisWeek
+          types={types}
+          changes={changes}
+          done={doneThisWeek}
+          calendarItems={calendarItems}
+          calendar={(calendarData ?? []).map((w) => ({ ...w, ongoing: isOngoing(w) }))}
+        />
+      </div>
 
-      {error && <p className="text-sm text-amber-400">{error.message}</p>}
+      {error && <p className="text-sm text-amber-400 xl:col-span-2">{error.message}</p>}
 
       <section className="space-y-2">
         {/* Newest first (by date, then by when it was started). */}
