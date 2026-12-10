@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { DEFAULT_THEME, isTheme, type Theme } from "@/lib/theme";
 import { isWeightUnit, type WeightUnit } from "@/lib/units";
 import { VISITOR_COOKIE } from "@/lib/visitor";
+import { MUSCLES, type Muscle } from "@/lib/muscles";
 import { supabaseKey, supabaseUrl } from "./env";
 import {
   PROXY_AUTH_HEADER,
@@ -104,6 +105,8 @@ type Profile = {
   showTimer: boolean;
   /** The split is done in order, top to bottom (on unless turned off; before the column exists too). */
   splitInOrder: boolean;
+  /** Muscles pinned on Analytics → Sets per muscle; null until picked (or before the column exists). */
+  pinnedMuscles: Muscle[] | null;
 };
 
 export const getProfile = cache(async (): Promise<Profile> => {
@@ -117,6 +120,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
       emoji: null,
       showTimer: false,
       splitInOrder: true,
+      pinnedMuscles: null,
     };
   }
   const { data } = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
@@ -128,6 +132,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
     emoji: typeof data?.emoji === "string" && data.emoji.trim() ? data.emoji.trim() : null,
     showTimer: data?.show_timer === true,
     splitInOrder: data?.split_in_order !== false,
+    pinnedMuscles: Array.isArray(data?.pinned_muscles) ? MUSCLES.filter((m) => data.pinned_muscles.includes(m)) : null,
   };
 });
 
