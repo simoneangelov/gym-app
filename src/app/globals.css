@@ -351,6 +351,57 @@
   --cat-star: #e9d58a;
 }
 
+/* Bouquet (key "bouquet"): an upscale florist's bouquet. Tissue-cream page, deep plum-brown ink,
+   dusty-rose accent with white text on it (5.7:1), eucalyptus sage for "done". Decorations in
+   components/bouquet-decor.tsx. */
+:root[data-theme="bouquet"] {
+  color-scheme: light;
+  --color-bg: #f7efe8;
+  --color-accent: #a34a64;
+  /* zinc-950 is text on the accent: white on dusty rose. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #fffaf6;
+  --color-zinc-800: #efe0d8;
+  --color-zinc-700: #e2cbc2;
+  --color-zinc-600: #bfa6a2;
+  /* Muted text, still 4.9:1 on the page. */
+  --color-zinc-500: #7a6268;
+  --color-zinc-400: #5e4850;
+  --color-zinc-300: #4a363d;
+  --color-zinc-200: #3b2a30;
+  --color-zinc-100: #2e2025;
+  --color-zinc-50: #22171b;
+  --color-amber-400: #9a5b0a;
+  --color-red-400: #c81e1e;
+  --color-red-950: #fecaca;
+  /* Done for today: eucalyptus sage, so it doesn't look like the rose buttons (5.4:1 with white). */
+  --color-done: #56705c;
+  --color-on-done: #ffffff;
+  --pill-fg: #8a3f56;
+  --pill-bg: color-mix(in oklab, #a34a64 10%, transparent);
+  /* Superset colors: dusty rose, sage, honey, lavender. */
+  --ss-1: #a34a64;
+  --ss-2: #56705c;
+  --ss-3: #a8692c;
+  --ss-4: #7a6aa8;
+  /* Flower drawings. */
+  --bq-rose: #e8a3b1;
+  --bq-rose-deep: #b8576f;
+  --bq-blush: #f6d3d6;
+  --bq-blush-deep: #d68f9d;
+  --bq-cream: #fbf1e3;
+  --bq-cream-deep: #d6b994;
+  --bq-peach: #f4c3a5;
+  --bq-peach-deep: #d48b67;
+  --bq-sage: #a9bda7;
+  --bq-sage-deep: #6f8a72;
+  --bq-kraft: #c9a27a;
+  --bq-kraft-deep: #8e6a46;
+  --bq-tissue: #fbe6e4;
+  --bq-ribbon: #f6ece0;
+  --bq-ribbon-deep: #d9c3ab;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -961,4 +1012,50 @@ summary::-webkit-details-marker {
   .charms {
     display: none !important;
   }
+}
+
+/* Bouquet extras (components/bouquet-decor.tsx): a garden rose in the header, a eucalyptus
+   garland under it, an elegant serif italic title, a wrapped bouquet on the accent cards, and
+   faint scattered blooms behind the page. All static. */
+:root:not([data-theme="bouquet"]) .bouquet-only,
+:root:not([data-theme="bouquet"]) .bouquet-backdrop,
+:root[data-theme="bouquet"] .not-bouquet {
+  display: none;
+}
+.bouquet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  opacity: 0.24;
+}
+:root[data-theme="bouquet"] .card,
+:root[data-theme="bouquet"] .done-card,
+:root[data-theme="bouquet"] .btn-ghost {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="bouquet"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 6%, var(--color-zinc-900));
+}
+:root[data-theme="bouquet"] .site-title {
+  font-family: var(--font-florist), "Didot", Georgia, ui-serif, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.4rem;
+  letter-spacing: 0.01em;
+  color: var(--color-zinc-50);
+}
+:root[data-theme="bouquet"] [data-site-header] {
+  margin-bottom: 0.875rem;
+}
+/* Page headings in the same florist serif. */
+:root[data-theme="bouquet"] main h1 {
+  font-family: var(--font-florist), "Didot", Georgia, ui-serif, serif;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* Solid behind the leaves so the page doesn't scroll through the garland. */
+.bouquet-garland {
+  background-color: var(--color-bg);
 }
