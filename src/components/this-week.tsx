@@ -523,6 +523,15 @@ function PickedDay({
   // Scheduled from the calendar and not done yet (today or later).
   const scheduled = day >= today ? items.workouts.filter((i) => !scheduledDone(i, workouts.map((w) => ({ ...w, performed_on: day })))) : [];
   const empty = workouts.length + planned.length + scheduled.length === 0 && !items.rest && !items.note;
+  // What's on the day (today or later) that rescheduling replaces: a rest day or the workouts still to do.
+  const onDay =
+    day >= today && actions
+      ? [
+          ...(items.rest ? [{ name: "Rest day", remove: () => onRemove(items.rest!.id) }] : []),
+          ...planned.map((i) => ({ name: i.name, remove: () => actions.skip(i, plan.weekStart) })),
+          ...scheduled.map((i) => ({ name: scheduledName(i, types), remove: () => onRemove(i.id) })),
+        ]
+      : [];
   return (
     <div className="px-1" aria-live="polite">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -652,9 +661,17 @@ function PickedDay({
       {/* Add to the day right here: no separate + to find. */}
       {!readOnly && actions && (
         <div className={`grid auto-cols-fr grid-flow-col gap-2 ${empty ? "mt-3" : "mt-3 border-t border-zinc-700/50 pt-3"}`}>
-          {day >= today && (
-            <AddChip icon={<CalendarIcon className="h-5 w-5" />} label="Schedule" onClick={() => actions.open("schedule")} />
-          )}
+          {day >= today &&
+            (onDay.length ? (
+              // Something's already on the day: the new workout takes its place.
+              <AddChip
+                icon={<SwapIcon className="h-5 w-5" />}
+                label="Reschedule"
+                onClick={() => actions.replace(onDay.map((o) => o.name).join(" + "), () => onDay.forEach((o) => o.remove()))}
+              />
+            ) : (
+              <AddChip icon={<CalendarIcon className="h-5 w-5" />} label="Schedule" onClick={() => actions.open("schedule")} />
+            ))}
           {day <= today && <AddChip icon={<PlayIcon className="h-5 w-5" />} label="Log" onClick={() => actions.open("log")} />}
           {!items.rest && <AddChip icon={<MoonIcon className="h-5 w-5" />} label="Rest day" onClick={actions.rest} />}
           {!items.note && <AddChip icon={<NoteIcon className="h-5 w-5" />} label="Note" onClick={() => actions.open("note")} />}
