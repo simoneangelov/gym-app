@@ -11,9 +11,10 @@ import {
   splitEquipment,
   type Equipment,
 } from "@/lib/sets";
-import { cleanMuscles, guessMuscles, MUSCLE_LABELS, MUSCLES, muscleSearchText, type Muscle } from "@/lib/muscles";
+import { cleanMuscles, guessMuscles, isPart, muscleChipLabel, muscleLabel, muscleRoots, muscleSearchText, rootOf, sortMuscles, type Muscle } from "@/lib/muscles";
 import { DescriptionField } from "./description-field";
-import { EquipmentChips, EquipmentTag, MuscleChips, MuscleText } from "./equipment";
+import { EquipmentChips, EquipmentTag, MuscleText } from "./equipment";
+import { MuscleChips } from "./muscle-chips";
 import { ChevronLeftIcon, PlusIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
@@ -54,10 +55,21 @@ export function filterMuscles(e: Pick<ExerciseChoice, "name" | "equipment" | "mu
   return guessMuscles(e.name);
 }
 
-/** Muscle filter chips for the muscles in a list (picked or guessed), head to toe. */
-export function muscleFilters(exercises: Pick<ExerciseChoice, "name" | "equipment" | "muscles">[]) {
-  const tagged = new Set(exercises.flatMap(filterMuscles));
-  return MUSCLES.filter((m) => tagged.has(m));
+/**
+ * Muscle filter choices for the muscles in a list (picked or guessed), head to toe: every main
+ * muscle, plus the parts of `open` (a muscle, or a part's muscle) that any exercise has.
+ */
+export function muscleFilters(exercises: Pick<ExerciseChoice, "name" | "equipment" | "muscles">[], open?: string | null) {
+  const tags = exercises.flatMap(filterMuscles);
+  const roots = tags.map(rootOf);
+  const parts = open ? tags.filter((t) => isPart(t) && rootOf(t) === rootOf(open)) : [];
+  return sortMuscles([...roots, ...parts]);
+}
+
+/** Does an exercise work this muscle (any part of it) or this part? */
+export function worksMuscle(e: Pick<ExerciseChoice, "name" | "equipment" | "muscles">, muscle: string) {
+  const tags = filterMuscles(e);
+  return isPart(muscle) ? tags.includes(muscle) : muscleRoots(tags).includes(muscle);
 }
 
 /** Does an exercise pass the equipment and muscle filters (null: any)? */
@@ -68,13 +80,18 @@ export function passesFilters(
 ) {
   return (
     (!equipment || equipmentKey(e.equipment, e.custom_equipment) === equipment) &&
-    (!muscle || filterMuscles(e).includes(muscle))
+    (!muscle || worksMuscle(e, muscle))
   );
 }
 
 const filterChip = (on: boolean) =>
   `h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-95 ${
     on ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 bg-zinc-900 text-zinc-300"
+  }`;
+
+const partChip = (on: boolean) =>
+  `h-8 shrink-0 rounded-full border px-3 text-[13px] whitespace-nowrap transition active:scale-95 ${
+    on ? "border-accent bg-accent/15 text-accent" : "border-dashed border-zinc-700 text-zinc-400"
   }`;
 
 /**
@@ -110,7 +127,7 @@ export function ExerciseFilters({
   const clear = () => (onEquipment(null), onMuscle(null), onClear?.());
   const none = !equipment && !muscle && !othersActive;
   const equipmentChips = equipmentFilters(exercises);
-  const muscleChips = muscleFilters(exercises);
+  const muscleChips = muscleFilters(exercises, muscle);
   const showEquipment = equipmentChips.length > 1 || !!equipment;
   const showMuscles = muscleChips.length > 0;
   if (!showEquipment && !showMuscles) return null;
@@ -154,11 +171,12 @@ export function ExerciseFilters({
             <button
               key={m}
               type="button"
-              onClick={() => onMuscle(muscle === m ? null : m)}
+              // Tapping a picked part goes back to its whole muscle; a picked muscle clears.
+              onClick={() => onMuscle(muscle === m ? (isPart(m) ? rootOf(m) : null) : m)}
               aria-pressed={muscle === m}
-              className={filterChip(muscle === m)}
+              className={isPart(m) ? partChip(muscle === m) : filterChip(muscle === m || (!!muscle && rootOf(muscle) === m))}
             >
-              {MUSCLE_LABELS[m]}
+              {isPart(m) ? muscleChipLabel(m) : muscleLabel(m)}
             </button>
           ))}
         </div>

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EquipmentTag, MuscleText } from "@/components/equipment";
-import { exerciseSearchText, filterMuscles } from "@/components/exercise-picker";
-import { MUSCLE_LABELS, MUSCLES } from "@/lib/muscles";
+import { exerciseSearchText, filterMuscles, worksMuscle } from "@/components/exercise-picker";
+import { isPart, muscleLabel, muscleRoots, sortMuscles } from "@/lib/muscles";
 import { ChevronDownIcon } from "@/components/icons";
 import { exerciseMatches } from "@/lib/sets";
 import { NewExerciseButton } from "./new-exercise-button";
@@ -160,7 +160,6 @@ export function ExerciseList({
   const narrowed = equipment !== "all" || muscle !== "all" || when !== "any";
   const filtering = !!query.trim() || narrowed;
   const today = localToday();
-  const musclesOf = (r: ExerciseListRow) => filterMuscles(r) as string[];
 
   // Dropdown choices: everything you've done exercises with (built-in and your own), and every
   // muscle (picked or guessed from the name), each with how many exercises have it.
@@ -176,17 +175,23 @@ export function ExerciseList({
     equipmentOptions[key] = `${c.label} (${c.n})`;
   if (equipment !== "all" && !equipmentOptions[equipment]) equipmentOptions[equipment] = "Equipment";
   const muscleOptions: Record<string, string> = { all: "All muscles" };
-  for (const m of MUSCLES) {
-    const n = rows.filter((r) => musclesOf(r).includes(m)).length;
-    if (n) muscleOptions[m] = `${MUSCLE_LABELS[m]} (${n})`;
+  // Each muscle, then the parts of it that exercises have ("Shoulders › Side delts").
+  const tagged = rows.flatMap((r) => {
+    const tags = filterMuscles(r);
+    return [...muscleRoots(tags), ...tags.filter(isPart)];
+  });
+  for (const m of sortMuscles(tagged)) {
+    const n = rows.filter((r) => worksMuscle(r, m)).length;
+    if (n) muscleOptions[m] = `${isPart(m) ? "\u00a0\u00a0› " : ""}${muscleLabel(m)} (${n})`;
   }
+  if (muscle !== "all" && !muscleOptions[muscle]) muscleOptions[muscle] = muscleLabel(muscle);
   // The pill shows the name without the count.
-  const pillLabel = (opts: Record<string, string>, v: string) => opts[v]?.replace(/ \(\d+\)$/, "");
+  const pillLabel = (opts: Record<string, string>, v: string) => opts[v]?.replace(/ \(\d+\)$/, "").replace(/^\s*› /, "");
 
   const shown = rows.filter(
     (r) =>
       (equipment === "all" || r.equipmentUsed.some((e) => e.key === equipment)) &&
-      (muscle === "all" || musclesOf(r).includes(muscle)) &&
+      (muscle === "all" || worksMuscle(r, muscle)) &&
       passesWhen(r.last, when, today) &&
       exerciseMatches(exerciseSearchText(r), query),
   );

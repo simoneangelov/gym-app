@@ -21,7 +21,20 @@ import {
   parseSetInput,
   type Equipment,
 } from "@/lib/sets";
-import { MUSCLES, cleanMuscles, type Muscle } from "@/lib/muscles";
+import {
+  MUSCLES,
+  MUSCLE_LABELS,
+  SUBGROUPS,
+  cleanMuscles,
+  isMuscle,
+  isPart,
+  muscleTag,
+  normalizeMuscleName,
+  rootOf,
+  sortMuscles,
+  type CustomMuscle,
+  type Muscle,
+} from "@/lib/muscles";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
@@ -1224,7 +1237,7 @@ export async function setPinnedMuscles(muscles: string[]) {
   if (!userId) redirect("/login");
   const { error } = await supabase.from("profiles").upsert({
     user_id: userId,
-    pinned_muscles: MUSCLES.filter((m) => muscles.includes(m)),
+    pinned_muscles: sortMuscles(muscles.filter((m) => typeof m === "string" && m.length <= 81)).slice(0, 100),
     updated_at: new Date().toISOString(),
   });
   if (error) throw new Error(error.message);
@@ -1309,6 +1322,131 @@ export async function deleteCustomEquipment(name: string): Promise<FormState> {
   if (isUniqueViolation(error)) {
     return { error: `An exercise with ${name} has the same name as one with "Other". Rename one of them first.` };
   }
+  if (error) return { error: error.message };
+  refresh();
+}
+
+// ---------- Your own muscles ----------
+
+/** Your own muscles and parts (Settings → Muscles, and the muscle chips). */
+export async function listCustomMuscles(): Promise<CustomMuscle[]> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return [];
+  // Empty until the table exists.
+  const { data } = await supabase.from("custom_muscles").select("parent, name");
+  return (data ?? [])
+    .map((r) => ({ parent: r.parent as string, name: r.name as string }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+/** A built-in muscle (parent "") or built-in part of `parent` with this name, as a tag. */
+function builtInMuscleNamed(parent: string, name: string) {
+  const lower = name.toLowerCase();
+  if (!parent) return MUSCLES.find((m) => m === lower.replace(/ /g, "_") || MUSCLE_LABELS[m].toLowerCase() === lower);
+  if (!isMuscle(parent)) return undefined;
+  const hit = SUBGROUPS[parent].find(
+    ([k, chip, full]) => k === lower.replace(/ /g, "_") || chip.toLowerCase() === lower || full?.toLowerCase() === lower,
+  );
+  return hit && muscleTag(parent, hit[0]);
+}
+
+/**
+ * Adds your own main muscle (parent "") or a part of a muscle. Returns its tag; one that
+ * already exists with that name (built in or yours) is fine and returns that one's tag.
+ */
+export async function addCustomMuscle(parent: string, raw: string): Promise<{ tag?: string; error?: string }> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const name = normalizeMuscleName(raw);
+  if (!name) return { error: "Type the muscle's name." };
+  if (parent && isPart(parent)) return { error: "Parts can't have parts." };
+  const builtIn = builtInMuscleNamed(parent, name);
+  if (builtIn) return { tag: builtIn };
+  if (parent && !isMuscle(parent)) {
+    const { data: own } = await supabase.from("custom_muscles").select("name").eq("parent", "").eq("name", parent).maybeSingle();
+    if (!own) return { error: "That muscle is gone. Reload and try again." };
+  }
+  const { data: existing } = await supabase
+    .from("custom_muscles")
+    .select("name")
+    .eq("parent", parent)
+    .ilike("name", escapeLike(name))
+    .maybeSingle();
+  if (existing) return { tag: muscleTag(parent, existing.name as string) };
+  const { error } = await supabase.from("custom_muscles").insert({ parent, name });
+  if (error && !isUniqueViolation(error)) return { error: error.message };
+  refresh();
+  return { tag: muscleTag(parent, name) };
+}
+
+/**
+ * Rewrites the muscle tags on your exercises and Analytics pins: `change` returns a tag's new
+ * value, or null to drop it.
+ */
+async function rewriteMuscleTags(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  userId: string,
+  change: (tag: string) => string | null,
+) {
+  const apply = (tags: unknown) => {
+    const list = Array.isArray(tags) ? (tags as string[]) : [];
+    const next = list.map(change).filter((t): t is string => !!t);
+    return next.length === list.length && next.every((t, i) => t === list[i]) ? null : next;
+  };
+  const [{ data: exercises, error }, { data: profile }] = await Promise.all([
+    supabase.from("exercises").select("id, muscles").eq("user_id", userId).neq("muscles", "{}"),
+    supabase.from("profiles").select("pinned_muscles").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (error) return error.message;
+  const updates = (exercises ?? []).flatMap((e) => {
+    const next = apply(e.muscles);
+    return next ? [supabase.from("exercises").update({ muscles: cleanMuscles(next) }).eq("id", e.id)] : [];
+  });
+  const pins = profile?.pinned_muscles ? apply(profile.pinned_muscles) : null;
+  if (pins) updates.push(supabase.from("profiles").update({ pinned_muscles: sortMuscles(pins) }).eq("user_id", userId));
+  const failed = (await Promise.all(updates)).find((r) => r.error);
+  return failed?.error?.message ?? null;
+}
+
+/** Renames one of your own muscles or parts; exercises, pins and its own parts follow. */
+export async function renameCustomMuscle(parent: string, from: string, raw: string): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const name = normalizeMuscleName(raw);
+  if (!name) return { error: "Type the muscle's name." };
+  if (name === from) return;
+  if (builtInMuscleNamed(parent, name)) return { error: `${name} is already built in.` };
+  const { error } = await supabase.from("custom_muscles").update({ name }).eq("parent", parent).eq("name", from);
+  if (isUniqueViolation(error)) return { error: `You already have ${name}.` };
+  if (error) return { error: error.message };
+  const oldTag = muscleTag(parent, from);
+  const newTag = muscleTag(parent, name);
+  if (!parent) {
+    const { error: partsError } = await supabase.from("custom_muscles").update({ parent: name }).eq("parent", from);
+    if (partsError) return { error: partsError.message };
+  }
+  const failed = await rewriteMuscleTags(supabase, userId, (t) =>
+    t === oldTag ? newTag : !parent && rootOf(t) === from ? newTag + t.slice(from.length) : t,
+  );
+  if (failed) return { error: failed };
+  refresh();
+}
+
+/** Deletes one of your own muscles (with its parts) or parts; it comes off every exercise. */
+export async function deleteCustomMuscle(parent: string, name: string): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  if (!userId) return { error: "You are signed out." };
+  const tag = muscleTag(parent, name);
+  // A part comes off and leaves its muscle; a whole muscle of your own goes with its parts.
+  const failed = await rewriteMuscleTags(supabase, userId, (t) =>
+    t === tag ? (parent ? parent : null) : !parent && rootOf(t) === name ? null : t,
+  );
+  if (failed) return { error: failed };
+  if (!parent) {
+    const { error: partsError } = await supabase.from("custom_muscles").delete().eq("parent", name);
+    if (partsError) return { error: partsError.message };
+  }
+  const { error } = await supabase.from("custom_muscles").delete().eq("parent", parent).eq("name", name);
   if (error) return { error: error.message };
   refresh();
 }

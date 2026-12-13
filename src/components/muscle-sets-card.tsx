@@ -2,7 +2,8 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { setPinnedMuscles } from "@/app/actions";
-import { MUSCLES, MUSCLE_LABELS, type Muscle } from "@/lib/muscles";
+import { isPart, muscleChipLabel, muscleLabel, rootOf, sortMuscles, type Muscle } from "@/lib/muscles";
+import { partChoices, rootChoices, useCustomMuscles } from "./muscle-chips";
 import Link from "next/link";
 import {
   SET_RANGE,
@@ -87,7 +88,12 @@ export function MuscleSetsCard({
                   onClick={() => setDetail(m)}
                   className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left text-sm transition hover:bg-zinc-800/60 active:scale-[0.99]"
                 >
-                  <span className="w-24 shrink-0 truncate font-medium">{MUSCLE_LABELS[m]}</span>
+                  {isPart(m) && muscles.includes(rootOf(m)) ? (
+                    // A part right under its muscle: indented, short name.
+                    <span className="w-24 shrink-0 truncate pl-3 text-zinc-400">{muscleChipLabel(m)}</span>
+                  ) : (
+                    <span className="w-24 shrink-0 truncate font-medium">{muscleLabel(m)}</span>
+                  )}
                   <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-zinc-800" aria-hidden>
                     {/* The 10–20 band, so it's clear at a glance where "enough" starts. */}
                     <span
@@ -119,7 +125,7 @@ export function MuscleSetsCard({
 
       <p className="mt-4 text-[11px] leading-snug text-zinc-500">
         Warm-ups don&apos;t count. An exercise&apos;s second muscle counts as half a set. Muscles come from each
-        exercise&apos;s tags, or a guess from its name.
+        exercise&apos;s tags, or a guess from its name. Parts (like side delts) count toward their muscle too.
       </p>
 
       <MuscleSheet
@@ -129,7 +135,14 @@ export function MuscleSetsCard({
         addDays={addDays}
         onClose={() => setDetail(null)}
       />
-      <PinSheet open={editing} pinned={pinned ?? muscles} current={current} onClose={() => setEditing(false)} onSave={save} />
+      <PinSheet
+        open={editing}
+        pinned={pinned ?? muscles}
+        current={current}
+        seen={entries.flatMap((e) => e.muscles)}
+        onClose={() => setEditing(false)}
+        onSave={save}
+      />
     </section>
   );
 }
@@ -138,17 +151,21 @@ function PinSheet({
   open,
   pinned,
   current,
+  seen,
   onClose,
   onSave,
 }: {
   open: boolean;
   pinned: Muscle[];
-  current: Partial<Record<Muscle, number>>;
+  current: Record<string, number>;
+  /** Muscles and parts on exercises you've logged, so they can be pinned too. */
+  seen: string[];
   onClose: () => void;
   onSave: (muscles: Muscle[]) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [picked, setPicked] = useState<Set<Muscle>>(new Set(pinned));
+  const [mine] = useCustomMuscles();
 
   useEffect(() => {
     const d = dialog.current;
@@ -167,6 +184,8 @@ function PinSheet({
       else next.add(m);
       return next;
     });
+
+  const extra = [...seen, ...pinned];
 
   return (
     <dialog
@@ -189,21 +208,20 @@ function PinSheet({
               <XIcon className="h-5 w-5" />
             </button>
           </div>
-          <p className="mb-4 text-sm text-zinc-400">Pick the muscles you want to track each week.</p>
+          <p className="mb-4 text-sm text-zinc-400">Pick the muscles, or parts of them, you want to track each week.</p>
 
-          <ul className="no-scrollbar -mx-1 grid min-h-0 grid-cols-2 gap-2 overflow-y-auto px-1 pb-1">
-            {MUSCLES.map((m) => {
+          <ul className="no-scrollbar -mx-1 min-h-0 space-y-2 overflow-y-auto px-1 pb-1">
+            {rootChoices(mine, extra).map((m) => {
               const on = picked.has(m);
               const n = current[m] ?? 0;
+              const parts = partChoices(m, mine, extra);
               return (
-                <li key={m}>
+                <li key={m} className={`rounded-2xl border transition ${on ? "border-accent bg-accent/10" : "border-zinc-800"}`}>
                   <button
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggle(m)}
-                    className={`flex w-full items-center gap-2 rounded-2xl border px-3 py-2.5 text-left text-sm transition active:scale-[0.98] ${
-                      on ? "border-accent bg-accent/10 font-medium" : "border-zinc-800 text-zinc-300 hover:border-zinc-700"
-                    }`}
+                    className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm active:scale-[0.99] ${on ? "font-medium" : "text-zinc-300"}`}
                   >
                     <span
                       className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
@@ -213,9 +231,31 @@ function PinSheet({
                     >
                       {on && <CheckIcon className="h-3 w-3" />}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{MUSCLE_LABELS[m]}</span>
+                    <span className="min-w-0 flex-1 truncate">{muscleLabel(m)}</span>
                     {n > 0 && <span className="shrink-0 text-xs tabular-nums text-zinc-500">{setCount(n)}</span>}
                   </button>
+                  {parts.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 px-3 pb-2.5 pl-10" role="group" aria-label={`Parts of ${muscleLabel(m)}`}>
+                      {parts.map((p) => {
+                        const pOn = picked.has(p);
+                        const pn = current[p] ?? 0;
+                        return (
+                          <button
+                            key={p}
+                            type="button"
+                            aria-pressed={pOn}
+                            onClick={() => toggle(p)}
+                            className={`rounded-full border px-2.5 py-1 text-[13px] transition active:scale-95 ${
+                              pOn ? "border-accent bg-accent text-zinc-950" : "border-zinc-800 text-zinc-400 hover:text-zinc-100"
+                            }`}
+                          >
+                            {muscleChipLabel(p)}
+                            {pn > 0 && <span className="ml-1 tabular-nums opacity-70">{setCount(pn)}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -223,7 +263,7 @@ function PinSheet({
 
           <button
             type="button"
-            onClick={() => onSave(MUSCLES.filter((m) => picked.has(m)))}
+            onClick={() => onSave(sortMuscles(picked))}
             className="btn-primary mt-4 h-12 w-full shrink-0 text-base"
           >
             Done
@@ -275,6 +315,9 @@ function MuscleSheet({
   const from = addDays(thisWeek, -7 * back);
   const to = addDays(from, 6);
   const rows = muscle ? muscleBreakdown(entries, muscle, from, to) : [];
+  // For a whole muscle: how its sets split over the parts picked on its exercises.
+  const week = muscle && !isPart(muscle) ? sumMuscleSets(entries, from, to) : {};
+  const parts = sortMuscles(Object.keys(week).filter((k) => isPart(k) && rootOf(k) === muscle && week[k] > 0));
   const total = rows.reduce((n, r) => n + r.counted, 0);
   // Nothing logged before this week: no point going further back.
   const earliest = entries[0]?.date;
@@ -289,7 +332,7 @@ function MuscleSheet({
   return (
     <dialog
       ref={dialog}
-      aria-label={muscle ? `${MUSCLE_LABELS[muscle]} sets` : "Muscle sets"}
+      aria-label={muscle ? `${muscleLabel(muscle)} sets` : "Muscle sets"}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className={AUTO_SHEET}
@@ -297,7 +340,10 @@ function MuscleSheet({
       {muscle && (
         <div className={PICKER_SHEET_BODY}>
           <div className="mb-3 flex items-start justify-between gap-3">
-            <h2 className="text-xl font-bold tracking-tight">{MUSCLE_LABELS[muscle]}</h2>
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold tracking-tight">{muscleLabel(muscle)}</h2>
+              {isPart(muscle) && <p className="text-xs text-zinc-500">Part of {muscleLabel(rootOf(muscle))}</p>}
+            </div>
             <button
               type="button"
               onClick={onClose}
@@ -340,6 +386,16 @@ function MuscleSheet({
             </div>
           </div>
 
+          {parts.length > 0 && (
+            <div className="-mt-1 mb-4 flex flex-wrap gap-1.5" aria-label="By part">
+              {parts.map((p) => (
+                <span key={p} className="rounded-full bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-300">
+                  {muscleChipLabel(p)} <span className="font-semibold tabular-nums">{setCount(week[p])}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
           {rows.length ? (
             <ul className="no-scrollbar -mx-1 min-h-0 divide-y divide-zinc-800/80 overflow-y-auto px-1">
               {rows.map((r) => (
@@ -364,7 +420,7 @@ function MuscleSheet({
             </ul>
           ) : (
             <p className="py-4 text-center text-sm text-zinc-400">
-              No {MUSCLE_LABELS[muscle].toLowerCase()} sets {back === 0 ? "yet this week" : "this week"}.
+              No {muscleLabel(muscle).toLowerCase()} sets {back === 0 ? "yet this week" : "this week"}.
             </p>
           )}
         </div>

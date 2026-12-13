@@ -5,8 +5,11 @@
 // first muscle gets a full set and its second muscle half a set, since the second is usually
 // helping (Bench Press: Chest 1, Triceps 0.5). Warm-ups don't count. Muscles are the ones
 // picked for the exercise, else guessed from its name, same as the muscle filters.
+//
+// Parts roll up into their muscle: Lateral Raise tagged Side delts counts toward Shoulders and
+// toward Side delts, with the same share (a part of the second muscle counts half too).
 
-import { MUSCLES, cleanMuscles, guessMuscles, type Muscle } from "./muscles";
+import { cleanMuscles, guessMuscles, isPart, muscleGroups, rootOf, sortMuscles, type Muscle } from "./muscles";
 
 export type MuscleSetRow = {
   workout_id: string;
@@ -15,7 +18,8 @@ export type MuscleSetRow = {
   exercises: { name: string; equipment?: string | null; muscles?: unknown } | null;
 };
 
-export type MuscleCounts = Partial<Record<Muscle, number>>;
+/** Sets per muscle or part, by tag. */
+export type MuscleCounts = Record<string, number>;
 /** Working sets of one exercise on one day (YYYY-MM-DD), and the muscles it works, main one first. */
 export type MuscleEntry = { date: string; exerciseId: string; name: string; muscles: Muscle[]; sets: number };
 
@@ -27,8 +31,19 @@ export function exerciseMuscles(e: MuscleSetRow["exercises"]): Muscle[] {
   return guessMuscles(e.name);
 }
 
-/** How much one set of an exercise counts for a muscle: 1 for its main muscle, 0.5 for its second, else 0. */
-export const muscleShare = (muscles: Muscle[], m: Muscle) => (muscles[0] === m ? 1 : muscles.includes(m) ? 0.5 : 0);
+/**
+ * How much one set of an exercise counts for a muscle or part: 1 for its main muscle (and the
+ * parts of it that are picked), 0.5 for its second muscle (and its parts), else 0.
+ */
+export function muscleShare(muscles: Muscle[], m: Muscle) {
+  const groups = muscleGroups(muscles);
+  const i = groups.findIndex((g) => g.root === rootOf(m));
+  if (i < 0 || (isPart(m) && !groups[i].parts.includes(m))) return 0;
+  return i === 0 ? 1 : 0.5;
+}
+
+/** Every muscle and part an exercise's sets count toward. */
+export const countedTags = (muscles: Muscle[]) => muscleGroups(muscles).flatMap((g) => [g.root, ...g.parts]);
 
 /** Working sets per exercise per day, oldest first. Warm-ups and exercises with no muscles are left out. */
 export function muscleEntries(dateOf: Map<string, string>, sets: MuscleSetRow[]): MuscleEntry[] {
@@ -55,7 +70,7 @@ export function sumMuscleSets(entries: MuscleEntry[], from: string, to: string):
   const total: MuscleCounts = {};
   for (const e of entries) {
     if (e.date < from || e.date > to) continue;
-    for (const m of e.muscles) total[m] = (total[m] ?? 0) + e.sets * muscleShare(e.muscles, m);
+    for (const m of countedTags(e.muscles)) total[m] = (total[m] ?? 0) + e.sets * muscleShare(e.muscles, m);
   }
   return total;
 }
@@ -88,12 +103,12 @@ export function muscleBreakdown(entries: MuscleEntry[], muscle: Muscle, from: st
 }
 
 /**
- * Which muscles the card lists: the pinned ones, head to toe. Before any are pinned, every
- * muscle trained in the recent window.
+ * Which muscles the card lists: the pinned ones (muscles or parts), head to toe. Before any
+ * are pinned, every main muscle trained in the recent window.
  */
 export function shownMuscles(pinned: Muscle[] | null, recent: MuscleCounts): Muscle[] {
-  if (pinned) return MUSCLES.filter((m) => pinned.includes(m));
-  return MUSCLES.filter((m) => (recent[m] ?? 0) > 0);
+  if (pinned) return sortMuscles(pinned);
+  return sortMuscles(Object.keys(recent).filter((m) => !isPart(m) && (recent[m] ?? 0) > 0));
 }
 
 /** "12", "7.5". */
