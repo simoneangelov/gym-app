@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { XIcon } from "@/components/icons";
 import { loadCustomMuscles, useCustomMuscles } from "@/components/muscle-chips";
 import { MuscleEditor } from "@/components/muscle-editor";
 import { PICKER_SHEET, PICKER_SHEET_BODY } from "@/components/sheet";
 
 /**
- * "Muscles" next to the + on Log → Exercises: a sheet listing every muscle and its parts,
- * where you add your own (Brachialis, or a part of any muscle) and rename or delete them.
+ * Log → Exercises → Muscle filter → "Edit muscles…": a sheet listing every muscle and its
+ * parts, where you add your own (Brachialis, or a part of any muscle) and rename or delete them.
  */
-export function MusclesButton() {
+export function MusclesSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
   const [mine, setMine] = useCustomMuscles();
 
   useEffect(() => {
@@ -23,19 +22,11 @@ export function MusclesButton() {
   }, [open]);
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="h-12 shrink-0 rounded-full border border-zinc-800 bg-zinc-900 px-4 text-sm font-semibold text-zinc-200 transition hover:border-zinc-700 active:scale-95"
-      >
-        Muscles
-      </button>
-      <dialog
+    <dialog
         ref={dialog}
         aria-labelledby="muscles-title"
-        onClose={() => setOpen(false)}
-        onClick={(e) => e.target === e.currentTarget && setOpen(false)}
+        onClose={() => onClose()}
+        onClick={(e) => e.target === e.currentTarget && onClose()}
         className={PICKER_SHEET}
       >
         {open && (
@@ -46,7 +37,7 @@ export function MusclesButton() {
               </h2>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => onClose()}
                 aria-label="Close"
                 className="-mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
               >
@@ -62,6 +53,5 @@ export function MusclesButton() {
           </div>
         )}
       </dialog>
-    </>
   );
 }
