@@ -44,6 +44,7 @@ function DayCell({
   rest,
   noted,
   pickAny,
+  withLetter = false,
   onPress,
   dragState = null,
 }: {
@@ -55,6 +56,8 @@ function DayCell({
   rest?: boolean;
   /** Has a note on it: a small dot under the date. */
   noted?: boolean;
+  /** The weekday letter sits right above the day (the week strip): the picked frame takes it in too. */
+  withLetter?: boolean;
   /** Any day can be picked (to put something on it), not just ones with something on them. */
   pickAny?: boolean;
   day: string | null;
@@ -113,7 +116,9 @@ function DayCell({
       {picked && (
         <span
           aria-hidden
-          className="pointer-events-none absolute -inset-x-[5px] -inset-y-[7px] rounded-xl border-2 border-zinc-100 shadow-[0_0_14px_-4px_var(--color-zinc-100)]"
+          className={`pointer-events-none absolute -inset-x-[5px] -bottom-[7px] rounded-xl border-2 border-zinc-100 shadow-[0_0_14px_-4px_var(--color-zinc-100)] ${
+            withLetter ? "-top-[27px]" : "-top-[7px]"
+          }`}
         />
       )}
       {isPlanned && (
@@ -246,7 +251,7 @@ export function WeekStrip({
 
   const byDay = new Map<string, Workout[]>();
   for (const w of workouts) byDay.set(w.performed_on, [...(byDay.get(w.performed_on) ?? []), w]);
-  const cell = (day: string | null, key: string) => (
+  const cell = (day: string | null, key: string, withLetter = false) => (
     <DayCell
       key={key}
       day={day}
@@ -258,6 +263,7 @@ export function WeekStrip({
       rest={!!day && !!rest?.has(day)}
       noted={!!day && !!noted?.has(day)}
       pickAny={pickAny}
+      withLetter={withLetter}
       onPress={(() => {
         const label = day && onMoveDay ? dragLabel?.(day) : null;
         return day && label ? press(day, label) : undefined;
@@ -274,13 +280,14 @@ export function WeekStrip({
   const months = today ? recentMonths(today, CALENDAR_MONTHS, MONTHS_AHEAD) : [];
   const thisMonth = today ? `${today.slice(0, 7)}-01` : null;
 
-  const letters = (
+  // `picked`: the column of the picked day, whose letter is in its frame (the week strip).
+  const letters = (picked = -1) => (
     <div aria-hidden className="mb-1 grid grid-cols-7 gap-1">
       {LETTERS.map((letter, i) => (
         <span
           key={i}
-          className={`text-center text-[11px] font-medium ${
-            i === todayColumn ? "text-accent" : "text-zinc-500"
+          className={`text-center text-[11px] ${
+            i === picked ? "font-bold text-zinc-100" : i === todayColumn ? "font-medium text-accent" : "font-medium text-zinc-500"
           }`}
         >
           {letter}
@@ -308,8 +315,8 @@ export function WeekStrip({
             <ChevronDownIcon className="h-5 w-5 text-accent" />
           </button>
         </div>
-        {letters}
-        <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">{week.map((day, i) => cell(day, day ?? `blank-${i}`))}</ol>
+        {letters(pickedColumn)}
+        <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">{week.map((day, i) => cell(day, day ?? `blank-${i}`, true))}</ol>
         {/* The picked day opens right under the days, in the same card: a tinted panel with a
             small notch pointing up at the day it's about. */}
         {!expanded && details && (
@@ -346,7 +353,7 @@ export function WeekStrip({
                 </button>
               </div>
             </div>
-            <div className="mt-3 border-b border-zinc-800 pb-1">{letters}</div>
+            <div className="mt-3 border-b border-zinc-800 pb-1">{letters()}</div>
           </div>
           <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div className="mx-auto max-w-md space-y-2 px-3 py-2">
