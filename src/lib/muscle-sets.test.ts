@@ -71,6 +71,22 @@ describe("sumMuscleSets", () => {
     ];
     expect(sumMuscleSets(entries, "2026-12-07", "2026-12-13")).toEqual({ chest: 4, triceps: 2, back: 2 });
   });
+  it("parts count toward their muscle and themselves, with the muscle's share", () => {
+    const entries = [
+      entry("2026-12-07", "Lateral Raise", ["shoulders/side_delts"], 4),
+      entry("2026-12-08", "Face Pull", ["shoulders/rear_delts", "back/upper_back"], 2),
+      entry("2026-12-09", "OHP", ["shoulders", "triceps"], 3),
+    ];
+    expect(sumMuscleSets(entries, "2026-12-07", "2026-12-13")).toEqual({
+      shoulders: 9,
+      "shoulders/side_delts": 4,
+      "shoulders/rear_delts": 2,
+      back: 1,
+      "back/upper_back": 1,
+      triceps: 1.5,
+    });
+    expect(muscleBreakdown(entries, "shoulders/side_delts", "2026-12-07", "2026-12-13").map((r) => r.name)).toEqual(["Lateral Raise"]);
+  });
 });
 
 describe("muscleBreakdown", () => {
@@ -106,6 +122,10 @@ describe("shownMuscles", () => {
   });
   it("before pinning, lists muscles trained recently", () => {
     expect(shownMuscles(null, { back: 2, chest: 0, biceps: 1 })).toEqual(["back", "biceps"]);
+  });
+  it("pinned parts and your own muscles sit with their muscle; unpinned, parts stay hidden", () => {
+    expect(shownMuscles(["Neck", "shoulders/side_delts", "shoulders"], {})).toEqual(["shoulders", "shoulders/side_delts", "Neck"]);
+    expect(shownMuscles(null, { shoulders: 3, "shoulders/side_delts": 3 })).toEqual(["shoulders"]);
   });
   it("an empty pin list shows nothing", () => {
     expect(shownMuscles([], { back: 2 })).toEqual([]);

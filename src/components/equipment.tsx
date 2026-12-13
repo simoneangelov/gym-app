@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addCustomEquipment, listCustomEquipment } from "@/app/actions";
-import { MAX_MUSCLES, MUSCLE_LABELS, MUSCLES, cleanMuscles, musclesLabel, type Muscle } from "@/lib/muscles";
+import { musclesLabel } from "@/lib/muscles";
 import {
   EQUIPMENT_LABELS,
   EQUIPMENT_TYPES,
@@ -206,36 +206,4 @@ function mergeNames(a: string[], b: string[]) {
   const seen = new Map<string, string>();
   for (const n of [...a, ...b]) if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n);
   return [...seen.values()].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" }));
-}
-
-/**
- * Optional pick-up-to-2 row of muscle chips, submitted as `muscles` (one input per muscle)
- * plus `muscles_set`, so the server knows the form had them. Picking a third drops the
- * first one you picked.
- */
-export function MuscleChips({ defaultValue }: { defaultValue?: unknown }) {
-  const [value, setValue] = useState<Muscle[]>(cleanMuscles(defaultValue));
-  const toggle = (m: Muscle) =>
-    setValue((v) => (v.includes(m) ? v.filter((x) => x !== m) : [...v, m].slice(-MAX_MUSCLES)));
-  return (
-    <div className="space-y-1.5">
-      <span className="text-sm text-zinc-400">
-        Muscles worked <span className="text-zinc-600">· optional, up to {MAX_MUSCLES}</span>
-      </span>
-      <input type="hidden" name="muscles_set" value="1" />
-      {value.map((m) => (
-        <input key={m} type="hidden" name="muscles" value={m} />
-      ))}
-      <div role="group" aria-label="Muscles worked" className="flex flex-wrap gap-1.5">
-        {MUSCLES.map((m) => {
-          const on = value.includes(m);
-          return (
-            <button key={m} type="button" aria-pressed={on} onClick={() => toggle(m)} className={chipClass(on)}>
-              {MUSCLE_LABELS[m]}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
 }

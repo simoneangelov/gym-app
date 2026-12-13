@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { renameExercise } from "@/app/actions";
 import { isEquipment } from "@/lib/sets";
 import { DescriptionField } from "./description-field";
-import { EquipmentChips, MuscleChips } from "./equipment";
+import { EquipmentChips } from "./equipment";
+import { MuscleChips } from "./muscle-chips";
 import { XIcon } from "./icons";
 
 /**

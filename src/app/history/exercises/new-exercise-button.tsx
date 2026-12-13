@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createExercise } from "@/app/actions";
 import { DescriptionField } from "@/components/description-field";
-import { EquipmentChips, MuscleChips } from "@/components/equipment";
+import { EquipmentChips } from "@/components/equipment";
+import { MuscleChips } from "@/components/muscle-chips";
 import { PlusIcon, XIcon } from "@/components/icons";
 
 /**
