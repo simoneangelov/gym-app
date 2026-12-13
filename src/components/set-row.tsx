@@ -247,7 +247,7 @@ export function SetRow({
 
   // Weight and reps are separate tap targets (see data-field), so a tap edits that number.
   // A superset strip can tint the text to its color through --set-ink / --set-muted.
-  const summary = (
+  const numbers = (
     <span className="flex flex-1 items-center self-stretch text-base text-(--set-ink,inherit)">
       <span data-field="weight" className="flex items-center self-stretch">
         {bodyweight ? (
@@ -284,6 +284,16 @@ export function SetRow({
       </span>
     </span>
   );
+  // Drop sets also get a tiny "Drop set" header over their numbers, so the arrow is never a guess.
+  const summary =
+    type === "drop" ? (
+      <span className="flex flex-1 flex-col justify-center self-stretch">
+        <DropSetLabel />
+        {numbers}
+      </span>
+    ) : (
+      numbers
+    );
 
   if (readOnly) {
     return (
@@ -327,17 +337,29 @@ export function SetRow({
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-accent/50 text-xs font-bold text-accent">
             <DropSetIcon className="h-4 w-4" strokeWidth={2.5} />
           </span>
-          <span className="flex-1 text-base">
-            <span className="font-bold">
-              {formatWeight(pendingDrop.weight)}
+          <span className="flex flex-1 flex-col justify-center">
+            <DropSetLabel />
+            <span className="text-base">
+              <span className="font-bold">
+                {formatWeight(pendingDrop.weight)}
+              </span>
+              <span className="text-zinc-500"> {unit}</span>
+              <span className="px-1.5 text-zinc-600">×</span>
+              <span className="font-bold">{pendingDrop.reps}</span>
+              <span className="text-zinc-500"> reps</span>
             </span>
-            <span className="text-zinc-500"> {unit}</span>
-            <span className="px-1.5 text-zinc-600">×</span>
-            <span className="font-bold">{pendingDrop.reps}</span>
-            <span className="text-zinc-500"> reps</span>
           </span>
         </li>
       )}
     </>
+  );
+}
+
+/** The tiny header over a drop set's weight and reps. */
+function DropSetLabel() {
+  return (
+    <span className="text-[10px] leading-none font-bold tracking-wider text-accent uppercase">
+      Drop set
+    </span>
   );
 }
