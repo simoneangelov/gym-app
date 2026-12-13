@@ -746,7 +746,7 @@ export async function WorkoutView({
                                 weight={toUnit(set.weight, unitOf(p.id))}
                                 unit={unitOf(p.id)}
                                 readOnly={!canEdit}
-                                // The set number is the round; only drop sets keep their "D".
+                                // The set number is the round; only drop sets keep their arrow.
                                 tag={set.set_type === "drop" ? undefined : null}
                                 bodyweight={p.block.equipment === "bodyweight"}
                                 hands={handsIn(set, p.id)}

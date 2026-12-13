@@ -17,7 +17,7 @@ type Props = {
   /** The exercise's name and id, for adding a drop set after this set. */
   exercise: string;
   exerciseId: string;
-  /** "1", "2"… for working sets, "W" for a warm-up, "D" for a drop set (see setBadges). */
+  /** "1", "2"… for working sets, "W" for a warm-up (see setBadges). Drop sets show DropSetIcon instead. */
   badge: string;
   /** normal | warmup | drop | failure */
   setType?: string | null;
@@ -43,7 +43,7 @@ type Props = {
 /**
  * One logged set. Tap it to edit weight and reps in place, add a drop set right after it,
  * or delete it.
- * Warm-ups show "W"; drop sets show "D" and sit indented under the set before them;
+ * Warm-ups show "W"; drop sets show a stepping-down arrow and sit indented under the set before them;
  * sets taken to failure get a small "F" mark.
  */
 export function SetRow({
@@ -102,7 +102,8 @@ export function SetRow({
             : "bg-accent/12 text-accent"
       }`}
     >
-      {label}
+      {/* Drop sets show the same stepping-down arrow as the button that adds them. */}
+      {type === "drop" ? <DropSetIcon className="h-4 w-4" strokeWidth={2.5} aria-hidden /> : label}
       {type === "failure" && (
         <span className="absolute -top-1 -right-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-red-400 text-[8px] font-bold text-zinc-950">
           F
@@ -324,7 +325,7 @@ export function SetRow({
           className="ml-6 flex min-h-11 items-center gap-3 tabular-nums opacity-60"
         >
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-accent/50 text-xs font-bold text-accent">
-            D
+            <DropSetIcon className="h-4 w-4" strokeWidth={2.5} />
           </span>
           <span className="flex-1 text-base">
             <span className="font-bold">
