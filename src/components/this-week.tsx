@@ -17,7 +17,7 @@ import type { WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
 import { daysBetween, findMissed } from "@/lib/shift";
 import Link from "next/link";
-import { DaySheet, type DayStep } from "./day-sheet";
+import { DaySheet, type DayStep, type TypeStatus } from "./day-sheet";
 import { MoveSheet } from "./move-sheet";
 import {
   CalendarIcon,
@@ -803,6 +803,45 @@ export function ThisWeek({
   const sheetItems = sheetDay ? dayItems(shownItems, sheetDay) : null;
 
   /**
+   * Where each split workout stands in the picked day's week, for the schedule sheet's buttons:
+   * done (which day), planned (which day, or "Any day"), skipped, with workouts scheduled from
+   * the calendar that week filling in "Any day" ones.
+   */
+  function weekStatus(day: string): { status: TypeStatus; label: string } | null {
+    if (!today || !types.length) return null;
+    const wp = weekPlan(types, shownChanges, done, day, liveSplit);
+    const week = weekDays(wp.weekStart);
+    const scheduledThatWeek = shownItems
+      .filter((i) => i.kind === "workout" && i.typeId && i.day >= week[0] && i.day <= week[6] && !scheduledDone(i, calendar))
+      .sort((a, b) => a.day.localeCompare(b.day));
+    const status: TypeStatus = {};
+    for (const t of types) {
+      const labels = wp.items.filter((i) => i.typeId === t.id).map((i) => whenLabel(i, today));
+      for (const i of scheduledThatWeek.filter((i) => i.typeId === t.id)) {
+        const when = i.day === today ? "Today" : weekdayOf(i.day, true);
+        const any = labels.indexOf("Any day");
+        if (any >= 0) labels[any] = when;
+        else labels.push(when);
+      }
+      // "Any day · Any day" reads as "2× any day".
+      const anyDays = labels.filter((l) => l === "Any day").length;
+      const shown = [...labels.filter((l) => l !== "Any day"), ...(anyDays ? [anyDays > 1 ? `${anyDays}× any day` : "Any day"] : [])];
+      if (shown.length) status[t.id] = shown.join(" · ");
+    }
+    const thisWeek = weekDays(today)[0];
+    const [y, m, d] = thisWeek.split("-").map(Number);
+    const [wy, wm, wd] = wp.weekStart.split("-").map(Number);
+    const label =
+      wp.weekStart === thisWeek
+        ? "This week"
+        : wp.weekStart === localISODate(new Date(y, m - 1, d + 7))
+          ? "Next week"
+          : `Week of ${new Date(wy, wm - 1, wd).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+    return { status, label };
+  }
+  const sheetWeek = sheet && sheetDay ? weekStatus(sheetDay) : null;
+
+  /**
    * What's on a day that can be dragged to another: workouts finished that day (not one in
    * progress), and, today or later, what's still planned (the split's and ones scheduled from
    * the calendar); its rest day and note too.
@@ -962,6 +1001,8 @@ export function ThisWeek({
           note={sheetItems.note?.note ?? null}
           rest={!!sheetItems.rest}
           onEdit={editCalendar}
+          typeStatus={sheetWeek?.status}
+          weekLabel={sheetWeek?.label}
         />
       )}
       {calendarError && (
