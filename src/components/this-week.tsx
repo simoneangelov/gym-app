@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
-import { moveToDay, planWorkout, removeCalendarItem, setPlanNote, setRestDay, setScheduledNote, shiftSchedule } from "@/app/actions";
+import { moveToDay, planWorkout, removeCalendarItem, setPlanNote, setRestDay, shiftSchedule } from "@/app/actions";
 import { moveCalendarItems, moveName, sameWeek, type MoveItem } from "@/lib/move-day";
 import { dayItems, scheduledDone, scheduledName, type CalendarItem } from "@/lib/calendar";
 import { localISODate, weekDays } from "@/lib/format";
@@ -385,32 +385,6 @@ function ShiftBanner({ missed, today }: { missed: { day: string; names: string[]
   );
 }
 
-/** A note on a workout scheduled from the calendar. Saves when you leave the field. */
-function ScheduledNote({ item }: { item: CalendarItem }) {
-  const [value, setValue] = useState(item.note ?? "");
-  const [saved, setSaved] = useState(item.note ?? "");
-  const [pending, start] = useTransition();
-  return (
-    <textarea
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={() => {
-        if (value.trim() === saved.trim()) return;
-        setSaved(value.trim());
-        start(async () => {
-          await setScheduledNote(item.id, value);
-        });
-      }}
-      placeholder="Add a note"
-      rows={value.includes("\n") || value.length > 40 ? 3 : 1}
-      maxLength={500}
-      aria-label="Note for this workout"
-      aria-busy={pending}
-      className="field min-h-11 resize-none py-2 text-sm"
-    />
-  );
-}
-
 /** A small round trash button that takes something off the calendar. */
 function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
@@ -610,11 +584,8 @@ function PickedDay({
                 </RowActions>
               )}
             </div>
-            {readOnly ? (
-              i.note && <p className="pl-7 text-sm text-zinc-400">{i.note}</p>
-            ) : (
-              <PlanNote item={i} weekStart={plan.weekStart} />
-            )}
+            {/* Its own note, if it has one (the day's note is added with the Note button). */}
+            {i.note && <p className="pl-7 text-sm whitespace-pre-wrap text-zinc-400">{i.note}</p>}
           </li>
         ))}
         {scheduled.map((i) => (
@@ -631,11 +602,8 @@ function PickedDay({
                 </RowActions>
               )}
             </div>
-            {readOnly ? (
-              i.note && <p className="pl-7 text-sm text-zinc-400">{i.note}</p>
-            ) : (
-              <ScheduledNote key={i.id} item={i} />
-            )}
+            {/* Its own note, if it has one (the day's note is added with the Note button). */}
+            {i.note && <p className="pl-7 text-sm whitespace-pre-wrap text-zinc-400">{i.note}</p>}
           </li>
         ))}
       </ul>
