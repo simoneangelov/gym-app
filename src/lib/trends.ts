@@ -87,7 +87,8 @@ export function analyzeTrend(input: TrendSession[], unit: WeightUnit, today: str
         best = { e1rm: est, weight: set.weight, reps: set.reps, date: s.date };
         bestIndex = i;
       }
-      if (!heaviest || set.weight > heaviest.weight || (set.weight === heaviest.weight && set.reps > heaviest.reps)) {
+      // Sessions run newest first, so an exact tie moves it back to the first time you lifted it.
+      if (!heaviest || set.weight > heaviest.weight || (set.weight === heaviest.weight && set.reps >= heaviest.reps)) {
         heaviest = { weight: set.weight, reps: set.reps, date: s.date };
       }
     }
@@ -128,7 +129,7 @@ function suggest(sessions: TrendSession[], unit: WeightUnit, sinceBest: number, 
       kind: "plateau",
       weight: nextWeight(lastTop.weight, unit),
       reps: lastTop.reps,
-      reason: `No new best in ${sinceBest} sessions (${Math.round(weeksSinceBest)} weeks). Try a small jump, or one more rep at ${lastTop.weight}. If it still stalls, a lighter week often helps.`,
+      reason: `No higher est. 1RM in ${sinceBest} sessions (${Math.round(weeksSinceBest)} weeks). Try a small jump, or one more rep at ${lastTop.weight}. If it still stalls, a lighter week often helps.`,
     };
   }
 
