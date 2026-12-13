@@ -149,7 +149,18 @@ export function MuscleChips({ defaultValue }: { defaultValue?: unknown }) {
  * "+ Your own" chip that turns into a name box: adds your own muscle (parent "") or a part of
  * `parent`, then picks it.
  */
-export function AddMuscle({ parent, onAdded, small = false }: { parent: string; onAdded: (tag: string) => void; small?: boolean }) {
+export function AddMuscle({
+  parent,
+  onAdded,
+  small = false,
+  label,
+}: {
+  parent: string;
+  onAdded: (tag: string) => void;
+  small?: boolean;
+  /** The chip's text; "Add part" / "Your own" by default. */
+  label?: string;
+}) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -176,7 +187,7 @@ export function AddMuscle({ parent, onAdded, small = false }: { parent: string; 
     return (
       <button type="button" onClick={() => (setError(null), setAdding(true))} className={addChipClass(small)}>
         <PlusIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
-        {parent ? "Add part" : "Your own"}
+        {label ?? (parent ? "Add part" : "Your own")}
       </button>
     );
 

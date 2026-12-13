@@ -197,3 +197,10 @@ export const SwapIcon = (p: P) => (
     <path d="M21 16H7" />
   </svg>
 );
+
+/** A flexed arm, for Muscles. */
+export const MuscleIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 20c0-6 2-11 5-14l2-2h3l1 2-3 1-1 3c1-1 3-1 4 0 3-1 6 1 6 5 0 3-3 5-7 5H4z" />
+  </svg>
+);

@@ -7,7 +7,6 @@ import { exerciseSearchText, filterMuscles, worksMuscle } from "@/components/exe
 import { isPart, muscleLabel, muscleRoots, sortMuscles } from "@/lib/muscles";
 import { ChevronDownIcon } from "@/components/icons";
 import { exerciseMatches } from "@/lib/sets";
-import { MusclesSheet } from "./muscles-sheet";
 import { NewExerciseButton } from "./new-exercise-button";
 
 export type ExerciseListRow = {
@@ -64,9 +63,6 @@ function passesWhen(last: string | null, when: When, today: string) {
   const ago = daysBetween(last, today);
   return when === "week" ? ago < 7 : when === "month" ? ago < 30 : ago >= 30;
 }
-
-/** The Muscle dropdown's last option, which opens the muscles sheet instead of filtering. */
-const EDIT_MUSCLES = "__edit_muscles";
 
 /** A small pill that opens the phone's own picker; shows the chosen option. */
 function PillSelect<T extends string>({
@@ -189,9 +185,6 @@ export function ExerciseList({
     if (n) muscleOptions[m] = `${isPart(m) ? "\u00a0\u00a0› " : ""}${muscleLabel(m)} (${n})`;
   }
   if (muscle !== "all" && !muscleOptions[muscle]) muscleOptions[muscle] = muscleLabel(muscle);
-  // Last in the list: manage the muscles themselves (your own ones, parts).
-  if (canAdd) muscleOptions[EDIT_MUSCLES] = "Edit muscles…";
-  const [editingMuscles, setEditingMuscles] = useState(false);
   // The pill shows the name without the count.
   const pillLabel = (opts: Record<string, string>, v: string) => opts[v]?.replace(/ \(\d+\)$/, "").replace(/^\s*› /, "");
 
@@ -255,7 +248,7 @@ export function ExerciseList({
               value={muscle}
               options={muscleOptions}
               display={muscle === "all" ? "Muscle" : pillLabel(muscleOptions, muscle)}
-              onChange={(v) => (v === EDIT_MUSCLES ? setEditingMuscles(true) : setMuscle(v))}
+              onChange={setMuscle}
               on={muscle !== "all"}
             />
             <PillSelect label="Last done" value={when} options={WHEN} onChange={setWhen} on={when !== "any"} />
@@ -277,7 +270,6 @@ export function ExerciseList({
           </div>
         </>
       )}
-      <MusclesSheet open={editingMuscles} onClose={() => setEditingMuscles(false)} />
       {rows.length === 0 && <p className="card p-6 text-center text-zinc-400">{empty}</p>}
       {shown.length > 0 && (
         <ul ref={list} className="card divide-y divide-zinc-800/70 px-4">

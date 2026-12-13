@@ -1,13 +1,16 @@
 import Link from "next/link";
-import { CalendarIcon, DumbbellIcon } from "@/components/icons";
+import { CalendarIcon, DumbbellIcon, MuscleIcon } from "@/components/icons";
 
 /**
- * The switch at the top of Log: Workouts (every workout) or Exercises. Phones: a full-width
+ * The switch at the top of Log: Workouts (every workout), Exercises, or Muscles (each muscle,
+ * its parts and its exercises; where you add your own). Phones: a full-width
  * segmented bar. Desktop: the page title, then the same bar but bigger, with an icon on each
- * side, so it's plain that Log has two views.
+ * side, so it's plain that Log has three views.
  */
-export function HistoryTabs({ active }: { active: "workouts" | "exercises" }) {
-  const tab = (key: "workouts" | "exercises", href: string, label: string, Icon: typeof CalendarIcon) => (
+type LogView = "workouts" | "exercises" | "muscles";
+
+export function HistoryTabs({ active }: { active: LogView }) {
+  const tab = (key: LogView, href: string, label: string, Icon: typeof CalendarIcon) => (
     <Link
       href={href}
       aria-current={active === key ? "page" : undefined}
@@ -26,6 +29,7 @@ export function HistoryTabs({ active }: { active: "workouts" | "exercises" }) {
       <nav aria-label="Log" className="flex gap-1 rounded-xl bg-zinc-800/50 p-1 lg:rounded-2xl lg:p-1.5">
         {tab("workouts", "/history", "Workouts", CalendarIcon)}
         {tab("exercises", "/history/exercises", "Exercises", DumbbellIcon)}
+        {tab("muscles", "/history/muscles", "Muscles", MuscleIcon)}
       </nav>
     </div>
   );
