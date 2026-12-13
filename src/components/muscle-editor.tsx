@@ -10,11 +10,11 @@ const iconButton =
   "grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95 disabled:opacity-50";
 
 /**
- * Settings → Muscles: every muscle with its parts (built-in ones fixed), your own muscles and
- * parts with rename (exercises follow) and delete (they come off exercises), and a form to
- * add one, on its own or as part of a muscle.
+ * Log → Exercises → Muscles: every muscle with its parts (built-in ones fixed), your own
+ * muscles and parts with rename (exercises follow) and delete (they come off exercises), and
+ * a form to add one, on its own or as part of a muscle. `onChange` runs after each change.
  */
-export function MuscleEditor({ custom }: { custom: CustomMuscle[] }) {
+export function MuscleEditor({ custom, onChange }: { custom: CustomMuscle[]; onChange: () => void }) {
   const [draft, setDraft] = useState("");
   const [parent, setParent] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +32,7 @@ export function MuscleEditor({ custom }: { custom: CustomMuscle[] }) {
       const tag = result.tag ?? "";
       if (isMuscle(tag) || builtInParts(parent).includes(tag)) setNote(`${muscleLabel(tag)} is already built in.`);
       else if (custom.some((c) => customTag(c) === tag)) setNote(`You already have ${muscleLabel(tag)}.`);
+      else onChange();
       setDraft("");
     });
   }
@@ -46,7 +47,7 @@ export function MuscleEditor({ custom }: { custom: CustomMuscle[] }) {
           return (
             <li key={root} className="py-2">
               {mineRoot ? (
-                <CustomRow muscle={mineRoot} />
+                <CustomRow muscle={mineRoot} onChange={onChange} />
               ) : (
                 <div className="flex min-h-10 items-center font-medium">{muscleLabel(root)}</div>
               )}
@@ -62,7 +63,7 @@ export function MuscleEditor({ custom }: { custom: CustomMuscle[] }) {
                     </div>
                   )}
                   {mineParts.map((c) => (
-                    <CustomRow key={c.name} muscle={c} />
+                    <CustomRow key={c.name} muscle={c} onChange={onChange} />
                   ))}
                 </div>
               )}
@@ -112,7 +113,7 @@ export function MuscleEditor({ custom }: { custom: CustomMuscle[] }) {
 }
 
 /** One of your own: its name, with rename (inline) and delete (tap twice). */
-function CustomRow({ muscle }: { muscle: CustomMuscle }) {
+function CustomRow({ muscle, onChange }: { muscle: CustomMuscle; onChange: () => void }) {
   const { parent, name } = muscle;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
@@ -126,6 +127,7 @@ function CustomRow({ muscle }: { muscle: CustomMuscle }) {
       const result = await fn();
       if (result?.error) return setError(result.error);
       after?.();
+      onChange();
     });
   };
 
