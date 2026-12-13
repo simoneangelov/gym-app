@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
-import { moveToDay, planWorkout, removeCalendarItem, setPlanNote, setScheduledNote, shiftSchedule } from "@/app/actions";
+import { moveToDay, planWorkout, removeCalendarItem, setPlanNote, setRestDay, setScheduledNote, shiftSchedule } from "@/app/actions";
 import { moveCalendarItems, moveName, sameWeek, type MoveItem } from "@/lib/move-day";
 import { dayItems, scheduledDone, scheduledName, type CalendarItem } from "@/lib/calendar";
 import { localISODate, weekDays } from "@/lib/format";
@@ -17,9 +17,21 @@ import type { WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
 import { daysBetween, findMissed } from "@/lib/shift";
 import Link from "next/link";
-import { DaySheet } from "./day-sheet";
+import { DaySheet, type DayStep } from "./day-sheet";
 import { MoveSheet } from "./move-sheet";
-import { CheckIcon, ChevronDownIcon, DumbbellIcon, MoonIcon, NoteIcon, TrashIcon, XIcon } from "./icons";
+import {
+  CalendarIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  DumbbellIcon,
+  MoonIcon,
+  NoteIcon,
+  PencilIcon,
+  PlayIcon,
+  SwapIcon,
+  TrashIcon,
+  XIcon,
+} from "./icons";
 import { WeekStrip } from "./week-strip";
 
 const noop = () => () => {};
@@ -407,18 +419,58 @@ function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void
       type="button"
       onClick={onRemove}
       aria-label={label}
-      className="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95 active:bg-zinc-800"
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-500 transition hover:text-red-400 active:scale-95 active:bg-zinc-800"
     >
       <TrashIcon className="h-4 w-4" />
     </button>
   );
 }
 
-/**
- * A day picked on the calendar: a rest day mark and the day's note, the workouts done that
- * day (each with See workout), and what's still planned for it (the split's, and ones
- * scheduled from the calendar, each with its note). The + on the calendar adds to it.
- */
+/** A small round button next to something on a picked day: swap it for another, or edit it. */
+function RowButton({ label, icon, onClick }: { label: string; icon: React.ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:text-accent active:scale-95 active:bg-zinc-800"
+    >
+      {icon}
+    </button>
+  );
+}
+
+/** Buttons at the right of a row on the picked day (the last one sits flush with the edge). */
+function RowActions({ children }: { children: React.ReactNode }) {
+  return <span className="-my-1 -mr-2 flex shrink-0 items-center">{children}</span>;
+}
+
+/** One way to add to the picked day, under what's on it: a small tile, icon over label, side by side with the others. */
+function AddChip({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-accent/25 bg-accent/10 px-1 py-2 text-xs font-semibold text-accent transition hover:bg-accent/20 active:scale-95"
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+/** What the picked day's buttons ask ThisWeek to do. */
+export type DayActions = {
+  /** Opens the day sheet on a step (schedule, log or note). */
+  open: (step: DayStep) => void;
+  /** Swaps something on the day (today or later) for another workout: opens scheduling. */
+  replace: (name: string, remove: () => void) => void;
+  /** Makes the day a rest day (it replaces the workouts planned on it). */
+  rest: () => void;
+  /** Takes one of the split's workouts off this day (skips it that week). */
+  skip: (item: PlanItem, weekStart: string) => void;
+};
+
 /** A workout still to do on the picked day: the calendar's planned marker in small. */
 function PlannedDot() {
   return (
@@ -428,7 +480,14 @@ function PlannedDot() {
   );
 }
 
+/**
+ * A day picked on the calendar: a rest day mark and the day's note, the workouts done that
+ * day (each with See workout), and what's still planned for it (the split's, and ones
+ * scheduled from the calendar, each with its note). Each can be replaced or removed right
+ * there, and the buttons along the bottom add to the day.
+ */
 function PickedDay({
+  actions,
   day,
   today,
   workouts,
@@ -444,6 +503,8 @@ function PickedDay({
   /** What's been put on this day from the calendar. */
   items: ReturnType<typeof dayItems>;
   onRemove: (id: string) => void;
+  /** Not given for a visitor (read only). */
+  actions?: DayActions;
   types: WorkoutType[];
   day: string;
   today: string;
@@ -486,7 +547,18 @@ function PickedDay({
               </span>
               Rest day
             </span>
-            {!readOnly && <RemoveButton label="Not a rest day" onRemove={() => onRemove(items.rest!.id)} />}
+            {!readOnly && actions && (
+              <RowActions>
+                {day >= today && (
+                  <RowButton
+                    label="Replace the rest day with a workout"
+                    icon={<SwapIcon className="h-4 w-4" />}
+                    onClick={() => actions.replace("Rest day", () => onRemove(items.rest!.id))}
+                  />
+                )}
+                <RemoveButton label="Not a rest day" onRemove={() => onRemove(items.rest!.id)} />
+              </RowActions>
+            )}
           </li>
         )}
         {items.note && (
@@ -495,7 +567,12 @@ function PickedDay({
               <NoteIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               <span className="text-sm whitespace-pre-wrap text-zinc-300">{items.note.note}</span>
             </span>
-            {!readOnly && <RemoveButton label="Remove note" onRemove={() => onRemove(items.note!.id)} />}
+            {!readOnly && actions && (
+              <RowActions>
+                <RowButton label="Edit note" icon={<PencilIcon className="h-4 w-4" />} onClick={() => actions.open("note")} />
+                <RemoveButton label="Remove note" onRemove={() => onRemove(items.note!.id)} />
+              </RowActions>
+            )}
           </li>
         )}
         {workouts.map((w) => (
@@ -522,9 +599,21 @@ function PickedDay({
         ))}
         {planned.map((i) => (
           <li key={`${i.typeId}:${i.slot}`} className="space-y-1.5">
-            <p className="flex items-center gap-2 font-semibold">
-              <PlannedDot /> {i.name}
-            </p>
+            <div className="flex min-h-9 items-center justify-between gap-3">
+              <p className="flex min-w-0 items-center gap-2 font-semibold">
+                <PlannedDot /> <span className="truncate">{i.name}</span>
+              </p>
+              {!readOnly && actions && (
+                <RowActions>
+                  <RowButton
+                    label={`Replace ${i.name}`}
+                    icon={<SwapIcon className="h-4 w-4" />}
+                    onClick={() => actions.replace(i.name, () => actions.skip(i, plan.weekStart))}
+                  />
+                  <RemoveButton label={`Take ${i.name} off this day`} onRemove={() => actions.skip(i, plan.weekStart)} />
+                </RowActions>
+              )}
+            </div>
             {readOnly ? (
               i.note && <p className="pl-7 text-sm text-zinc-400">{i.note}</p>
             ) : (
@@ -540,7 +629,16 @@ function PickedDay({
                 <span className="truncate">{scheduledName(i, types)}</span>
                 <span className="shrink-0 text-xs font-normal text-zinc-500">Scheduled</span>
               </p>
-              {!readOnly && <RemoveButton label={`Unschedule ${scheduledName(i, types)}`} onRemove={() => onRemove(i.id)} />}
+              {!readOnly && actions && (
+                <RowActions>
+                  <RowButton
+                    label={`Replace ${scheduledName(i, types)}`}
+                    icon={<SwapIcon className="h-4 w-4" />}
+                    onClick={() => actions.replace(scheduledName(i, types), () => onRemove(i.id))}
+                  />
+                  <RemoveButton label={`Unschedule ${scheduledName(i, types)}`} onRemove={() => onRemove(i.id)} />
+                </RowActions>
+              )}
             </div>
             {readOnly ? (
               i.note && <p className="pl-7 text-sm text-zinc-400">{i.note}</p>
@@ -550,11 +648,17 @@ function PickedDay({
           </li>
         ))}
       </ul>
-      {empty && (
-        <p className="text-sm text-zinc-500">
-          {day < today ? "No workout logged." : "Nothing planned."}
-          {!readOnly && " Tap + to add something."}
-        </p>
+      {empty && <p className="text-sm text-zinc-500">{day < today ? "No workout logged." : "Nothing planned yet."}</p>}
+      {/* Add to the day right here: no separate + to find. */}
+      {!readOnly && actions && (
+        <div className={`grid auto-cols-fr grid-flow-col gap-2 ${empty ? "mt-3" : "mt-3 border-t border-zinc-700/50 pt-3"}`}>
+          {day >= today && (
+            <AddChip icon={<CalendarIcon className="h-5 w-5" />} label="Schedule" onClick={() => actions.open("schedule")} />
+          )}
+          {day <= today && <AddChip icon={<PlayIcon className="h-5 w-5" />} label="Log" onClick={() => actions.open("log")} />}
+          {!items.rest && <AddChip icon={<MoonIcon className="h-5 w-5" />} label="Rest day" onClick={actions.rest} />}
+          {!items.note && <AddChip icon={<NoteIcon className="h-5 w-5" />} label="Note" onClick={() => actions.open("note")} />}
+        </div>
       )}
     </div>
   );
@@ -577,7 +681,7 @@ export function ThisWeek({
   workoutQuery = "",
   calendarItems = [],
 }: {
-  /** Notes, rest days and workouts put on calendar days (the + on the calendar). */
+  /** Notes, rest days and workouts put on calendar days (tap a day on the calendar). */
   calendarItems?: CalendarItem[];
   types: WorkoutType[];
   changes: PlanChange[];
@@ -600,7 +704,8 @@ export function ThisWeek({
   const [, start] = useTransition();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  // The day sheet: open on a step, maybe replacing something on the day.
+  const [sheet, setSheet] = useState<{ step: DayStep; replacing?: { name: string; remove: () => void } } | null>(null);
   // Calendar changes (rest days, notes, scheduled workouts, removing one) show right away,
   // while they save; the saved version replaces them when the server answers.
   const [shownItems, applyEdit] = useOptimistic(calendarItems, applyCalendarEdit);
@@ -774,6 +879,22 @@ export function ThisWeek({
     });
   }
 
+  /** The picked day's buttons: add to it, replace what's on it, take something off. */
+  function dayActions(day: string): DayActions {
+    return {
+      open: (step) => setSheet({ step }),
+      replace: (name, remove) => setSheet({ step: "schedule", replacing: { name, remove } }),
+      rest: () => editCalendar({ type: "rest", day, on: true }, () => setRestDay(day, true)),
+      skip: (item, weekStart) => {
+        const change = { typeId: item.typeId, weekStart, slot: item.slot };
+        start(async () => {
+          applyChange({ ...change, note: item.note, plannedOn: null });
+          await planWorkout({ ...change, plannedOn: null });
+        });
+      },
+    };
+  }
+
   const weekCard = (
     <>
       {missed && today && <ShiftBanner key={`${missed.day}:${missed.names.join(",")}`} missed={missed} today={today} />}
@@ -835,8 +956,10 @@ export function ThisWeek({
         <DaySheet
           day={sheetDay}
           today={today}
-          open={adding}
-          onClose={() => setAdding(false)}
+          open={!!sheet}
+          step={sheet?.step}
+          replacing={sheet?.replacing}
+          onClose={() => setSheet(null)}
           types={types}
           note={sheetItems.note?.note ?? null}
           rest={!!sheetItems.rest}
@@ -863,14 +986,7 @@ export function ThisWeek({
         planned={planned}
         rest={restDays}
         noted={notedDays}
-        onAdd={
-          readOnly
-            ? undefined
-            : () => {
-                if (!pickedDay && today) setPickedDay(today);
-                setAdding(true);
-              }
-        }
+        pickAny={!readOnly}
         pickedDay={pickedDay}
         onPickPlanned={(day) => setPickedDay(pickedDay === day ? null : day)}
         details={
@@ -888,6 +1004,7 @@ export function ThisWeek({
               types={types}
               items={dayItems(shownItems, pickedDay)}
               onRemove={removeItem}
+              actions={readOnly ? undefined : dayActions(pickedDay)}
             />
           )
         }

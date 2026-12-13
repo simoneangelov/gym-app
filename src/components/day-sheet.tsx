@@ -7,7 +7,8 @@ import type { CalendarEdit } from "./this-week";
 import { CalendarIcon, ChevronLeftIcon, MoonIcon, NoteIcon, PlayIcon, XIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
-type Step = "menu" | "note" | "schedule" | "log";
+export type DayStep = "menu" | "note" | "schedule" | "log";
+type Step = DayStep;
 
 function parse(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -77,9 +78,10 @@ function TypePills({
 }
 
 /**
- * The calendar's + sheet for one day: add (or edit) a note on the day, mark it a rest day (or
- * not), schedule a workout (from the split or custom, today or later), or log a workout (today
- * or earlier; it opens on Today to fill in).
+ * The sheet a calendar day's actions open: add (or edit) a note on the day, mark it a rest day
+ * (or not), schedule a workout (from the split or custom, today or later), or log a workout
+ * (today or earlier; it opens on Today to fill in). `step` opens it straight on one of those;
+ * `replacing` makes scheduling swap out a workout that's already on the day.
  */
 export function DaySheet({
   day,
@@ -90,7 +92,13 @@ export function DaySheet({
   note,
   rest,
   onEdit,
+  step: startStep = "menu",
+  replacing = null,
 }: {
+  /** Which screen it opens on. */
+  step?: Step;
+  /** Scheduling replaces this (its name, and what takes it off the day). */
+  replacing?: { name: string; remove: () => void } | null;
   /** Shows a calendar change right away while it saves (see ThisWeek). */
   onEdit: (edit: CalendarEdit, save: () => Promise<{ error?: string } | undefined | void>) => void;
   day: string;
@@ -117,7 +125,7 @@ export function DaySheet({
     if (!d) return;
     if (open && !d.open) {
       // Start fresh each time it opens.
-      setStep("menu");
+      setStep(startStep);
       setTypeId(null);
       setCustom(types.length === 0);
       setName("");
@@ -125,7 +133,7 @@ export function DaySheet({
       setDayNoteText(note ?? "");
       d.showModal();
     } else if (!open && d.open) d.close();
-  }, [open, note, types.length]);
+  }, [open, note, types.length, startStep]);
 
   const future = day > today;
   const past = day < today;
@@ -151,7 +159,7 @@ export function DaySheet({
       <div className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1">
-            {step !== "menu" && (
+            {step !== "menu" && !replacing && (
               <button
                 type="button"
                 onClick={() => setStep("menu")}
@@ -163,7 +171,15 @@ export function DaySheet({
             )}
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
-                {step === "menu" ? "Add to this day" : step === "note" ? "Note" : step === "schedule" ? "Schedule a workout" : "Log a workout"}
+                {replacing
+                  ? `Replace ${replacing.name} with`
+                  : step === "menu"
+                    ? "Add to this day"
+                    : step === "note"
+                      ? "Note"
+                      : step === "schedule"
+                        ? "Schedule a workout"
+                        : "Log a workout"}
               </p>
               <h2 id="day-sheet-title" className="truncate text-lg font-bold tracking-tight">
                 {title}
@@ -254,6 +270,7 @@ export function DaySheet({
               e.preventDefault();
               if (!canSchedule) return;
               const picked = custom ? null : typeId;
+              replacing?.remove();
               edit(
                 { type: "schedule", day, typeId: picked, name: picked ? null : name.trim().slice(0, 80), note: planNote.trim() || null },
                 () => scheduleWorkout({ day, typeId: picked, name, note: planNote }),
@@ -296,7 +313,7 @@ export function DaySheet({
               className="field min-h-11 resize-none py-2 text-sm"
             />
             <button type="submit" disabled={!canSchedule} className="btn-primary h-12 w-full text-base">
-              Schedule
+              {replacing ? "Replace" : "Schedule"}
             </button>
           </form>
         )}

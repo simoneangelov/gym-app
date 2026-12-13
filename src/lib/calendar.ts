@@ -1,4 +1,4 @@
-// What's been put on calendar days from History (the + on the calendar): a note on the day,
+// What's been put on calendar days from History (tap a day on the calendar): a note on the day,
 // a rest day, or a scheduled workout (one of the split's types, or a custom one by name).
 
 export type CalendarItem = {
