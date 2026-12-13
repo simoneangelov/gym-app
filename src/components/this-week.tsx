@@ -426,7 +426,7 @@ function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void
   );
 }
 
-/** A small round button next to something on a picked day: swap it for another, or edit it. */
+/** A small round button next to something on a picked day, e.g. to edit it. */
 function RowButton({ label, icon, onClick }: { label: string; icon: React.ReactNode; onClick: () => void }) {
   return (
     <button
@@ -463,7 +463,7 @@ function AddChip({ icon, label, onClick }: { icon: React.ReactNode; label: strin
 export type DayActions = {
   /** Opens the day sheet on a step (schedule, log or note). */
   open: (step: DayStep) => void;
-  /** Swaps something on the day (today or later) for another workout: opens scheduling. */
+  /** Reschedules the day (today or later): opens scheduling, and the new workout replaces what's on it. */
   replace: (name: string, remove: () => void) => void;
   /** Makes the day a rest day (it replaces the workouts planned on it). */
   rest: () => void;
@@ -483,8 +483,8 @@ function PlannedDot() {
 /**
  * A day picked on the calendar: a rest day mark and the day's note, the workouts done that
  * day (each with See workout), and what's still planned for it (the split's, and ones
- * scheduled from the calendar, each with its note). Each can be replaced or removed right
- * there, and the buttons along the bottom add to the day.
+ * scheduled from the calendar, each with its note). Each can be removed right there, and the
+ * buttons along the bottom add to the day (or reschedule it).
  */
 function PickedDay({
   actions,
@@ -558,13 +558,6 @@ function PickedDay({
             </span>
             {!readOnly && actions && (
               <RowActions>
-                {day >= today && (
-                  <RowButton
-                    label="Replace the rest day with a workout"
-                    icon={<SwapIcon className="h-4 w-4" />}
-                    onClick={() => actions.replace("Rest day", () => onRemove(items.rest!.id))}
-                  />
-                )}
                 <RemoveButton label="Not a rest day" onRemove={() => onRemove(items.rest!.id)} />
               </RowActions>
             )}
@@ -614,11 +607,6 @@ function PickedDay({
               </p>
               {!readOnly && actions && (
                 <RowActions>
-                  <RowButton
-                    label={`Replace ${i.name}`}
-                    icon={<SwapIcon className="h-4 w-4" />}
-                    onClick={() => actions.replace(i.name, () => actions.skip(i, plan.weekStart))}
-                  />
                   <RemoveButton label={`Take ${i.name} off this day`} onRemove={() => actions.skip(i, plan.weekStart)} />
                 </RowActions>
               )}
@@ -640,11 +628,6 @@ function PickedDay({
               </p>
               {!readOnly && actions && (
                 <RowActions>
-                  <RowButton
-                    label={`Replace ${scheduledName(i, types)}`}
-                    icon={<SwapIcon className="h-4 w-4" />}
-                    onClick={() => actions.replace(scheduledName(i, types), () => onRemove(i.id))}
-                  />
                   <RemoveButton label={`Unschedule ${scheduledName(i, types)}`} onRemove={() => onRemove(i.id)} />
                 </RowActions>
               )}
