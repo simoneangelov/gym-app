@@ -674,7 +674,7 @@ summary::-webkit-details-marker {
     left: 15rem;
   }
 }
-/* Pages with side-by-side columns on wide screens (Log, Analytics, Settings) mark themselves
+/* Pages with side-by-side columns on wide screens (Analytics, Settings) mark themselves
    data-wide. Only a page that is showing counts (see the live banner above). */
 @media (width >= 80rem) {
   main:has([data-wide]:not([style*="display: none"] *)) {
