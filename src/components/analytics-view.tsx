@@ -7,7 +7,7 @@ import { weekStreak } from "@/lib/analytics";
 import { formatWeight, localISODate, weekDays } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
 import type { WeightUnit } from "@/lib/units";
-import type { MuscleDay } from "@/lib/muscle-sets";
+import type { MuscleEntry } from "@/lib/muscle-sets";
 import type { Muscle } from "@/lib/muscles";
 import { MuscleSetsCard } from "./muscle-sets-card";
 
@@ -121,13 +121,13 @@ export function AnalyticsView({
   stats,
   types,
   unit,
-  muscleDays,
+  muscleSets,
   pinnedMuscles,
 }: {
   stats: Stats;
   types: WorkoutType[];
   unit: WeightUnit;
-  muscleDays: MuscleDay[];
+  muscleSets: MuscleEntry[];
   pinnedMuscles: Muscle[] | null;
 }) {
   const today = useToday();
@@ -202,7 +202,7 @@ export function AnalyticsView({
         )}
       </Card>
 
-      <MuscleSetsCard days={muscleDays} pinned={pinnedMuscles} thisWeek={thisWeek} addDays={addDays} />
+      <MuscleSetsCard entries={muscleSets} pinned={pinnedMuscles} thisWeek={thisWeek} addDays={addDays} />
 
       <Card title="Workouts per week">
         <WeeklyChart weeks={weeks} target={target} />

@@ -3,22 +3,34 @@
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { setPinnedMuscles } from "@/app/actions";
 import { MUSCLES, MUSCLE_LABELS, type Muscle } from "@/lib/muscles";
-import { SET_RANGE, setCount, shownMuscles, sumMuscleSets, type MuscleDay } from "@/lib/muscle-sets";
+import Link from "next/link";
+import {
+  SET_RANGE,
+  muscleBreakdown,
+  setCount,
+  shownMuscles,
+  sumMuscleSets,
+  type MuscleEntry,
+} from "@/lib/muscle-sets";
 import { PICKER_SHEET, PICKER_SHEET_BODY } from "./sheet";
-import { CheckIcon, PencilIcon, XIcon } from "./icons";
+import { CheckIcon, ChevronLeftIcon, PencilIcon, XIcon } from "./icons";
+
+/** The picker sheet, but only as tall as what's in it. */
+const AUTO_SHEET = PICKER_SHEET.replace("h-[90dvh] ", "");
 
 /**
  * Analytics → Sets per muscle: working sets each muscle got this week, against the usual
  * 10–20 a week, with last week beside it. "Edit" picks which muscles to pin; before any are
- * pinned it lists every muscle trained in the last 4 weeks.
+ * pinned it lists every muscle trained in the last 4 weeks. Tapping a muscle shows the
+ * exercises behind its number, a week at a time.
  */
 export function MuscleSetsCard({
-  days,
+  entries,
   pinned: savedPinned,
   thisWeek,
   addDays,
 }: {
-  days: MuscleDay[];
+  entries: MuscleEntry[];
   pinned: Muscle[] | null;
   /** This week's Sunday (YYYY-MM-DD) in the viewer's time zone. */
   thisWeek: string;
@@ -27,11 +39,12 @@ export function MuscleSetsCard({
   // Shown right away when saved from the sheet, before the page refreshes.
   const [pinned, setPinned] = useOptimistic(savedPinned);
   const [editing, setEditing] = useState(false);
+  const [detail, setDetail] = useState<Muscle | null>(null);
   const [, start] = useTransition();
 
-  const current = sumMuscleSets(days, thisWeek, addDays(thisWeek, 6));
-  const last = sumMuscleSets(days, addDays(thisWeek, -7), addDays(thisWeek, -1));
-  const recent = sumMuscleSets(days, addDays(thisWeek, -21), addDays(thisWeek, 6));
+  const current = sumMuscleSets(entries, thisWeek, addDays(thisWeek, 6));
+  const last = sumMuscleSets(entries, addDays(thisWeek, -7), addDays(thisWeek, -1));
+  const recent = sumMuscleSets(entries, addDays(thisWeek, -21), addDays(thisWeek, 6));
   const muscles = shownMuscles(pinned, recent);
   const scale = Math.max(SET_RANGE.high, ...muscles.map((m) => current[m] ?? 0));
 
@@ -58,36 +71,42 @@ export function MuscleSetsCard({
         </button>
       </div>
       <p className="mb-3 text-xs text-zinc-500">
-        This week · aim for {SET_RANGE.low}–{SET_RANGE.high} hard sets a week
+        This week · aim for {SET_RANGE.low}–{SET_RANGE.high} hard sets · tap for details
       </p>
 
       {muscles.length ? (
-        <ul className="space-y-3">
+        <ul className="space-y-1">
           {muscles.map((m) => {
             const n = current[m] ?? 0;
             const prev = last[m] ?? 0;
             const inRange = n >= SET_RANGE.low;
             return (
-              <li key={m} className="flex items-center gap-3 text-sm">
-                <span className="w-24 shrink-0 truncate font-medium">{MUSCLE_LABELS[m]}</span>
-                <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-zinc-800" aria-hidden>
-                  {/* The 10–20 band, so it's clear at a glance where "enough" starts. */}
-                  <div
-                    className="absolute inset-y-0 bg-accent/15"
-                    style={{ left: `${(SET_RANGE.low / scale) * 100}%`, width: `${((SET_RANGE.high - SET_RANGE.low) / scale) * 100}%` }}
-                  />
-                  <div
-                    className={`relative h-full rounded-full transition-[width] ${inRange ? "bg-accent" : "bg-accent/60"}`}
-                    style={{ width: `${Math.min(100, (n / scale) * 100)}%` }}
-                  />
-                </div>
-                <span className="w-16 shrink-0 text-right leading-tight">
-                  <span className={`block tabular-nums ${inRange ? "font-semibold text-accent" : "text-zinc-200"}`}>
-                    {setCount(n)}
-                    <span className="sr-only"> sets this week</span>
+              <li key={m}>
+                <button
+                  type="button"
+                  onClick={() => setDetail(m)}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left text-sm transition hover:bg-zinc-800/60 active:scale-[0.99]"
+                >
+                  <span className="w-24 shrink-0 truncate font-medium">{MUSCLE_LABELS[m]}</span>
+                  <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-zinc-800" aria-hidden>
+                    {/* The 10–20 band, so it's clear at a glance where "enough" starts. */}
+                    <span
+                      className="absolute inset-y-0 bg-accent/15"
+                      style={{ left: `${(SET_RANGE.low / scale) * 100}%`, width: `${((SET_RANGE.high - SET_RANGE.low) / scale) * 100}%` }}
+                    />
+                    <span
+                      className={`relative block h-full rounded-full transition-[width] ${inRange ? "bg-accent" : "bg-accent/60"}`}
+                      style={{ width: `${Math.min(100, (n / scale) * 100)}%` }}
+                    />
                   </span>
-                  <span className="block text-[10px] tabular-nums text-zinc-500">{setCount(prev)} last wk</span>
-                </span>
+                  <span className="w-16 shrink-0 text-right leading-tight">
+                    <span className={`block tabular-nums ${inRange ? "font-semibold text-accent" : "text-zinc-200"}`}>
+                      {setCount(n)}
+                      <span className="sr-only"> sets this week</span>
+                    </span>
+                    <span className="block text-[10px] tabular-nums text-zinc-500">{setCount(prev)} last wk</span>
+                  </span>
+                </button>
               </li>
             );
           })}
@@ -103,13 +122,17 @@ export function MuscleSetsCard({
         exercise&apos;s tags, or a guess from its name.
       </p>
 
+      <MuscleSheet
+        muscle={detail}
+        entries={entries}
+        thisWeek={thisWeek}
+        addDays={addDays}
+        onClose={() => setDetail(null)}
+      />
       <PinSheet open={editing} pinned={pinned ?? muscles} current={current} onClose={() => setEditing(false)} onSave={save} />
     </section>
   );
 }
-
-/** The picker sheet, but only as tall as the muscle list. */
-const PIN_SHEET = PICKER_SHEET.replace("h-[90dvh] ", "");
 
 function PinSheet({
   open,
@@ -151,7 +174,7 @@ function PinSheet({
       aria-label="Pin muscles"
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className={PIN_SHEET}
+      className={AUTO_SHEET}
     >
       {open && (
         <div className={PICKER_SHEET_BODY}>
@@ -205,6 +228,145 @@ function PinSheet({
           >
             Done
           </button>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+function parse(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+const shortDate = (iso: string) => parse(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const weekday = (iso: string) => parse(iso).toLocaleDateString(undefined, { weekday: "short" });
+
+/**
+ * One muscle's week: its total and the exercises that made it up (sets, days, and whether
+ * they count half). Arrows step back through earlier weeks.
+ */
+function MuscleSheet({
+  muscle,
+  entries,
+  thisWeek,
+  addDays,
+  onClose,
+}: {
+  muscle: Muscle | null;
+  entries: MuscleEntry[];
+  thisWeek: string;
+  addDays: (iso: string, n: number) => string;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  // Weeks back from this one: 0 = this week, 1 = last week, …
+  const [back, setBack] = useState(0);
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (muscle && !d.open) {
+      setBack(0);
+      d.showModal();
+    }
+    if (!muscle && d.open) d.close();
+  }, [muscle]);
+
+  const from = addDays(thisWeek, -7 * back);
+  const to = addDays(from, 6);
+  const rows = muscle ? muscleBreakdown(entries, muscle, from, to) : [];
+  const total = rows.reduce((n, r) => n + r.counted, 0);
+  // Nothing logged before this week: no point going further back.
+  const earliest = entries[0]?.date;
+  const canGoBack = !!earliest && earliest < from;
+  const weekLabel = back === 0 ? "This week" : back === 1 ? "Last week" : `Week of ${shortDate(from)}`;
+  const inRange = total >= SET_RANGE.low;
+  const scale = Math.max(SET_RANGE.high, total);
+
+  const arrow =
+    "grid h-10 w-10 shrink-0 place-items-center rounded-full border border-zinc-800 text-zinc-300 transition hover:bg-zinc-800 active:scale-95 disabled:pointer-events-none disabled:opacity-30";
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={muscle ? `${MUSCLE_LABELS[muscle]} sets` : "Muscle sets"}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      className={AUTO_SHEET}
+    >
+      {muscle && (
+        <div className={PICKER_SHEET_BODY}>
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <h2 className="text-xl font-bold tracking-tight">{MUSCLE_LABELS[muscle]}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="-mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
+            >
+              <XIcon className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="mb-4 flex items-center gap-3">
+            <button type="button" onClick={() => setBack((b) => b + 1)} disabled={!canGoBack} aria-label="Earlier week" className={arrow}>
+              <ChevronLeftIcon className="h-5 w-5" />
+            </button>
+            <div className="min-w-0 flex-1 text-center" aria-live="polite">
+              <div className="text-sm font-semibold">{weekLabel}</div>
+              <div className="text-xs text-zinc-500">
+                {shortDate(from)} – {shortDate(to)}
+              </div>
+            </div>
+            <button type="button" onClick={() => setBack((b) => b - 1)} disabled={back === 0} aria-label="Later week" className={arrow}>
+              <ChevronLeftIcon className="h-5 w-5 rotate-180" />
+            </button>
+          </div>
+
+          <div className="mb-4">
+            <p className="mb-2 text-sm text-zinc-400">
+              <span className={`text-3xl font-bold tabular-nums ${inRange ? "text-accent" : "text-zinc-100"}`}>{setCount(total)}</span>{" "}
+              set{total === 1 ? "" : "s"} · aim for {SET_RANGE.low}–{SET_RANGE.high}
+            </p>
+            <div className="relative h-2 overflow-hidden rounded-full bg-zinc-800" aria-hidden>
+              <div
+                className="absolute inset-y-0 bg-accent/15"
+                style={{ left: `${(SET_RANGE.low / scale) * 100}%`, width: `${((SET_RANGE.high - SET_RANGE.low) / scale) * 100}%` }}
+              />
+              <div
+                className={`relative h-full rounded-full ${inRange ? "bg-accent" : "bg-accent/60"}`}
+                style={{ width: `${Math.min(100, (total / scale) * 100)}%` }}
+              />
+            </div>
+          </div>
+
+          {rows.length ? (
+            <ul className="no-scrollbar -mx-1 min-h-0 divide-y divide-zinc-800/80 overflow-y-auto px-1">
+              {rows.map((r) => (
+                <li key={r.exerciseId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <Link href={`/history/exercises/${r.exerciseId}`} className="block truncate font-medium hover:text-accent">
+                      {r.name}
+                    </Link>
+                    <div className="truncate text-xs text-zinc-500">
+                      {r.dates.map(weekday).join(" · ")}
+                      {r.share < 1 && " · second muscle, counts half"}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right leading-tight">
+                    <div className="font-semibold tabular-nums">
+                      {setCount(r.counted)} set{r.counted === 1 ? "" : "s"}
+                    </div>
+                    {r.share < 1 && <div className="text-[11px] tabular-nums text-zinc-500">of {r.sets} done</div>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-4 text-center text-sm text-zinc-400">
+              No {MUSCLE_LABELS[muscle].toLowerCase()} sets {back === 0 ? "yet this week" : "this week"}.
+            </p>
+          )}
         </div>
       )}
     </dialog>
