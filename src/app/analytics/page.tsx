@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AnalyticsView } from "@/components/analytics-view";
 import { SetupNotice } from "@/components/setup-notice";
 import { summarize, type AnalyticsSet, type AnalyticsWorkout } from "@/lib/analytics";
-import { muscleSetsByDay, type MuscleSetRow } from "@/lib/muscle-sets";
+import { muscleEntries, type MuscleSetRow } from "@/lib/muscle-sets";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getProfile, getViewer, getWeightUnit, getWorkoutTypes } from "@/lib/supabase/server";
 
@@ -45,14 +45,14 @@ export default async function AnalyticsPage() {
     ),
   ]);
 
-  const muscleDays = muscleSetsByDay(new Map(workouts.map((w) => [w.id, w.performed_on])), sets);
+  const muscleSets = muscleEntries(new Map(workouts.map((w) => [w.id, w.performed_on])), sets);
 
   return (
     <AnalyticsView
       stats={summarize(workouts, sets, unit)}
       types={types}
       unit={unit}
-      muscleDays={muscleDays}
+      muscleSets={muscleSets}
       pinnedMuscles={profile.pinnedMuscles}
     />
   );

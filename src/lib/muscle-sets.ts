@@ -1,5 +1,5 @@
-// Sets per muscle for Analytics: how many working sets each muscle got, by day, so the client
-// can add up any week in the viewer's time zone.
+// Sets per muscle for Analytics: working sets per exercise per day, so the client can add up
+// any week in the viewer's time zone and show which exercises make up a muscle's number.
 //
 // Counting follows the volume research (Pelland et al. 2024, "fractional" sets): an exercise's
 // first muscle gets a full set and its second muscle half a set, since the second is usually
@@ -10,13 +10,14 @@ import { MUSCLES, cleanMuscles, guessMuscles, type Muscle } from "./muscles";
 
 export type MuscleSetRow = {
   workout_id: string;
+  exercise_id: string;
   set_type?: string | null;
   exercises: { name: string; equipment?: string | null; muscles?: unknown } | null;
 };
 
 export type MuscleCounts = Partial<Record<Muscle, number>>;
-/** One entry per day with sets: date (YYYY-MM-DD) and sets per muscle. */
-export type MuscleDay = { date: string; counts: MuscleCounts };
+/** Working sets of one exercise on one day (YYYY-MM-DD), and the muscles it works, main one first. */
+export type MuscleEntry = { date: string; exerciseId: string; name: string; muscles: Muscle[]; sets: number };
 
 /** The muscles an exercise works, main one first: picked, else guessed from the name. */
 export function exerciseMuscles(e: MuscleSetRow["exercises"]): Muscle[] {
@@ -26,31 +27,64 @@ export function exerciseMuscles(e: MuscleSetRow["exercises"]): Muscle[] {
   return guessMuscles(e.name);
 }
 
-export function muscleSetsByDay(dateOf: Map<string, string>, sets: MuscleSetRow[]): MuscleDay[] {
-  const byDate = new Map<string, MuscleCounts>();
+/** How much one set of an exercise counts for a muscle: 1 for its main muscle, 0.5 for its second, else 0. */
+export const muscleShare = (muscles: Muscle[], m: Muscle) => (muscles[0] === m ? 1 : muscles.includes(m) ? 0.5 : 0);
+
+/** Working sets per exercise per day, oldest first. Warm-ups and exercises with no muscles are left out. */
+export function muscleEntries(dateOf: Map<string, string>, sets: MuscleSetRow[]): MuscleEntry[] {
+  const byKey = new Map<string, MuscleEntry>();
   for (const s of sets) {
     if (s.set_type === "warmup") continue;
     const date = dateOf.get(s.workout_id);
     if (!date) continue;
+    const key = `${date}|${s.exercise_id}`;
+    const entry = byKey.get(key);
+    if (entry) {
+      entry.sets += 1;
+      continue;
+    }
     const muscles = exerciseMuscles(s.exercises);
     if (!muscles.length) continue;
-    const counts = byDate.get(date) ?? {};
-    muscles.forEach((m, i) => {
-      counts[m] = (counts[m] ?? 0) + (i === 0 ? 1 : 0.5);
-    });
-    byDate.set(date, counts);
+    byKey.set(key, { date, exerciseId: s.exercise_id, name: s.exercises?.name ?? "Exercise", muscles, sets: 1 });
   }
-  return [...byDate].map(([date, counts]) => ({ date, counts })).sort((a, b) => a.date.localeCompare(b.date));
+  return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 
 /** Sets per muscle over days from..to (inclusive). */
-export function sumMuscleSets(days: MuscleDay[], from: string, to: string): MuscleCounts {
+export function sumMuscleSets(entries: MuscleEntry[], from: string, to: string): MuscleCounts {
   const total: MuscleCounts = {};
-  for (const d of days) {
-    if (d.date < from || d.date > to) continue;
-    for (const [m, n] of Object.entries(d.counts) as [Muscle, number][]) total[m] = (total[m] ?? 0) + n;
+  for (const e of entries) {
+    if (e.date < from || e.date > to) continue;
+    for (const m of e.muscles) total[m] = (total[m] ?? 0) + e.sets * muscleShare(e.muscles, m);
   }
   return total;
+}
+
+/** One exercise's part of a muscle's sets in a week. `counted` = sets × share. */
+export type MuscleBreakdownRow = {
+  exerciseId: string;
+  name: string;
+  sets: number;
+  share: number;
+  counted: number;
+  /** Days it was done, oldest first. */
+  dates: string[];
+};
+
+/** The exercises that make up a muscle's sets over days from..to, biggest part first. */
+export function muscleBreakdown(entries: MuscleEntry[], muscle: Muscle, from: string, to: string): MuscleBreakdownRow[] {
+  const byExercise = new Map<string, MuscleBreakdownRow>();
+  for (const e of entries) {
+    if (e.date < from || e.date > to) continue;
+    const share = muscleShare(e.muscles, muscle);
+    if (!share) continue;
+    const row = byExercise.get(e.exerciseId) ?? { exerciseId: e.exerciseId, name: e.name, sets: 0, share, counted: 0, dates: [] };
+    row.sets += e.sets;
+    row.counted += e.sets * share;
+    if (!row.dates.includes(e.date)) row.dates.push(e.date);
+    byExercise.set(e.exerciseId, row);
+  }
+  return [...byExercise.values()].sort((a, b) => b.counted - a.counted || a.name.localeCompare(b.name));
 }
 
 /**
