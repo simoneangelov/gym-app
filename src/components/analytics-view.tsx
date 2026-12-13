@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import type { ExerciseStat, WorkoutSummary } from "@/lib/analytics";
 import { weekStreak } from "@/lib/analytics";
-import { formatWeight, localISODate, weekDays } from "@/lib/format";
+import { localISODate, weekDays } from "@/lib/format";
 import type { WorkoutType } from "@/lib/supabase/server";
 import type { WeightUnit } from "@/lib/units";
 import type { MuscleEntry } from "@/lib/muscle-sets";
 import type { Muscle } from "@/lib/muscles";
 import { MuscleSetsCard } from "./muscle-sets-card";
+import { PersonalBestsCard } from "./personal-bests-card";
 
 type Stats = {
   workouts: WorkoutSummary[];
@@ -19,6 +20,7 @@ type Stats = {
   firstDate: string | null;
   mostTrained: ExerciseStat[];
   recentPRs: ExerciseStat[];
+  recentE1rms: ExerciseStat[];
 };
 
 const WEEKS = 12;
@@ -226,23 +228,7 @@ export function AnalyticsView({
         </Card>
       )}
 
-      {stats.recentPRs.length > 0 && (
-        <Card title="Personal bests">
-          <ul className="divide-y divide-zinc-800/80">
-            {stats.recentPRs.map((e) => (
-              <li key={e.name} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
-                <span className="min-w-0 truncate font-medium">{e.name}</span>
-                <span className="shrink-0 text-right">
-                  <span className="font-semibold tabular-nums">
-                    {formatWeight(Math.round(e.bestE1rm))} {unit}
-                  </span>
-                  <span className="block text-xs text-zinc-500">est. 1RM · {short(e.bestDate)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <PersonalBestsCard prs={stats.recentPRs} e1rms={stats.recentE1rms} unit={unit} />
 
       <Card title="All time">
         {stats.totalWorkouts ? (

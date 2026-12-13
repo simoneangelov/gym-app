@@ -10,12 +10,23 @@ export type AnalyticsSet = {
   exercise_id: string;
   reps: number;
   weight: number;
+  set_type?: string | null;
   exercises: { name: string } | null;
 };
 
 /** Per workout: date, split type, set count and volume, all the client needs for week maths. */
 export type WorkoutSummary = { date: string; typeId: string | null; sets: number; volume: number };
-export type ExerciseStat = { name: string; sets: number; sessions: number; bestE1rm: number; bestDate: string };
+export type ExerciseStat = {
+  name: string;
+  sets: number;
+  sessions: number;
+  /** Best estimated 1RM and the set behind it. */
+  bestE1rm: number;
+  bestDate: string;
+  e1rmSet: { weight: number; reps: number };
+  /** Real PR: the heaviest weight actually lifted (most reps at it), and when you first did it. */
+  pr: { weight: number; reps: number; date: string } | null;
+};
 
 /** Epley estimate of one-rep max (same formula as the Exercises page). */
 export const e1rm = (w: number, r: number) => (r <= 1 ? w : w * (1 + r / 30));
@@ -42,15 +53,29 @@ export function summarize(workouts: AnalyticsWorkout[], sets: AnalyticsSet[], un
       sessions: 0,
       bestE1rm: 0,
       bestDate: "",
+      e1rmSet: { weight: 0, reps: 0 },
+      pr: null,
       workoutIds: new Set<string>(),
     };
     ex.sets += 1;
     ex.workoutIds.add(s.workout_id);
-    const est = e1rm(weight, s.reps);
-    // A later date wins a tie, so "recent PRs" shows when it was last matched.
-    if (est > ex.bestE1rm || (est === ex.bestE1rm && date > ex.bestDate)) {
-      ex.bestE1rm = est;
-      ex.bestDate = date;
+    // Bests count working sets only (as on the exercise page). Ties go to the first time you
+    // did it, since matching a best isn't a new one.
+    if (s.reps > 0 && weight > 0 && s.set_type !== "warmup" && s.set_type !== "drop") {
+      const est = e1rm(weight, s.reps);
+      if (est > ex.bestE1rm || (est === ex.bestE1rm && date < ex.bestDate)) {
+        ex.bestE1rm = est;
+        ex.bestDate = date;
+        ex.e1rmSet = { weight, reps: s.reps };
+      }
+      const pr = ex.pr;
+      if (
+        !pr ||
+        weight > pr.weight ||
+        (weight === pr.weight && (s.reps > pr.reps || (s.reps === pr.reps && date < pr.date)))
+      ) {
+        ex.pr = { weight, reps: s.reps, date };
+      }
     }
     byExercise.set(s.exercise_id, ex);
   }
@@ -73,7 +98,13 @@ export function summarize(workouts: AnalyticsWorkout[], sets: AnalyticsSet[], un
     totalVolume,
     firstDate: workouts.reduce<string | null>((min, w) => (!min || w.performed_on < min ? w.performed_on : min), null),
     mostTrained: [...exercises].sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name)).slice(0, 5),
+    /** Real PRs (heaviest lift), newest first. */
     recentPRs: exercises
+      .filter((e) => e.pr)
+      .sort((a, b) => b.pr!.date.localeCompare(a.pr!.date) || b.pr!.weight - a.pr!.weight)
+      .slice(0, 5),
+    /** Best estimated 1RMs, newest first. */
+    recentE1rms: exercises
       .filter((e) => e.bestE1rm > 0)
       .sort((a, b) => b.bestDate.localeCompare(a.bestDate) || b.bestE1rm - a.bestE1rm)
       .slice(0, 5),

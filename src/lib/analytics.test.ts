@@ -40,6 +40,24 @@ describe("summarize", () => {
     // 225×3 → 247.5 beats 200×5 → 233.3
     expect(squat.bestE1rm).toBeCloseTo(247.5);
     expect(squat.bestDate).toBe("2026-11-09");
+    expect(squat.e1rmSet).toEqual({ weight: 225, reps: 3 });
+  });
+
+  it("keeps real PRs (heaviest lift) apart from est. 1RM bests, skipping warm-ups and drop sets", () => {
+    const r = summarize(
+      workouts,
+      [
+        { workout_id: "w1", reps: 3, weight: 200, ...sq },
+        { workout_id: "w1", reps: 1, weight: 300, set_type: "warmup", ...sq },
+        { workout_id: "w2", reps: 10, weight: 180, ...sq },
+        { workout_id: "w2", reps: 2, weight: 200, set_type: "drop", ...sq },
+      ],
+      "lb",
+    );
+    expect(r.recentPRs[0].pr).toEqual({ weight: 200, reps: 3, date: "2026-11-02" });
+    // 180 × 10 → 240 beats 200 × 3 → 220
+    expect(r.recentE1rms[0].bestE1rm).toBeCloseTo(240);
+    expect(r.recentE1rms[0].e1rmSet).toEqual({ weight: 180, reps: 10 });
   });
 
   it("converts to kg", () => {

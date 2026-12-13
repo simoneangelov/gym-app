@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronDownIcon, ChevronLeftIcon } from "@/components/icons";
 import { cardioSummary, distanceUnitFor, formatDistance, formatDuration, fromMeters, paceAndSpeed } from "@/lib/cardio";
-import { prWorkouts, recentChange, repRecords, sessionPoints, setsLine, weeklyRate } from "@/lib/exercise-stats";
+import { e1rmBestWorkouts, prWorkouts, recentChange, repRecords, sessionPoints, setsLine, weeklyRate } from "@/lib/exercise-stats";
 import { formatDate, formatWeight } from "@/lib/format";
 import { equipmentKey, equipmentLabel } from "@/lib/sets";
 import { analyzeTrend, bodyWeightOn, withBodyWeight, workingSets, type TrendSession } from "@/lib/trends";
@@ -68,7 +68,23 @@ function Change({ change, unit, since }: { change: number; unit: string; since: 
   );
 }
 
-function HistoryRow({ href, date, pr, line, gear }: { href: string; date: string; pr?: boolean; line: string; gear?: string | null }) {
+function HistoryRow({
+  href,
+  date,
+  pr,
+  e1rm,
+  line,
+  gear,
+}: {
+  href: string;
+  date: string;
+  /** A real PR: heavier than ever (or the same top weight for more reps). */
+  pr?: boolean;
+  /** A new best estimated 1RM. */
+  e1rm?: boolean;
+  line: string;
+  gear?: string | null;
+}) {
   return (
     <li>
       <Link
@@ -82,6 +98,11 @@ function HistoryRow({ href, date, pr, line, gear }: { href: string; date: string
             {pr && (
               <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
                 PR
+              </span>
+            )}
+            {e1rm && (
+              <span className="rounded-full border border-accent/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
+                Est. 1RM
               </span>
             )}
           </span>
@@ -106,7 +127,7 @@ export type ExerciseInfo = {
 };
 
 /**
- * One exercise, top to bottom by how much it matters: where you are (est. 1RM and how it's
+ * One exercise, top to bottom by how much it matters: where you are (your PR, est. 1RM and how it's
  * moved lately, with a chart), what to do next time, a few key numbers, your rep records,
  * then every session.
  */
@@ -253,7 +274,9 @@ export function ExerciseDetail({
   const points = sessionPoints(counted);
   const rate = weeklyRate(logged, today);
   const records = weighted ? repRecords(logged) : [];
-  const prs = weighted ? prWorkouts(points) : new Set<string>();
+  // Real PRs (heavier than ever) and new est. 1RM bests, flagged separately in History.
+  const prs = weighted ? prWorkouts(sessionPoints(logged)) : new Set<string>();
+  const e1rmBests = weighted ? e1rmBestWorkouts(points) : new Set<string>();
   const bestVolume = points.reduce<(typeof points)[number] | null>((b, p) => (!b || p.volume > b.volume ? p : b), null);
   const mostReps = points.reduce<(typeof points)[number] | null>((b, p) => (!b || p.reps > b.reps ? p : b), null);
   const mostTotalReps = points.reduce<(typeof points)[number] | null>((b, p) => (!b || p.totalReps > b.totalReps ? p : b), null);
@@ -292,7 +315,7 @@ export function ExerciseDetail({
     s?.kind === "increase"
       ? "Same top set two sessions in a row."
       : s?.kind === "plateau"
-        ? `No new best in ${trend.sessionsSinceBest} sessions. A small jump, one more rep, or a lighter week.`
+        ? `No higher est. 1RM in ${trend.sessionsSinceBest} sessions. A small jump, one more rep, or a lighter week.`
         : "Last time's weight, one more rep.";
 
   return (
@@ -302,29 +325,48 @@ export function ExerciseDetail({
 
       {/* Where you are: the headline number, how it's moved lately, and the chart. */}
       <section className="card space-y-4 p-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              {weighted ? "Est. 1RM" : "Most reps"}
-            </p>
-            <p className="text-4xl leading-none font-black tracking-tight tabular-nums">
-              {weighted && best ? formatWeight(Math.round(best.e1rm)) : mostReps?.reps}
-              <span className="ml-1 text-base font-semibold text-zinc-500">{weighted ? unit : "reps"}</span>
-            </p>
-            <p className="mt-1.5 text-xs text-zinc-500">
-              {weighted && bestSet && best ? (
-                <>
+        {weighted && best && bestSet && trend.heaviest ? (
+          <div className="space-y-3">
+            {/* Two kinds of best: the heaviest you've really lifted, and the estimate. */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">PR</p>
+                <p className="truncate text-3xl leading-none font-black tracking-tight tabular-nums">
+                  {label(trend.heaviest.weight)}
+                  {!bodyweight && <span className="ml-1 text-base font-semibold text-zinc-500">{unit}</span>}
+                </p>
+                <p className="mt-1.5 text-xs text-zinc-500 tabular-nums">
+                  × {trend.heaviest.reps} · {formatDate(trend.heaviest.date)}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Est. 1RM</p>
+                <p className="truncate text-3xl leading-none font-black tracking-tight tabular-nums">
+                  {formatWeight(Math.round(best.e1rm))}
+                  <span className="ml-1 text-base font-semibold text-zinc-500">{unit}</span>
+                </p>
+                <p className="mt-1.5 text-xs text-zinc-500 tabular-nums">
                   {label(bestSet.weight)} × {bestSet.reps} · {formatDate(best.date)}
                   {/* Relative strength, when you've logged your body weight. */}
-                  {bw && !bodyweight && <> · {(best.e1rm / bw).toFixed(2)}× body weight</>}
-                </>
-              ) : (
-                mostReps && formatDate(mostReps.date)
-              )}
-            </p>
+                  {bw && !bodyweight && <> · {(best.e1rm / bw).toFixed(2)}× BW</>}
+                </p>
+              </div>
+            </div>
+            {change && <Change change={change.change} unit={unit} since={change.since} />}
           </div>
-          {change && <Change change={change.change} unit={weighted ? unit : "reps"} since={change.since} />}
-        </div>
+        ) : (
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Most reps</p>
+              <p className="text-4xl leading-none font-black tracking-tight tabular-nums">
+                {mostReps?.reps}
+                <span className="ml-1 text-base font-semibold text-zinc-500">reps</span>
+              </p>
+              <p className="mt-1.5 text-xs text-zinc-500">{mostReps && formatDate(mostReps.date)}</p>
+            </div>
+            {change && <Change change={change.change} unit="reps" since={change.since} />}
+          </div>
+        )}
         {points.length >= 2 && <ExerciseChart metrics={metrics} />}
       </section>
 
@@ -351,20 +393,9 @@ export function ExerciseDetail({
       )}
 
       {/* Key numbers. */}
-      <section className="grid grid-cols-2 gap-2">
-        {weighted && trend.heaviest ? (
-          <Tile
-            label="Heaviest"
-            value={
-              <>
-                {label(trend.heaviest.weight)}
-                {!bodyweight && <span className="ml-1 text-sm font-semibold text-zinc-500">{unit}</span>}
-              </>
-            }
-            sub={`× ${trend.heaviest.reps} · ${formatDate(trend.heaviest.date)}`}
-          />
-        ) : (
-          mostTotalReps && <Tile label="Most in a session" value={`${mostTotalReps.totalReps} reps`} sub={formatDate(mostTotalReps.date)} />
+      <section className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
+        {!weighted && mostTotalReps && (
+          <Tile label="Most in a session" value={`${mostTotalReps.totalReps} reps`} sub={formatDate(mostTotalReps.date)} />
         )}
         {weighted && bestVolume && (
           <Tile
@@ -418,6 +449,7 @@ export function ExerciseDetail({
               href={`/workouts/${session.workoutId}`}
               date={session.date}
               pr={prs.has(session.workoutId)}
+              e1rm={e1rmBests.has(session.workoutId)}
               line={setsLine(session.sets, label)}
               gear={gearLabel(session.workoutId)}
             />

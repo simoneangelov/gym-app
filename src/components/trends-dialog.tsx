@@ -22,7 +22,7 @@ function setsLine(sets: { weight: number; reps: number; set_type?: string | null
 
 /**
  * "See trends" for one exercise (from its ⋯ menu): a suggestion for today's working set, last
- * time's sets, the best and heaviest sets, and estimated 1RM over time. Loads when opened.
+ * time's sets, your PR (heaviest set) and best est. 1RM, and estimated 1RM over time. Loads when opened.
  */
 export function TrendsDialog({
   open,
@@ -127,13 +127,13 @@ export function TrendsDialog({
         {t?.best && t.heaviest && (
           <section className="grid grid-cols-3 gap-2 text-center">
             {[
+              ["PR", `${formatWeight(t.heaviest.weight)}`, `× ${t.heaviest.reps} · ${formatDate(t.heaviest.date)}`],
               [
-                "Best est. 1RM",
+                "Est. 1RM",
                 `${formatWeight(Math.round(t.best.e1rm))}`,
                 // Relative strength: how much of your body weight that is.
                 bw && !bodyweight ? `${(t.best.e1rm / bw).toFixed(2)}× body wt` : `${load(t.best.weight)} × ${t.best.reps}`,
               ],
-              ["Heaviest", `${formatWeight(t.heaviest.weight)}`, `× ${t.heaviest.reps} · ${formatDate(t.heaviest.date)}`],
               ["Sessions", String(t.sessions.length), t.sessionsSinceBest ? `${t.sessionsSinceBest} since best` : "last was best"],
             ].map(([label, value, sub]) => (
               <div key={label} className="rounded-xl bg-zinc-900 px-2 py-2.5">

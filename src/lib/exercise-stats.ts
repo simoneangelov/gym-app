@@ -16,6 +16,8 @@ export type SessionPoint = {
   e1rm: number;
   /** Heaviest working set's weight. */
   top: number;
+  /** Most reps at that heaviest weight. */
+  topReps: number;
   /** Total weight moved: weight × reps over the working sets. */
   volume: number;
   /** Most reps in one set. */
@@ -28,11 +30,13 @@ export type SessionPoint = {
 export function sessionPoints(sessions: TrendSession[]): SessionPoint[] {
   return oldestFirst(sessions).map((s) => {
     const sets = workingSets(s.sets);
+    const top = Math.max(...sets.map((x) => x.weight));
     return {
       date: s.date,
       workoutId: s.workoutId,
       e1rm: Math.max(...sets.map((x) => e1rm(x.weight, x.reps))),
-      top: Math.max(...sets.map((x) => x.weight)),
+      top,
+      topReps: Math.max(...sets.filter((x) => x.weight === top).map((x) => x.reps)),
       volume: sets.reduce((n, x) => n + x.weight * x.reps, 0),
       reps: Math.max(...sets.map((x) => x.reps)),
       totalReps: sets.reduce((n, x) => n + x.reps, 0),
@@ -95,8 +99,24 @@ export function recentChange(points: { date: string; value: number }[], weeks = 
   return { from, to, change: to - from, since: thenPoint.date };
 }
 
-/** Workouts where you set a new best estimated 1RM (beating every earlier session; not the first). */
+/**
+ * Workouts where you set a real PR: heavier than you'd ever lifted, or the same top weight
+ * for more reps (beating every earlier session; not the first).
+ */
 export function prWorkouts(points: SessionPoint[]) {
+  const ids = new Set<string>();
+  let best: { top: number; reps: number } | null = null;
+  for (const p of points) {
+    if (!best || p.top > best.top || (p.top === best.top && p.topReps > best.reps)) {
+      if (best) ids.add(p.workoutId);
+      best = { top: p.top, reps: p.topReps };
+    }
+  }
+  return ids;
+}
+
+/** Workouts where you set a new best estimated 1RM (beating every earlier session; not the first). */
+export function e1rmBestWorkouts(points: SessionPoint[]) {
   const ids = new Set<string>();
   let best = -Infinity;
   points.forEach((p, i) => {
