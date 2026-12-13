@@ -520,7 +520,8 @@ function PickedDay({
           <XIcon className="h-4 w-4" />
         </button>
       </div>
-      <ul className="space-y-3">
+      {/* Each thing on the day is a little card of its own. */}
+      <ul className="space-y-2 [&>li]:rounded-xl [&>li]:border [&>li]:border-zinc-700/40 [&>li]:bg-zinc-900 [&>li]:px-3 [&>li]:py-1.5">
         {items.rest && (
           <li className="flex min-h-11 items-center justify-between gap-3">
             <span className="flex items-center gap-2 font-semibold">
@@ -610,7 +611,7 @@ function PickedDay({
       {empty && <p className="text-sm text-zinc-500">{day < today ? "No workout logged." : "Nothing planned yet."}</p>}
       {/* Add to the day right here: no separate + to find. */}
       {!readOnly && actions && (
-        <div className={`grid auto-cols-fr grid-flow-col gap-2 ${empty ? "mt-3" : "mt-3 border-t border-zinc-700/50 pt-3"}`}>
+        <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
           {day >= today &&
             (onDay.length ? (
               // Something's already on the day: Swap it, and the new workout takes its place.
