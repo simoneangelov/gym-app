@@ -10,7 +10,7 @@ import {
   recentMonths,
   weekDays,
 } from "@/lib/format";
-import { ChevronDownIcon, DumbbellIcon, MoonIcon, PlusIcon, XIcon } from "./icons";
+import { ChevronDownIcon, DumbbellIcon, MoonIcon, XIcon } from "./icons";
 import { DRAGGABLE_DAY_CLASS, useDragToDay } from "./use-drag-to-day";
 
 /** `ongoing`: started and not finished yet (shown as "in progress", not as done). */
@@ -55,7 +55,7 @@ function DayCell({
   rest?: boolean;
   /** Has a note on it: a small dot under the date. */
   noted?: boolean;
-  /** Any day can be picked (to put something on it with +), not just ones with something on them. */
+  /** Any day can be picked (to put something on it), not just ones with something on them. */
   pickAny?: boolean;
   day: string | null;
   today: string | null;
@@ -192,7 +192,7 @@ export function WeekStrip({
   details,
   rest,
   noted,
-  onAdd,
+  pickAny = false,
   dragLabel,
   onMoveDay,
 }: {
@@ -207,11 +207,8 @@ export function WeekStrip({
   rest?: Set<string>;
   /** Days with a note, shown with a small dot. */
   noted?: Set<string>;
-  /**
-   * The + at the right of the month row, to put something on the picked day (or today). Given,
-   * any day can be picked.
-   */
-  onAdd?: () => void;
+  /** Any day can be picked (tapped), to add to it or change what's on it in `details`. */
+  pickAny?: boolean;
   workouts: Workout[];
   /** Split workouts planned per day (YYYY-MM-DD), marked with an accent ring and a dumbbell. */
   planned?: Record<string, string[]>;
@@ -260,7 +257,7 @@ export function WeekStrip({
       picked={!!day && day === pickedDay}
       rest={!!day && !!rest?.has(day)}
       noted={!!day && !!noted?.has(day)}
-      pickAny={!!onAdd}
+      pickAny={pickAny}
       onPress={(() => {
         const label = day && onMoveDay ? dragLabel?.(day) : null;
         return day && label ? press(day, label) : undefined;
@@ -277,18 +274,6 @@ export function WeekStrip({
   const months = today ? recentMonths(today, CALENDAR_MONTHS, MONTHS_AHEAD) : [];
   const thisMonth = today ? `${today.slice(0, 7)}-01` : null;
 
-  const addButton = onAdd && today && (
-    <button
-      type="button"
-      onClick={onAdd}
-      aria-label={`Add to ${parse(pickedDay ?? today).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}`}
-      className="-mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-accent transition hover:bg-accent/10 active:scale-95"
-    >
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-accent text-zinc-950 shadow-[0_6px_18px_-6px_var(--color-accent)]">
-        <PlusIcon className="h-[18px] w-[18px]" strokeWidth={2.75} />
-      </span>
-    </button>
-  );
   const letters = (
     <div aria-hidden className="mb-1 grid grid-cols-7 gap-1">
       {LETTERS.map((letter, i) => (
@@ -322,7 +307,6 @@ export function WeekStrip({
             <span className="text-base font-semibold text-zinc-100">{monthName}</span>
             <ChevronDownIcon className="h-5 w-5 text-accent" />
           </button>
-          {!expanded && addButton}
         </div>
         {letters}
         <ol className="grid grid-cols-7 gap-x-1 gap-y-1.5">{week.map((day, i) => cell(day, day ?? `blank-${i}`))}</ol>
@@ -352,7 +336,6 @@ export function WeekStrip({
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-2xl font-black tracking-tight">Calendar</h2>
               <div className="flex items-center gap-1">
-                {addButton}
                 <button
                   ref={closeButton}
                   type="button"
@@ -413,7 +396,7 @@ export function WeekStrip({
                   </li>
                 </ul>
                 <p>
-                  Tap a day to see it{addButton ? ", then + to add to it" : ""}.
+                  {pickAny ? "Tap a day to add to it or change it." : "Tap a day to see it."}
                   {onMoveDay ? " Hold a day to drag it to another." : ""}
                 </p>
               </div>
