@@ -1,29 +1,31 @@
 import Link from "next/link";
+import { CalendarIcon, DumbbellIcon } from "@/components/icons";
 
 /**
  * The switch at the top of Log: Workouts (every workout) or Exercises. Phones: a full-width
- * segmented bar. Desktop: one row, the page title on the left and a small pill toggle on the
- * right, so it doesn't read as a header over the two columns below it.
+ * segmented bar. Desktop: the page title, then the same bar but bigger, with an icon on each
+ * side, so it's plain that Log has two views.
  */
 export function HistoryTabs({ active }: { active: "workouts" | "exercises" }) {
-  const tab = (key: "workouts" | "exercises", href: string, label: string) => (
+  const tab = (key: "workouts" | "exercises", href: string, label: string, Icon: typeof CalendarIcon) => (
     <Link
       href={href}
       aria-current={active === key ? "page" : undefined}
-      className={`flex-1 rounded-lg py-2 text-center text-sm font-semibold transition lg:flex-none lg:rounded-full lg:px-4 lg:py-1.5 ${
+      className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-center text-sm font-semibold transition lg:rounded-xl lg:py-3 lg:text-base ${
         // Selected: filled with the accent, so it's obvious in every theme.
-        active === key ? "bg-accent text-zinc-950 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
+        active === key ? "bg-accent text-zinc-950 shadow-sm" : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200"
       }`}
     >
+      <Icon className="hidden h-5 w-5 lg:block" />
       {label}
     </Link>
   );
   return (
-    <div className="lg:flex lg:items-center lg:justify-between lg:gap-4">
+    <div className="lg:space-y-4">
       <h1 className="hidden text-2xl font-bold tracking-tight lg:block">Log</h1>
-      <nav aria-label="Log" className="flex gap-1 rounded-xl bg-zinc-800/50 p-1 lg:rounded-full">
-        {tab("workouts", "/history", "Workouts")}
-        {tab("exercises", "/history/exercises", "Exercises")}
+      <nav aria-label="Log" className="flex gap-1 rounded-xl bg-zinc-800/50 p-1 lg:rounded-2xl lg:p-1.5">
+        {tab("workouts", "/history", "Workouts", CalendarIcon)}
+        {tab("exercises", "/history/exercises", "Exercises", DumbbellIcon)}
       </nav>
     </div>
   );
