@@ -172,7 +172,7 @@ export function DaySheet({
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
                 {replacing
-                  ? `Replace ${replacing.name} with`
+                  ? `Swap ${replacing.name} for`
                   : step === "menu"
                     ? "Add to this day"
                     : step === "note"
@@ -313,7 +313,7 @@ export function DaySheet({
               className="field min-h-11 resize-none py-2 text-sm"
             />
             <button type="submit" disabled={!canSchedule} className="btn-primary h-12 w-full text-base">
-              {replacing ? "Replace" : "Schedule"}
+              {replacing ? "Swap" : "Schedule"}
             </button>
           </form>
         )}

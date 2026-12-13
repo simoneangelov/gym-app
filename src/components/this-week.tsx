@@ -27,7 +27,6 @@ import {
   MoonIcon,
   NoteIcon,
   PencilIcon,
-  PlayIcon,
   SwapIcon,
   TrashIcon,
   XIcon,
@@ -359,7 +358,7 @@ function ShiftBanner({ missed, today }: { missed: { day: string; names: string[]
           <XIcon className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
         <button
           type="button"
           disabled={pending}
@@ -445,13 +444,13 @@ function RowActions({ children }: { children: React.ReactNode }) {
   return <span className="-my-1 -mr-2 flex shrink-0 items-center">{children}</span>;
 }
 
-/** One way to add to the picked day, under what's on it: a small tile, icon over label, side by side with the others. */
+/** One way to add to the picked day, under what's on it: a small tile, icon over a short label (at most three in the row, so they fit narrow phones). */
 function AddChip({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-accent/25 bg-accent/10 px-1 py-2 text-xs font-semibold text-accent transition hover:bg-accent/20 active:scale-95"
+      className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-accent/25 bg-accent/10 px-1 py-2 text-[13px] leading-tight font-semibold whitespace-nowrap text-accent transition hover:bg-accent/20 active:scale-95"
     >
       {icon}
       {label}
@@ -461,7 +460,7 @@ function AddChip({ icon, label, onClick }: { icon: React.ReactNode; label: strin
 
 /** What the picked day's buttons ask ThisWeek to do. */
 export type DayActions = {
-  /** Opens the day sheet on a step (schedule, log or note). */
+  /** Opens the day sheet on a step (schedule or note). */
   open: (step: DayStep) => void;
   /** Reschedules the day (today or later): opens scheduling, and the new workout replaces what's on it. */
   replace: (name: string, remove: () => void) => void;
@@ -646,18 +645,17 @@ function PickedDay({
         <div className={`grid auto-cols-fr grid-flow-col gap-2 ${empty ? "mt-3" : "mt-3 border-t border-zinc-700/50 pt-3"}`}>
           {day >= today &&
             (onDay.length ? (
-              // Something's already on the day: the new workout takes its place.
+              // Something's already on the day: Swap it, and the new workout takes its place.
               <AddChip
-                icon={<SwapIcon className="h-5 w-5" />}
-                label="Reschedule"
+                icon={<SwapIcon className="h-[18px] w-[18px] shrink-0" />}
+                label="Swap"
                 onClick={() => actions.replace(onDay.map((o) => o.name).join(" + "), () => onDay.forEach((o) => o.remove()))}
               />
             ) : (
-              <AddChip icon={<CalendarIcon className="h-5 w-5" />} label="Schedule" onClick={() => actions.open("schedule")} />
+              <AddChip icon={<CalendarIcon className="h-[18px] w-[18px] shrink-0" />} label="Schedule" onClick={() => actions.open("schedule")} />
             ))}
-          {day <= today && <AddChip icon={<PlayIcon className="h-5 w-5" />} label="Log" onClick={() => actions.open("log")} />}
-          {!items.rest && <AddChip icon={<MoonIcon className="h-5 w-5" />} label="Rest day" onClick={actions.rest} />}
-          {!items.note && <AddChip icon={<NoteIcon className="h-5 w-5" />} label="Note" onClick={() => actions.open("note")} />}
+          {!items.rest && <AddChip icon={<MoonIcon className="h-[18px] w-[18px] shrink-0" />} label="Rest day" onClick={actions.rest} />}
+          {!items.note && <AddChip icon={<NoteIcon className="h-[18px] w-[18px] shrink-0" />} label="Note" onClick={() => actions.open("note")} />}
         </div>
       )}
     </div>
