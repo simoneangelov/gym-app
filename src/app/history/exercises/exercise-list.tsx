@@ -7,6 +7,7 @@ import { exerciseSearchText, filterMuscles, worksMuscle } from "@/components/exe
 import { isPart, muscleLabel, muscleRoots, sortMuscles } from "@/lib/muscles";
 import { ChevronDownIcon } from "@/components/icons";
 import { exerciseMatches } from "@/lib/sets";
+import { MusclesButton } from "./muscles-button";
 import { NewExerciseButton } from "./new-exercise-button";
 
 export type ExerciseListRow = {
@@ -225,7 +226,8 @@ export function ExerciseList({
             />
           )}
           {canAdd && (
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              <MusclesButton />
               <NewExerciseButton onCreated={onCreated} />
             </div>
           )}

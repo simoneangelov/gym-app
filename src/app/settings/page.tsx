@@ -13,7 +13,6 @@ import { BodyWeightForm } from "./body-weight-form";
 import { SplitEditor } from "./split-editor";
 import { InviteForm } from "./invite-form";
 import { EquipmentEditor } from "./equipment-editor";
-import { MuscleEditor } from "./muscle-editor";
 
 // The signed-in user's own settings, read per request.
 export const instant = false;
@@ -39,7 +38,7 @@ export default async function SettingsPage() {
   if (isVisitor) redirect("/");
 
   const { supabase } = await getViewer();
-  const [profile, types, { data: bodyWeightRows }, comments, { data: equipmentRows }, { data: muscleRows }] = await Promise.all([
+  const [profile, types, { data: bodyWeightRows }, comments, { data: equipmentRows }] = await Promise.all([
     getProfile(),
     getWorkoutTypes(),
 
@@ -48,12 +47,7 @@ export default async function SettingsPage() {
     getCommentCounts(),
     // Your own equipment types (empty until the table exists).
     supabase.from("custom_equipment").select("name"),
-    // Your own muscles and parts (empty until the table exists).
-    supabase.from("custom_muscles").select("parent, name"),
   ]);
-  const customMuscles = (muscleRows ?? [])
-    .map((r) => ({ parent: r.parent as string, name: r.name as string }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const customEquipment = (equipmentRows ?? [])
     .map((r) => r.name as string)
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
@@ -101,10 +95,6 @@ export default async function SettingsPage() {
 
       <Section title="Equipment" subtitle="Add your own to pick them when you make or edit an exercise.">
         <EquipmentEditor names={customEquipment} />
-      </Section>
-
-      <Section title="Muscles" subtitle="Tap a muscle when you make or edit an exercise to pick its parts. Add your own muscles, or parts of any muscle.">
-        <MuscleEditor custom={customMuscles} />
       </Section>
 
       <Section title="Body weight">
