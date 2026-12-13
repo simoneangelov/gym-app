@@ -46,13 +46,19 @@ function Option({
 }
 
 /** Split choices as pills; `picked` is highlighted. */
+/** Where one of the split's workouts stands that week: "Done Mon · Thu", "Any day", … */
+export type TypeStatus = Record<string, string>;
+
 function TypePills({
   types,
   picked,
   onPick,
   custom,
   onCustom,
+  status,
 }: {
+  /** Each workout's status that week (by type id), shown under its name. */
+  status?: TypeStatus;
   types: WorkoutType[];
   picked: string | null;
   onPick: (id: string) => void;
@@ -60,14 +66,19 @@ function TypePills({
   onCustom: () => void;
 }) {
   const pill = (on: boolean) =>
-    `min-h-10 rounded-full border px-4 text-sm font-semibold transition active:scale-95 ${
+    `min-h-10 rounded-2xl border px-4 py-1 text-sm font-semibold transition active:scale-95 ${
       on ? "border-accent bg-accent text-zinc-950" : "border-zinc-700 text-zinc-200 hover:border-zinc-500"
     }`;
   return (
     <div className="flex flex-wrap gap-2">
       {types.map((t) => (
         <button key={t.id} type="button" aria-pressed={picked === t.id} onClick={() => onPick(t.id)} className={pill(picked === t.id)}>
-          {t.name}
+          <span className="block">{t.name}</span>
+          {status?.[t.id] && (
+            <span className={`block text-[11px] leading-tight font-medium ${picked === t.id ? "text-zinc-950/70" : "text-zinc-500"}`}>
+              {status[t.id]}
+            </span>
+          )}
         </button>
       ))}
       <button type="button" aria-pressed={custom} onClick={onCustom} className={`${pill(custom)} ${custom ? "" : "border-dashed"}`}>
@@ -94,7 +105,13 @@ export function DaySheet({
   onEdit,
   step: startStep = "menu",
   replacing = null,
+  typeStatus,
+  weekLabel,
 }: {
+  /** Each split workout's status in the day's week, shown on its button when scheduling. */
+  typeStatus?: TypeStatus;
+  /** The day's week, said above those buttons: "This week", "Next week", "Week of Dec 27". */
+  weekLabel?: string;
   /** Which screen it opens on. */
   step?: Step;
   /** Scheduling replaces this (its name, and what takes it off the day). */
@@ -278,8 +295,12 @@ export function DaySheet({
             }}
             className="space-y-3"
           >
+            {types.length > 0 && typeStatus && weekLabel && (
+              <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">{weekLabel}</p>
+            )}
             {types.length > 0 && (
               <TypePills
+                status={typeStatus}
                 types={types}
                 picked={custom ? null : typeId}
                 onPick={(id) => {
