@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import type { ExerciseStat, WorkoutSummary } from "@/lib/analytics";
 import { weekStreak } from "@/lib/analytics";
@@ -153,8 +152,6 @@ export function AnalyticsView({
     return { start, count: byWeek.get(start) ?? 0 };
   });
 
-  const typeIds = new Set(types.map((t) => t.id));
-  const otherThisWeek = inWeek.filter((w) => !w.typeId || !typeIds.has(w.typeId)).length;
   const maxSets = Math.max(1, ...stats.mostTrained.map((e) => e.sets));
 
   return (
@@ -170,40 +167,6 @@ export function AnalyticsView({
 
       {/* Wide desktop: the cards flow into two columns. */}
       <div className="space-y-4 xl:columns-2 xl:gap-4 xl:space-y-0 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
-      <Card title="This week's split">
-        {types.length ? (
-          <ul className="space-y-3">
-            {types.map((t) => {
-              const done = inWeek.filter((w) => w.typeId === t.id).length;
-              return (
-                <li key={t.id} className="flex items-center gap-3 text-sm">
-                  <span className="w-28 shrink-0 truncate font-medium">{t.name}</span>
-                  <Meter value={done} max={t.per_week} />
-                  <span className={`w-12 shrink-0 text-right tabular-nums ${done >= t.per_week ? "font-semibold text-accent" : "text-zinc-400"}`}>
-                    {done}/{t.per_week}
-                  </span>
-                </li>
-              );
-            })}
-            {otherThisWeek > 0 && (
-              <li className="flex items-center gap-3 text-sm text-zinc-400">
-                <span className="w-28 shrink-0">Other</span>
-                <span className="flex-1" />
-                <span className="w-12 shrink-0 text-right tabular-nums">{otherThisWeek}</span>
-              </li>
-            )}
-          </ul>
-        ) : (
-          <p className="text-sm text-zinc-400">
-            Set up your split in{" "}
-            <Link href="/settings" className="font-medium text-accent">
-              Settings
-            </Link>{" "}
-            to track each week against it.
-          </p>
-        )}
-      </Card>
-
       <MuscleSetsCard entries={muscleSets} pinned={pinnedMuscles} thisWeek={thisWeek} addDays={addDays} />
 
       <Card title="Workouts per week">
