@@ -46,7 +46,8 @@ export function topSet(sets: TrendSet[]) {
 
 const weeksBetween = (a: string, b: string) => Math.abs(Date.parse(b) - Date.parse(a)) / (7 * 864e5);
 
-export type Suggestion = { weight: number; reps: number; reason: string; kind: "increase" | "plateau" | "build" };
+/** `note` is the short step; `reason` adds the plateau context when there is one. */
+export type Suggestion = { weight: number; reps: number; note: string; reason: string; kind: "increase" | "plateau" | "build" };
 
 export type Trend = {
   /** Most recent session first. */
@@ -63,12 +64,13 @@ export type Trend = {
 };
 
 /**
- * Trend for one exercise from its past sessions (any order). The suggestion follows the
- * usual progressive-overload rule of thumb (ACSM: add about 2–10% once the current load
- * is repeatable for a rep or two more than planned), rounded to a real plate jump:
- * - repeated the same top set (or beat it) last two sessions → add a little weight;
- * - no new best in 3+ sessions over 3+ weeks → plateau: a small jump, or a rep, or a lighter week;
- * - otherwise → match last time and add a rep.
+ * Trend for one exercise from its past sessions (any order). The suggestion uses double
+ * progression, the usual hypertrophy rule (adding reps and adding load build muscle about
+ * equally when sets are taken close to failure): keep the weight and add a rep each session
+ * until the top of the rep range, then add one small plate jump and start back at the bottom.
+ * - last top set reached the top of the range -> one plate jump more, bottom of the range;
+ * - otherwise -> same weight, one more rep;
+ * - no new best in 3+ sessions over 3+ weeks -> the same step, flagged as a plateau.
  */
 export function analyzeTrend(input: TrendSession[], unit: WeightUnit, today: string): Trend {
   const sessions = input
@@ -113,39 +115,37 @@ export function analyzeTrend(input: TrendSession[], unit: WeightUnit, today: str
   };
 }
 
-/** A little more weight: about 2.5%, rounded up to the next plate jump (at least one). */
-export function nextWeight(weight: number, unit: WeightUnit) {
-  const step = plateStep(unit);
-  return Math.max(weight + step, Math.ceil((weight * 1.025) / step) * step);
-}
+/** The rep range for double progression: add reps up to the top, then add weight. */
+export const REP_RANGE = { low: 8, high: 12 } as const;
 
 function suggest(sessions: TrendSession[], unit: WeightUnit, sinceBest: number, weeksSinceBest: number): Suggestion | null {
   const lastTop = sessions[0] ? topSet(sessions[0].sets) : null;
   if (!lastTop) return null;
-  const prevTop = sessions[1] ? topSet(sessions[1].sets) : null;
+  const { low, high } = REP_RANGE;
+  const { weight, reps } = lastTop;
+  const step = plateStep(unit);
+
+  // Reps only (no weight logged): just keep adding reps.
+  const next =
+    weight > 0 && reps >= high
+      ? { weight: Math.round((weight + step) * 100) / 100, reps: low, note: `You hit ${reps} reps. Add ${step} ${unit} and start back at ${low}.` }
+      : {
+          weight,
+          reps: reps + 1,
+          note:
+            weight <= 0
+              ? "One more rep than last time."
+              : reps < low
+                ? `Same weight, one more rep, building up to ${low}–${high}.`
+                : `Same weight, one more rep. At ${high}, add ${step} ${unit}.`,
+        };
 
   if (sinceBest >= 3 && weeksSinceBest >= 3) {
     return {
       kind: "plateau",
-      weight: nextWeight(lastTop.weight, unit),
-      reps: lastTop.reps,
-      reason: `No higher est. 1RM in ${sinceBest} sessions (${Math.round(weeksSinceBest)} weeks). Try a small jump, or one more rep at ${lastTop.weight}. If it still stalls, a lighter week often helps.`,
+      ...next,
+      reason: `No higher est. 1RM in ${sinceBest} sessions (${Math.round(weeksSinceBest)} weeks). ${next.note} If it still stalls, a lighter week often helps.`,
     };
   }
-
-  if (prevTop && lastTop.weight === prevTop.weight && lastTop.reps >= prevTop.reps && lastTop.weight > 0) {
-    return {
-      kind: "increase",
-      weight: nextWeight(lastTop.weight, unit),
-      reps: lastTop.reps,
-      reason: `You've done ${lastTop.weight} × ${lastTop.reps === prevTop.reps ? lastTop.reps : `${prevTop.reps}–${lastTop.reps}`} two sessions in a row, so it's time for a little more weight.`,
-    };
-  }
-
-  return {
-    kind: "build",
-    weight: lastTop.weight,
-    reps: lastTop.reps + 1,
-    reason: `Match last time's ${lastTop.weight} × ${lastTop.reps}, then go for one more rep.`,
-  };
+  return { kind: next.weight > weight ? "increase" : "build", ...next, reason: next.note };
 }
