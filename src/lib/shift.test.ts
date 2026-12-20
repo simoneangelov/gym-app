@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarItem } from "./calendar";
-import { addDays, daysBetween, findMissed, planShift, type ShiftInput } from "./shift";
+import { addDays, autoRestDays, daysBetween, findMissed, planShift, type ShiftInput } from "./shift";
 
 // Week of Sun Dec 6 – Sat Dec 12, 2026. Today is Tuesday the 8th.
 const types = [
@@ -134,5 +134,38 @@ describe("planShift", () => {
 
   it("does nothing when nothing was missed", () => {
     expect(planShift(input({ done: [{ typeId: "push", date: "2026-12-07" }] }), 1)).toBeNull();
+  });
+});
+
+describe("autoRestDays", () => {
+  const auto = (over: Partial<ShiftInput> = {}, rest: string[] = []) =>
+    [...autoRestDays({ ...input(over), restDays: new Set(rest) })].sort();
+
+  it("marks past days with nothing logged as rest, from the first logged workout to yesterday", () => {
+    // Today is Monday the 14th: last week's missed ones no longer offer a shift.
+    const workouts = [
+      { performed_on: "2026-12-07", name: "Push" },
+      { performed_on: "2026-12-09", name: "Pull" },
+    ];
+    expect(auto({ today: "2026-12-14", workouts }, ["2026-12-11"])).toEqual([
+      "2026-12-08",
+      "2026-12-10",
+      "2026-12-12",
+      "2026-12-13",
+    ]);
+  });
+
+  it("leaves today and later alone, and needs a logged workout to start from", () => {
+    expect(auto({ today: "2026-12-14" })).toEqual([]);
+    expect(auto({ today: "2026-12-14", workouts: [{ performed_on: "2026-12-14", name: "Push" }] })).toEqual([]);
+  });
+
+  it("waits on a missed workout this week while it can still be shifted", () => {
+    // Tuesday the 8th: Monday's Push was missed, so Monday stays open for the Missed card.
+    const workouts = [{ performed_on: "2026-12-05", name: "Legs" }];
+    expect(auto({ workouts })).toEqual(["2026-12-06"]);
+    // Once Push is skipped this week, Monday is a rest day too.
+    const skipped = [{ typeId: "push", weekStart: "2026-12-06", slot: 0, plannedOn: null }];
+    expect(auto({ workouts, changes: skipped })).toEqual(["2026-12-06", "2026-12-07"]);
   });
 });

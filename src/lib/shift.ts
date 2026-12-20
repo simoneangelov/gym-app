@@ -152,3 +152,27 @@ export function planShift(input: ShiftInput, days: number): ShiftPlan | null {
   }
   return plan;
 }
+
+/**
+ * Past days with nothing logged count as rest days on their own: every day from the first
+ * logged workout up to yesterday that has no workout (done or under way) and no rest mark.
+ * Days a missed workout can still be shifted from (Log's "Missed X?" card) are left as they
+ * are until that offer goes away, so the card keeps working. Shown only, never saved: logging
+ * a workout on such a day later simply makes it a workout day.
+ */
+export function autoRestDays(input: ShiftInput & { restDays: Set<string> }): Set<string> {
+  const { today, workouts, restDays } = input;
+  const logged = new Set(workouts.map((w) => w.performed_on));
+  const first = [...logged].sort()[0];
+  const out = new Set<string>();
+  if (!first || first >= today) return out;
+  const missed = new Set(
+    openWorkouts(input, shiftLookback(today))
+      .filter((w) => w.day < today && !(w.kind === "split" && w.onRest))
+      .map((w) => w.day),
+  );
+  for (let day = first; day < today; day = addDays(day, 1)) {
+    if (!logged.has(day) && !restDays.has(day) && !missed.has(day)) out.add(day);
+  }
+  return out;
+}
