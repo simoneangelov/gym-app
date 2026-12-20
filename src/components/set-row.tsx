@@ -38,6 +38,8 @@ type Props = {
    * Shown as "45 + 45 lb" (or "45 lb · 1 DB"), and edited a box per dumbbell.
    */
   hands?: number[] | null;
+  /** Drop sets sit indented under their set (off in supersets, where rows are already narrow). */
+  indentDrop?: boolean;
 };
 
 /**
@@ -61,6 +63,7 @@ export function SetRow({
   note,
   bodyweight = false,
   hands = null,
+  indentDrop = true,
 }: Props) {
   const type = isSetType(setType) ? setType : "normal";
   const typeName =
@@ -154,7 +157,7 @@ export function SetRow({
   };
 
   // Drop sets hang off the set before them.
-  const indent = type === "drop" ? "ml-6" : "";
+  const indent = type === "drop" && indentDrop ? "ml-6" : "";
 
   if (editing) {
     return (
@@ -332,11 +335,13 @@ export function SetRow({
         // The drop set being saved, shown in place until the real one arrives.
         <li
           aria-hidden
-          className="ml-6 flex min-h-11 items-center gap-3 tabular-nums opacity-60"
+          className={`${indentDrop ? "ml-6" : ""} flex min-h-11 items-center gap-3 tabular-nums opacity-60`}
         >
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-accent/50 text-xs font-bold text-accent">
-            <DropSetIcon className="h-4 w-4" strokeWidth={2.5} />
-          </span>
+          {indentDrop && (
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-accent/50 text-xs font-bold text-accent">
+              <DropSetIcon className="h-4 w-4" strokeWidth={2.5} />
+            </span>
+          )}
           <span className="flex flex-1 flex-col justify-center">
             <DropSetLabel />
             <span className="text-base">
