@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeTrend, bodyWeightOn, nextWeight, topSet, withBodyWeight } from "./trends";
+import { analyzeTrend, bodyWeightOn, topSet, withBodyWeight } from "./trends";
 
 const s = (date: string, ...sets: [number, number, string?][]) => ({
   date,
@@ -13,19 +13,25 @@ describe("topSet", () => {
   });
 });
 
-describe("nextWeight", () => {
-  it("adds about 2.5%, at least one plate jump", () => {
-    expect(nextWeight(120, "lb")).toBe(125);
-    expect(nextWeight(300, "lb")).toBe(310);
-    expect(nextWeight(60, "kg")).toBe(62.5);
-  });
-});
-
 describe("analyzeTrend", () => {
-  it("suggests more weight after repeating the same top set twice", () => {
-    const t = analyzeTrend([s("2026-11-20", [120, 5]), s("2026-11-26", [120, 5], [120, 5])], "lb", "2026-11-27");
+  it("adds a rep at the same weight inside the 8–12 range (double progression)", () => {
+    const t = analyzeTrend([s("2026-11-20", [240, 9]), s("2026-11-26", [240, 10], [240, 9])], "lb", "2026-11-27");
     expect(t.last?.date).toBe("2026-11-26");
-    expect(t.suggestion).toMatchObject({ kind: "increase", weight: 125, reps: 5 });
+    expect(t.suggestion).toMatchObject({ kind: "build", weight: 240, reps: 11 });
+    expect(t.suggestion?.note).toMatch(/At 12, add 5 lb/);
+  });
+
+  it("adds one plate jump and drops to 8 reps once the top set hits 12", () => {
+    expect(analyzeTrend([s("2026-11-26", [240, 12])], "lb", "2026-11-27").suggestion).toMatchObject({ kind: "increase", weight: 245, reps: 8 });
+    expect(analyzeTrend([s("2026-11-26", [60, 13])], "kg", "2026-11-27").suggestion).toMatchObject({ kind: "increase", weight: 62.5, reps: 8 });
+  });
+
+  it("builds reps up toward the range when below it", () => {
+    expect(analyzeTrend([s("2026-11-26", [245, 6])], "lb", "2026-11-27").suggestion).toMatchObject({ kind: "build", weight: 245, reps: 7 });
+  });
+
+  it("just adds reps when there's no weight", () => {
+    expect(analyzeTrend([s("2026-11-26", [0, 15])], "lb", "2026-11-27").suggestion).toMatchObject({ weight: 0, reps: 16 });
   });
 
   it("calls a plateau after 3+ sessions and 3+ weeks without a new best", () => {

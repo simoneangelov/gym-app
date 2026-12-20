@@ -311,12 +311,7 @@ export function ExerciseDetail({
     reps: best.reps,
   };
   const s = trend.suggestion;
-  const reason =
-    s?.kind === "increase"
-      ? "Same top set two sessions in a row."
-      : s?.kind === "plateau"
-        ? `No higher est. 1RM in ${trend.sessionsSinceBest} sessions. A small jump, one more rep, or a lighter week.`
-        : "Last time's weight, one more rep.";
+  const reason = s?.kind === "plateau" ? `No higher est. 1RM in ${trend.sessionsSinceBest} sessions. ${s.note}` : s?.note;
 
   return (
     <div className="space-y-5">
