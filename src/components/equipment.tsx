@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addCustomEquipment, listCustomEquipment } from "@/app/actions";
-import { musclesLabel } from "@/lib/muscles";
+import { musclesList } from "@/lib/muscles";
 import {
   EQUIPMENT_LABELS,
   EQUIPMENT_TYPES,
@@ -26,11 +26,24 @@ export function EquipmentTag({ equipment, custom }: { equipment?: string | null;
   );
 }
 
-/** "Chest · Triceps" in small grey text; nothing without muscles. */
-export function MuscleText({ muscles, className = "" }: { muscles?: unknown; className?: string }) {
-  const label = musclesLabel(muscles);
-  if (!label) return null;
-  return <span className={`truncate text-xs text-zinc-500 ${className}`}>{label}</span>;
+/** One small outlined pill per muscle, e.g. [Chest] [Triceps]; nothing without muscles. */
+export const musclePill = (big = false) =>
+  `inline-flex shrink-0 items-center rounded-full border border-zinc-700 font-medium text-zinc-400 ${
+    big ? "px-2.5 py-1 text-sm leading-5" : "px-2 py-0.5 text-xs leading-4"
+  }`;
+
+export function MusclePills({ muscles, className = "" }: { muscles?: unknown; className?: string }) {
+  const names = musclesList(muscles);
+  if (!names.length) return null;
+  return (
+    <span className={`flex flex-wrap gap-1 ${className}`} aria-label={`Muscles: ${names.join(", ")}`}>
+      {names.map((n) => (
+        <span key={n} className={musclePill()}>
+          {n}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 // Your own equipment, loaded once per page (and again after you add one).

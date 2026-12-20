@@ -212,9 +212,12 @@ export const muscleRoots = (values: unknown) => muscleGroups(values).map((g) => 
 
 /** "Chest · Triceps", "Side delts · Rear delts · Triceps", or "" with none. */
 export function musclesLabel(values: unknown) {
-  return muscleGroups(values)
-    .flatMap((g) => (g.parts.length ? g.parts.map(muscleLabel) : [muscleLabel(g.root)]))
-    .join(" · ");
+  return musclesList(values).join(" · ");
+}
+
+/** The names shown for an exercise's muscles, one per pill: a muscle's parts when picked, else the muscle. */
+export function musclesList(values: unknown): string[] {
+  return muscleGroups(values).flatMap((g) => (g.parts.length ? g.parts.map(muscleLabel) : [muscleLabel(g.root)]));
 }
 
 /** Searchable words for an exercise's muscles, main muscles and aliases included ("Core abs"). */

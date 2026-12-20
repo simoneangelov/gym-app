@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { EquipmentTag, MuscleText } from "@/components/equipment";
+import { EquipmentTag, MusclePills } from "@/components/equipment";
 import { exerciseSearchText, filterMuscles, worksMuscle } from "@/components/exercise-picker";
 import { isPart, muscleLabel, muscleRoots, sortMuscles } from "@/lib/muscles";
 import { ChevronDownIcon } from "@/components/icons";
@@ -290,7 +290,7 @@ export function ExerciseList({
                       <span className="shrink-0 tabular-nums">{r.sessions === 1 ? "once" : `${r.sessions} times`}</span>
                     )}
                   </span>
-                  <MuscleText muscles={r.muscles} className="mt-1 block" />
+                  <MusclePills muscles={r.muscles} className="mt-1.5" />
                 </span>
                 {/* Best set, with the trend line under it. */}
                 {r.best && (
