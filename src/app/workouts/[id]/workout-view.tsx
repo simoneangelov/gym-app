@@ -467,10 +467,9 @@ export async function WorkoutView({
             {label} · {formatDate(x.date)}
             {gear && <> · {gear}</>}
           </p>
-          <p className="mt-0.5 text-sm tabular-nums text-zinc-300">
-            {setsText(exId, x.sets)}
-            {moved && <span className="text-xs text-zinc-500"> · {moved}</span>}
-          </p>
+          <p className="mt-0.5 text-sm tabular-nums text-zinc-300">{setsText(exId, x.sets)}</p>
+          {/* On its own line, so "6,955 lb moved" never wraps between the number and "lb". */}
+          {moved && <p className="whitespace-nowrap text-xs tabular-nums text-zinc-500">{moved}</p>}
         </div>
       );
     };
