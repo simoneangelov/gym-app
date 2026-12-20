@@ -512,6 +512,56 @@
   --ss-4: #c08600;
 }
 
+/* Cinderella (key "cinderella"): a fairytale-ball fan theme. Pale moonlit-blue page, midnight
+   navy ink, royal ball-gown blue accent with white text on it (6.3:1), pumpkin orange for "done"
+   (4.9:1 with white). Decorations in components/cinderella-decor.tsx. */
+:root[data-theme="cinderella"] {
+  color-scheme: light;
+  --color-bg: #eef4fb;
+  --color-accent: #3a5ea8;
+  /* zinc-950 is text on the accent: white on royal blue. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #fbfdff;
+  --color-zinc-800: #dde7f3;
+  --color-zinc-700: #c8d6e8;
+  --color-zinc-600: #9fb2cc;
+  /* Muted text, still 5.4:1 on the page. */
+  --color-zinc-500: #52627f;
+  --color-zinc-400: #3e4d6b;
+  --color-zinc-300: #2f3d5b;
+  --color-zinc-200: #24314d;
+  --color-zinc-100: #1b2640;
+  --color-zinc-50: #131c33;
+  --color-amber-400: #9a5b00;
+  --color-red-400: #c81e1e;
+  --color-emerald-400: #15803d;
+  --color-red-950: #fecaca;
+  /* Done for today: pumpkin-coach orange, so it doesn't look like the blue buttons. */
+  --color-done: #b9531a;
+  --color-on-done: #ffffff;
+  --pill-fg: #3a5ea8;
+  --pill-bg: color-mix(in oklab, #3a5ea8 10%, transparent);
+  /* Superset colors: gown blue, pumpkin, lilac, silver teal. */
+  --ss-1: #3a5ea8;
+  --ss-2: #b9531a;
+  --ss-3: #7a5fb0;
+  --ss-4: #3f7f8c;
+  /* Drawings. */
+  --cin-glass: #d6ebfd;
+  --cin-glass-deep: #6f9bd0;
+  --cin-silver: #e4e9f1;
+  --cin-silver-deep: #8a97ab;
+  --cin-gold: #e6c15a;
+  --cin-gold-deep: #a8832a;
+  --cin-pumpkin: #f29a4a;
+  --cin-pumpkin-deep: #c4672a;
+  --cin-stem: #5f8a4c;
+  --cin-window: #fff4d6;
+  --cin-face: #fffaf0;
+  --cin-night: #1f2a4f;
+  --cin-sparkle: #ffffff;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -1250,6 +1300,75 @@ summary::-webkit-details-marker {
 @media (prefers-reduced-motion: reduce) {
   .charms {
     display: none !important;
+  }
+}
+
+/* Cinderella extras (components/cinderella-decor.tsx): a glass slipper in the header, a trail of
+   fairy dust under it, a flowing script title, a pumpkin coach + a clock about to strike midnight
+   on the accent cards, and faint slippers, clocks, crowns and sparkles behind the page. Only the
+   card sparkles twinkle, and not with reduced motion. */
+:root:not([data-theme="cinderella"]) .cin-only,
+:root:not([data-theme="cinderella"]) .cin-backdrop,
+:root[data-theme="cinderella"] .not-cin {
+  display: none;
+}
+.cin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  opacity: 0.3;
+  /* A soft moonlit glow from the top. */
+  background: radial-gradient(90% 40% at 50% -8%, rgb(255 255 255 / 0.9), transparent 70%);
+}
+:root[data-theme="cinderella"] .card,
+:root[data-theme="cinderella"] .done-card,
+:root[data-theme="cinderella"] .btn-ghost {
+  background-color: var(--color-zinc-900);
+}
+:root[data-theme="cinderella"] .wc-solid {
+  background-color: color-mix(in oklab, var(--color-accent) 6%, var(--color-zinc-900));
+}
+:root[data-theme="cinderella"] .site-title {
+  font-family: var(--font-fairy), "Snell Roundhand", cursive;
+  font-weight: 400;
+  font-size: 1.75rem;
+  letter-spacing: 0;
+  line-height: 1.5;
+  color: var(--color-accent);
+}
+:root[data-theme="cinderella"] [data-site-header] {
+  margin-bottom: 0.75rem;
+}
+/* Solid behind the sparkles so the page doesn't scroll through the trail. */
+.cin-dust {
+  background-color: var(--color-bg);
+}
+.cin-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cin-twinkle 2.6s ease-in-out infinite;
+}
+.cin-twinkle-2 {
+  animation-delay: -0.9s;
+}
+.cin-twinkle-3 {
+  animation-delay: -1.7s;
+}
+@keyframes cin-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cin-twinkle {
+    animation: none;
   }
 }
 
