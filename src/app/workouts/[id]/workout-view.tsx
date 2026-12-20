@@ -759,11 +759,15 @@ export async function WorkoutView({
                                 weight={toUnit(set.weight, unitOf(p.id))}
                                 unit={unitOf(p.id)}
                                 readOnly={!canEdit}
-                                // The set number is the round; only drop sets keep their arrow.
-                                tag={set.set_type === "drop" ? undefined : null}
+                                // The set number is the round. A drop set gets its "Drop set" header, lined up
+                                // under its set (no arrow or indent, which squeezed the row off screen).
+                                tag={null}
+                                indentDrop={false}
                                 bodyweight={p.block.equipment === "bodyweight"}
                                 hands={handsIn(set, p.id)}
                                 note={
+                                  // A drop set belongs to the set above it, so it doesn't repeat the name.
+                                  set.set_type !== "drop" && (
                                   <>
                                     {equipmentLabel(p.block.equipment, p.block.customEquipment) && (
                                       <span className="shrink-0 rounded-full bg-current/10 px-2 py-1 text-[11px] leading-none font-bold uppercase tracking-[0.12em]">
@@ -772,6 +776,7 @@ export async function WorkoutView({
                                     )}
                                     <span className="truncate">{p.block.name}</span>
                                   </>
+                                  )
                                 }
                               />
                             </Removable>
