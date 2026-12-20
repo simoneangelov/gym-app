@@ -53,13 +53,17 @@ function Tile({ label, value, sub }: { label: string; value: React.ReactNode; su
   );
 }
 
-/** "▲ 15 lb since Sep 20": up in the accent color, down or flat muted. */
+/** "▲ 15 lb since Sep 20": up green, down red, flat muted, whatever the theme. */
 function Change({ change, unit, since }: { change: number; unit: string; since: string }) {
   const n = round(change);
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
-        n > 0 ? "bg-accent/15 text-accent" : "bg-zinc-800/70 text-zinc-400"
+        n > 0
+          ? "bg-emerald-400/15 text-emerald-400"
+          : n < 0
+            ? "bg-red-400/15 text-red-400"
+            : "bg-zinc-800/70 text-zinc-400"
       }`}
     >
       {n > 0 ? "▲" : n < 0 ? "▼" : "="} {n === 0 ? "Same" : `${formatWeight(Math.abs(n))} ${unit}`} since{" "}

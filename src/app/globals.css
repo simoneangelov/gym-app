@@ -57,6 +57,7 @@
   --color-zinc-50: #09090b;
   --color-amber-400: #b45309;
   --color-red-400: #dc2626;
+  --color-emerald-400: #15803d;
   --color-red-950: #fecaca;
 }
 
@@ -81,6 +82,7 @@
   --color-zinc-50: #33041f;
   --color-amber-400: #b45309;
   --color-red-400: #c81e1e;
+  --color-emerald-400: #15803d;
   --color-red-950: #fecaca;
 }
 
@@ -131,6 +133,7 @@
   --color-zinc-50: #0b2016;
   --color-amber-400: #b45309;
   --color-red-400: #dc2626;
+  --color-emerald-400: #15803d;
   --color-red-950: #fecaca;
   --color-done: #15803d;
   --color-on-done: #ffffff;
@@ -223,6 +226,7 @@
   --color-zinc-50: #121a33;
   --color-amber-400: #9a6a12;
   --color-red-400: #c81e1e;
+  --color-emerald-400: #15803d;
   --color-red-950: #fecaca;
   /* Done for today: marinière navy, so it doesn't look like the rouge buttons. */
   --color-done: #1f3a6e;
@@ -288,6 +292,7 @@
   --color-zinc-50: #21150e;
   --color-amber-400: #9a5b0a;
   --color-red-400: #c81e1e;
+  --color-emerald-400: #15803d;
   --color-red-950: #fecaca;
   /* Done for today: a teal collar, so it doesn't look like the ginger buttons (6:1 with white). */
   --color-done: #2f6d62;
@@ -406,6 +411,7 @@
   --color-zinc-50: #2c181b;
   --color-amber-400: #9a5b0a;
   --color-red-400: #c81e1e;
+  --color-emerald-400: #15803d;
   --color-red-950: #fecaca;
   /* Done for today: rose gold, so it doesn't look like the lipstick buttons (5.7:1 with white). */
   --color-done: #93564a;
@@ -441,6 +447,7 @@
   --color-zinc-50: #22171b;
   --color-amber-400: #9a5b0a;
   --color-red-400: #c81e1e;
+  --color-emerald-400: #15803d;
   --color-red-950: #fecaca;
   /* Done for today: eucalyptus sage, so it doesn't look like the rose buttons (5.4:1 with white). */
   --color-done: #56705c;
@@ -491,6 +498,7 @@
   --color-zinc-50: #10162e;
   --color-amber-400: #9a5b00;
   --color-red-400: #c81e1e;
+  --color-emerald-400: #15803d;
   --color-red-950: #fecaca;
   /* Done for today: classic blue, so it doesn't look like the red buttons (6:1 with white). */
   --color-done: #2a5db0;
