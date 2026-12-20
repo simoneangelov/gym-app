@@ -1,9 +1,9 @@
 /**
  * Emily in Paris theme decorations (key "paris"), shown only with data-theme="paris" (see
  * .paris-only in globals.css): an Eiffel Tower in place of the header emoji, a striped café
- * awning under the header, an Eiffel Tower, beret and croissant on the big rouge cards, and a
- * faint toile of little Paris things behind the page. All drawings are original and generic
- * (no show logo or artwork). Nothing moves.
+ * awning under the header, an Eiffel Tower, beret, croissant and baguette on the big rouge cards,
+ * and a faint toile of little Paris things (baguettes included) behind the page. All drawings
+ * are original and generic (no show logo or artwork). Nothing moves.
  */
 
 /** A slim Eiffel Tower silhouette with its arch and two platforms, in the current text color. */
@@ -48,6 +48,16 @@ export function Croissant({ className = "" }: { className?: string }) {
   );
 }
 
+/** A baguette: a long loaf with tapered ends and diagonal scores along its top. */
+export function Baguette({ className = "" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 80 20" className={className} fill="currentColor">
+      {/* The scores (grignes) cut across the crust, in the rouge of the card behind it. */}
+      <BaguettePath scores="var(--color-accent)" />
+    </svg>
+  );
+}
+
 /** Small Eiffel Tower in the header, in place of the account's emoji. */
 export function HeaderEiffel() {
   return (
@@ -66,7 +76,7 @@ export function CafeAwning() {
 
 /**
  * For the big rouge cards (Today's workout, the live banner, the visitor comment box): a tall
- * cream Eiffel Tower on the right, with a beret and a croissant tucked beside it. The card must
+ * cream Eiffel Tower on the right, with a beret, a croissant and a baguette tucked beside it. The card must
  * be relative and overflow-hidden.
  */
 export function CardParis() {
@@ -75,11 +85,13 @@ export function CardParis() {
       <EiffelTower className="absolute -bottom-2 right-[34%] h-32 w-16 opacity-20" />
       <Beret className="absolute -top-1 right-3 w-11 rotate-[14deg] opacity-20" />
       <Croissant className="absolute right-[18%] -bottom-1.5 w-12 rotate-[-6deg] opacity-15" />
+      <Baguette className="absolute right-[3%] top-[42%] w-20 rotate-[-28deg] opacity-20" />
     </span>
   );
 }
 
-/** Behind the page: a faint toile of Eiffel Towers, berets, croissants, hearts and macarons. */
+/** Behind the page: a faint toile of Eiffel Towers, berets, croissants, baguettes, hearts and
+ * macarons. */
 export function ParisToile() {
   return (
     <div aria-hidden className="paris-toile">
@@ -101,6 +113,16 @@ export function ParisToile() {
               <svg x="14" y="122" width="38" height="22" viewBox="0 0 64 36">
                 <CroissantPath />
               </svg>
+              <g transform="rotate(-24 68 50)">
+                <svg x="46" y="44" width="44" height="11" viewBox="0 0 80 20">
+                  <BaguettePath scores="#fbf3e9" />
+                </svg>
+              </g>
+              <g transform="rotate(18 150 156)">
+                <svg x="128" y="150" width="44" height="11" viewBox="0 0 80 20">
+                  <BaguettePath scores="#fbf3e9" />
+                </svg>
+              </g>
             </g>
             <g fill="#b7c0d6">
               <svg x="62" y="72" width="32" height="17" viewBox="0 0 60 32">
@@ -125,6 +147,23 @@ export function ParisToile() {
 function EiffelTowerPath() {
   return (
     <path d="M29.2 0 L30.8 0 L31.4 8 L32.8 8 L34 31 L36.5 31 L36.5 34.5 L34.6 34.5 L38.4 59 L41.5 59 L41.5 63 L39.3 63 L46.2 92 L50 92 L50 96 L47.3 96 L56 120 L42.5 120 C41 109 36 102.5 30 102.5 C24 102.5 19 109 17.5 120 L4 120 L12.7 96 L10 96 L10 92 L13.8 92 L20.7 63 L18.5 63 L18.5 59 L21.6 59 L25.4 34.5 L23.5 34.5 L23.5 31 L26 31 L27.2 8 L28.6 8 Z" />
+  );
+}
+
+function BaguettePath({ scores }: { scores?: string }) {
+  return (
+    <>
+      <path d="M5 12.5 C2.5 10 5 6.5 11 6 C25 5 50 4.5 68 4.8 C74.5 5 78.5 7.5 77.5 10.5 C76.5 13.5 72 15 66 15.2 C48 15.8 26 16 12 15.6 C8.5 15.5 6.2 14.2 5 12.5 Z" />
+      {scores && (
+        <path
+          d="M15 7.5 C18 8.5 20.5 10.5 22 13 M27 7 C30 8 32.5 10 34 12.5 M39 6.8 C42 7.8 44.5 9.8 46 12.3 M51 6.6 C54 7.6 56.5 9.6 58 12 M63 6.5 C66 7.4 68 9.2 69.3 11.4"
+          stroke={scores}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          fill="none"
+        />
+      )}
+    </>
   );
 }
 
