@@ -22,7 +22,7 @@ function setsLine(sets: { weight: number; reps: number; set_type?: string | null
 
 /**
  * "See trends" for one exercise (from its ⋯ menu): a suggestion for today's working set, last
- * time's sets, your PR (heaviest set) and best est. 1RM, and estimated 1RM over time. Loads when opened.
+ * few sessions' sets, your PR (heaviest set) and best est. 1RM, and estimated 1RM over time. Loads when opened.
  */
 export function TrendsDialog({
   open,
@@ -44,12 +44,15 @@ export function TrendsDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<{ trend: Trend; unit: WeightUnit; bw: number | null } | null>(null);
   const [loading, start] = useTransition();
+  // Past sessions listed, newest first; "Show more" adds older ones.
+  const [shown, setShown] = useState(3);
 
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
     if (open && !d.open) {
       d.showModal();
+      setShown(3);
       start(async () => {
         const { unit, sessions, bodyWeights } = await getExerciseTrend(exerciseId, workoutId);
         const bw = bodyWeights.at(-1)?.weight ?? null;
@@ -117,10 +120,29 @@ export function TrendsDialog({
 
         {t?.last && (
           <section>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-              Last time · {formatDate(t.last.date)}
-            </p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">{setsLine(t.last.sets)}</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Past sessions</p>
+            <ol className="mt-1.5 space-y-1.5">
+              {t.sessions.slice(0, shown).map((s, i) => (
+                <li key={s.workoutId + s.date} className="rounded-xl bg-zinc-900 px-3 py-2">
+                  <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                    {i === 0 ? `Last time · ${formatDate(s.date)}` : formatDate(s.date)}
+                    {i === t.sessionsSinceBest && t.sessions.length > 1 && (
+                      <span className="rounded-full bg-accent/15 px-1.5 py-px text-[10px] font-bold text-accent">Best</span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold tabular-nums">{setsLine(s.sets)}</p>
+                </li>
+              ))}
+            </ol>
+            {t.sessions.length > shown && (
+              <button
+                type="button"
+                onClick={() => setShown((n) => n + 5)}
+                className="mt-2 w-full rounded-xl py-2 text-sm font-semibold text-accent transition hover:bg-zinc-900 active:scale-[0.98]"
+              >
+                Show more ({t.sessions.length - shown} older)
+              </button>
+            )}
           </section>
         )}
 
