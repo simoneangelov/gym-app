@@ -12,6 +12,7 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetRow } from "@/components/set-row";
 import { CheckIcon, ChevronLeftIcon, PencilIcon, PlayIcon, TrashIcon } from "@/components/icons";
 import { ExerciseMenu } from "@/components/exercise-menu";
+import { oneRepMax } from "@/lib/calculator";
 import { ExerciseNote } from "@/components/exercise-note";
 import { Removable } from "@/components/removable";
 import { supersetColor } from "@/components/superset-colors";
@@ -492,6 +493,17 @@ export async function WorkoutView({
   const handleFor = (cardKey: string, label: string) =>
     reorderable ? <DragHandle cardKey={cardKey} label={label} /> : undefined;
 
+  /** Its best working set here so far (by estimated 1RM, no warm-ups or drops), in its unit. */
+  const bestSetOf = (exId: string) => {
+    let best: { weight: number; reps: number } | null = null;
+    for (const s of blocks.get(exId)?.sets ?? []) {
+      if (s.set_type === "warmup" || s.set_type === "drop" || s.reps <= 0 || s.weight <= 0) continue;
+      const weight = Math.round(toUnit(s.weight, unitOf(exId)) * 100) / 100;
+      if (!best || oneRepMax(weight, s.reps) > oneRepMax(best.weight, best.reps)) best = { weight, reps: s.reps };
+    }
+    return best;
+  };
+
   const menuFor = (exId: string) => {
     const block = blocks.get(exId)!;
     return (
@@ -507,6 +519,7 @@ export async function WorkoutView({
           unit={unitOf(exId)}
           setCount={block.sets.length}
           note={noteOf.get(exId) ?? null}
+          bestSet={bestSetOf(exId)}
           inSuperset={supersetOf.has(exId)}
           inWorkout={[...blocks]
             .filter(([id]) => id !== exId)
@@ -672,6 +685,7 @@ export async function WorkoutView({
                 setCount: p.block.sets.length,
                 note: noteOf.get(p.id) ?? null,
                 unit: unitOf(p.id),
+                bestSet: bestSetOf(p.id),
               }))}
               inWorkout={[...blocks]
                 .filter(([id]) => id !== run.ids[0])

@@ -9,7 +9,8 @@ import { ExerciseNoteDialog } from "./exercise-note";
 import { UnitSwitchItem } from "./unit-switch-item";
 import type { WeightUnit } from "@/lib/units";
 import type { ExerciseChoice } from "./exercise-picker";
-import { ChartIcon, DotsIcon, DumbbellIcon, NoteIcon, PencilIcon, PlusIcon, SwapIcon, TrashIcon, UnlinkIcon } from "./icons";
+import { CalculatorSheet } from "./calculator-sheet";
+import { CalculatorIcon, ChartIcon, DotsIcon, DumbbellIcon, NoteIcon, PencilIcon, PlusIcon, SwapIcon, TrashIcon, UnlinkIcon } from "./icons";
 import { SwapExerciseDialog } from "./swap-exercise";
 import { supersetColor } from "./superset-colors";
 import { SupersetDialog } from "./superset-button";
@@ -27,11 +28,13 @@ type Member = {
   note?: string | null;
   /** The unit its weights are in (its own or the account's); the menu can switch it. */
   unit?: WeightUnit;
+  /** Its best working set in this workout so far (in `unit`), for the Calculator. */
+  bestSet?: { weight: number; reps: number } | null;
 };
 
 /**
  * The one ⋯ menu on a superset card. Superset-wide items first (add an exercise, break it
- * up), then each exercise's trends, Edit, lb/kg, Swap and Remove under its name, so it's clear what
+ * up), then each exercise's trends, Edit, lb/kg, Calculator, Swap and Remove under its name, so it's clear what
  * each affects.
  */
 export function SupersetMenu({
@@ -54,6 +57,7 @@ export function SupersetMenu({
   const [removing, setRemoving] = useState<number | null>(null);
   const [swapping, setSwapping] = useState<number | null>(null);
   const [gear, setGear] = useState<number | null>(null);
+  const [calc, setCalc] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const wrap = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -152,6 +156,12 @@ export function SupersetMenu({
               {m.unit && m.equipment !== "cardio" && (
                 <UnitSwitchItem exerciseId={m.id} unit={m.unit} className={item} onDone={() => setMenu(false)} />
               )}
+              {m.equipment !== "cardio" && (
+                <button type="button" role="menuitem" className={item} onClick={pick(() => setCalc(i))}>
+                  <CalculatorIcon className="h-[18px] w-[18px] text-zinc-400" />
+                  Calculator
+                </button>
+              )}
               <button type="button" role="menuitem" className={item} onClick={pick(() => setSwapping(i))}>
                 <SwapIcon className="h-[18px] w-[18px] text-zinc-400" />
                 Swap exercise
@@ -227,6 +237,16 @@ export function SupersetMenu({
           muscles={m.muscles}
           description={m.description}
           workoutId={workoutId}
+        />
+      ))}
+      {members.map((m, i) => (
+        <CalculatorSheet
+          key={`calc-${m.id}`}
+          open={calc === i}
+          onClose={() => setCalc(null)}
+          exerciseName={m.name}
+          unit={m.unit ?? "lb"}
+          bestSet={m.bestSet}
         />
       ))}
       {/* Swapping keeps the new one in this superset, in the same spot. */}

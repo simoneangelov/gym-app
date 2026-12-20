@@ -6,7 +6,8 @@ import { EditExerciseDialog } from "./edit-exercise-button";
 import { ExerciseNoteDialog } from "./exercise-note";
 import { CardioTrendsDialog } from "./cardio-trends-dialog";
 import { TrendsDialog } from "./trends-dialog";
-import { ChartIcon, DotsIcon, LinkIcon, NoteIcon, PencilIcon, SwapIcon, TrashIcon } from "./icons";
+import { CalculatorSheet } from "./calculator-sheet";
+import { CalculatorIcon, ChartIcon, DotsIcon, LinkIcon, NoteIcon, PencilIcon, SwapIcon, TrashIcon } from "./icons";
 import { SwapExerciseDialog } from "./swap-exercise";
 import { RemoveForm } from "./removable";
 import { SupersetDialog, type SupersetProps } from "./superset-button";
@@ -15,7 +16,7 @@ import type { WeightUnit } from "@/lib/units";
 
 /**
  * The ⋯ menu on an exercise card: Add note (this workout only), See trends, Edit exercise, Use
- * kilograms/pounds (this exercise only), Superset with…, Swap exercise (another in its place,
+ * kilograms/pounds (this exercise only), Calculator (plates and 1RM %), Superset with…, Swap exercise (another in its place,
  * this workout only), and Remove from workout (which asks first). Drop sets are added from a set's editor instead.
  */
 export function ExerciseMenu({
@@ -26,10 +27,13 @@ export function ExerciseMenu({
   description,
   unit,
   note = null,
+  bestSet = null,
   ...superset
 }: SupersetProps & {
   /** Its note in this workout, if any. */
   note?: string | null;
+  /** Its best working set in this workout so far (in `unit`), for the Calculator to start from. */
+  bestSet?: { weight: number; reps: number } | null;
   /** The unit this exercise's weights are in (its own or the account's); the menu can switch it. */
   unit: WeightUnit;
   /** The exercise's equipment, for Edit exercise. */
@@ -48,6 +52,7 @@ export function ExerciseMenu({
   const [trendsOpen, setTrendsOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
 
@@ -126,6 +131,21 @@ export function ExerciseMenu({
           {equipment !== "cardio" && (
             <UnitSwitchItem exerciseId={exerciseId} unit={unit} className={item} onDone={() => setMenu(false)} />
           )}
+          {/* Plates per side and 1RM percentages (not for cardio). */}
+          {equipment !== "cardio" && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setMenu(false);
+                setCalcOpen(true);
+              }}
+            >
+              <CalculatorIcon className="h-[18px] w-[18px] text-zinc-400" />
+              Calculator
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -202,6 +222,13 @@ export function ExerciseMenu({
         exerciseId={exerciseId}
         exerciseName={exerciseName}
         note={note}
+      />
+      <CalculatorSheet
+        open={calcOpen}
+        onClose={() => setCalcOpen(false)}
+        exerciseName={exerciseName}
+        unit={unit}
+        bestSet={bestSet}
       />
       <SwapExerciseDialog
         open={swapOpen}
