@@ -15,7 +15,7 @@ import {
 } from "@/lib/schedule";
 import type { WorkoutType } from "@/lib/supabase/server";
 import { progressMessage } from "@/lib/this-week";
-import { daysBetween, findMissed } from "@/lib/shift";
+import { autoRestDays, daysBetween, findMissed } from "@/lib/shift";
 import Link from "next/link";
 import { DaySheet, type DayStep, type TypeStatus } from "./day-sheet";
 import { MoveSheet } from "./move-sheet";
@@ -471,10 +471,13 @@ function PickedDay({
   workoutQuery,
   types,
   items,
+  autoRest = false,
   onRemove,
 }: {
   /** What's been put on this day from the calendar. */
   items: ReturnType<typeof dayItems>;
+  /** A past day with nothing logged: a rest day without anyone marking it. */
+  autoRest?: boolean;
   onRemove: (id: string) => void;
   /** Not given for a visitor (read only). */
   actions?: DayActions;
@@ -495,7 +498,7 @@ function PickedDay({
   const [y, m, d] = day.split("-").map(Number);
   // Scheduled from the calendar and not done yet (today or later).
   const scheduled = day >= today ? items.workouts.filter((i) => !scheduledDone(i, workouts.map((w) => ({ ...w, performed_on: day })))) : [];
-  const empty = workouts.length + planned.length + scheduled.length === 0 && !items.rest && !items.note;
+  const empty = workouts.length + planned.length + scheduled.length === 0 && !items.rest && !autoRest && !items.note;
   // What's on the day (today or later) that rescheduling replaces: a rest day or the workouts still to do.
   const onDay =
     day >= today && actions
@@ -522,7 +525,7 @@ function PickedDay({
       </div>
       {/* Each thing on the day is a little card of its own. */}
       <ul className="space-y-2 [&>li]:rounded-xl [&>li]:border [&>li]:border-zinc-700/40 [&>li]:bg-zinc-900 [&>li]:px-3 [&>li]:py-1.5">
-        {items.rest && (
+        {(items.rest || autoRest) && (
           <li className="flex min-h-11 items-center justify-between gap-3">
             <span className="flex items-center gap-2 font-semibold">
               <span className="grid h-5 w-5 place-items-center rounded-full bg-zinc-800 text-zinc-300">
@@ -530,7 +533,7 @@ function PickedDay({
               </span>
               Rest day
             </span>
-            {!readOnly && actions && (
+            {!readOnly && actions && items.rest && (
               <RowActions>
                 <RemoveButton label="Not a rest day" onRemove={() => onRemove(items.rest!.id)} />
               </RowActions>
@@ -623,7 +626,7 @@ function PickedDay({
             ) : (
               <AddChip icon={<CalendarIcon className="h-[18px] w-[18px] shrink-0" />} label="Schedule" onClick={() => actions.open("schedule")} />
             ))}
-          {!items.rest && <AddChip icon={<MoonIcon className="h-[18px] w-[18px] shrink-0" />} label="Rest day" onClick={actions.rest} />}
+          {!items.rest && !autoRest && <AddChip icon={<MoonIcon className="h-[18px] w-[18px] shrink-0" />} label="Rest day" onClick={actions.rest} />}
           {!items.note && <AddChip icon={<NoteIcon className="h-[18px] w-[18px] shrink-0" />} label="Note" onClick={() => actions.open("note")} />}
         </div>
       )}
@@ -735,6 +738,10 @@ export function ThisWeek({
   }
   // A rest day has nothing planned on it, not even the split's usual workout for that day.
   for (const day of restDays) delete planned[day];
+  // Past days with nothing logged show as rest days too (not saved; see autoRestDays).
+  const autoRest = today
+    ? autoRestDays({ types, changes: shownChanges, done, live: liveSplit, items: shownItems, workouts: calendar, today, restDays })
+    : new Set<string>();
   const sheetDay = pickedDay ?? today;
   // "Any day" split workouts scheduled on the calendar this week show that day: each type's
   // scheduled days (not done yet) go to its open any-day slots in order, and the list sorts by them.
@@ -992,7 +999,7 @@ export function ThisWeek({
         onMoveDay={readOnly ? undefined : (from, to) => setMoving({ from, to })}
         workouts={calendar}
         planned={planned}
-        rest={restDays}
+        rest={autoRest.size ? new Set([...restDays, ...autoRest]) : restDays}
         noted={notedDays}
         pickAny={!readOnly}
         pickedDay={pickedDay}
@@ -1011,6 +1018,7 @@ export function ThisWeek({
               workoutQuery={workoutQuery}
               types={types}
               items={dayItems(shownItems, pickedDay)}
+              autoRest={autoRest.has(pickedDay)}
               onRemove={removeItem}
               actions={readOnly ? undefined : dayActions(pickedDay)}
             />
