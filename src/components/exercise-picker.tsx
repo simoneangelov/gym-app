@@ -13,7 +13,7 @@ import {
 } from "@/lib/sets";
 import { cleanMuscles, guessMuscles, isPart, muscleChipLabel, muscleLabel, muscleRoots, muscleSearchText, rootOf, sortMuscles, type Muscle } from "@/lib/muscles";
 import { DescriptionField } from "./description-field";
-import { EquipmentChips, EquipmentTag, MuscleText } from "./equipment";
+import { EquipmentChips, EquipmentTag, MusclePills } from "./equipment";
 import { MuscleChips } from "./muscle-chips";
 import { ChevronLeftIcon, PlusIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
@@ -319,7 +319,7 @@ export function ExercisePicker({
                   <span className="min-w-0 truncate">{e.name}</span>
                   <EquipmentTag equipment={e.equipment} custom={e.custom_equipment} />
                 </span>
-                <MuscleText muscles={e.muscles} className="mt-0.5" />
+                <MusclePills muscles={e.muscles} className="mt-1" />
               </span>
               <span className="flex-1" />
               {pending && pendingId === e.id ? (
