@@ -3,21 +3,31 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { getExerciseTrend } from "@/app/actions";
 import { formatDate, formatWeight, localISODate } from "@/lib/format";
+
+/** "Nov 29" (with the year when it isn't this year). */
+function shortDate(isoDate: string) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: new Date().getFullYear() === y ? undefined : "numeric",
+  });
+}
 import { analyzeTrend, withBodyWeight, type Trend } from "@/lib/trends";
 import type { WeightUnit } from "@/lib/units";
 import { XIcon } from "./icons";
 import { ProgressChart } from "./progress-chart";
 
-/** "120 × 5 · 120 × 5 · 115 × 6" with repeats folded: "120 × 5 ×2 · 115 × 6". */
-function setsLine(sets: { weight: number; reps: number; set_type?: string | null }[]) {
-  const parts: { label: string; n: number }[] = [];
+/** Sets grouped by identical weight × reps (and kind), in order: 120 × 5, 120 × 5, 115 × 6 → [120×5 ×2, 115×6]. */
+function groupSets(sets: { weight: number; reps: number; set_type?: string | null }[]) {
+  const groups: { weight: number; reps: number; kind: string | null; n: number }[] = [];
   for (const s of sets) {
-    const label = `${formatWeight(s.weight)} × ${s.reps}${s.set_type === "drop" ? " (drop)" : s.set_type === "warmup" ? " (warm-up)" : ""}`;
-    const prev = parts.at(-1);
-    if (prev && prev.label === label) prev.n++;
-    else parts.push({ label, n: 1 });
+    const kind = s.set_type === "drop" ? "drop set" : s.set_type === "warmup" ? "warm-up" : null;
+    const prev = groups.at(-1);
+    if (prev && prev.weight === s.weight && prev.reps === s.reps && prev.kind === kind) prev.n++;
+    else groups.push({ weight: s.weight, reps: s.reps, kind, n: 1 });
   }
-  return parts.map((p) => (p.n > 1 ? `${p.label} ×${p.n}` : p.label)).join(" · ");
+  return groups;
 }
 
 /**
@@ -72,6 +82,12 @@ export function TrendsDialog({
     if (!bodyweight || bw === null) return `${formatWeight(total)}`;
     const added = Math.round((total - bw) * 10) / 10;
     return added > 0 ? `BW + ${formatWeight(added)}` : "BW";
+  };
+
+  // "45 lb", or "BW + 10 lb" / "BW" for bodyweight exercises.
+  const withUnit = (total: number) => {
+    const l = load(total);
+    return l === "BW" ? l : `${l} ${unit}`;
   };
 
   return (
@@ -130,7 +146,22 @@ export function TrendsDialog({
                       <span className="rounded-full bg-accent/15 px-1.5 py-px text-[10px] font-bold text-accent">Best</span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums">{setsLine(s.sets)}</p>
+                  <ul className="mt-1 space-y-0.5 text-sm tabular-nums">
+                    {groupSets(s.sets).map((g, j) => (
+                      <li key={j}>
+                        <span className="font-semibold">{withUnit(g.weight)}</span>
+                        <span className="text-zinc-500"> × </span>
+                        <span className="font-semibold">
+                          {g.reps} {g.reps === 1 ? "rep" : "reps"}
+                        </span>
+                        <span className="text-zinc-500">
+                          {" · "}
+                          {g.n} {g.n === 1 ? "set" : "sets"}
+                          {g.kind && ` (${g.kind})`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ol>
@@ -149,19 +180,27 @@ export function TrendsDialog({
         {t?.best && t.heaviest && (
           <section className="grid grid-cols-3 gap-2 text-center">
             {[
-              ["PR", `${formatWeight(t.heaviest.weight)}`, `× ${t.heaviest.reps} · ${formatDate(t.heaviest.date)}`],
+              // Weight with its unit, then reps and the date on their own lines so nothing is cut off.
+              ["PR", `${formatWeight(t.heaviest.weight)}`, [`× ${t.heaviest.reps} ${t.heaviest.reps === 1 ? "rep" : "reps"}`, shortDate(t.heaviest.date)]],
               [
                 "Est. 1RM",
                 `${formatWeight(Math.round(t.best.e1rm))}`,
                 // Relative strength: how much of your body weight that is.
-                bw && !bodyweight ? `${(t.best.e1rm / bw).toFixed(2)}× body wt` : `${load(t.best.weight)} × ${t.best.reps}`,
+                bw && !bodyweight ? [`${(t.best.e1rm / bw).toFixed(2)}× body wt`] : [`${load(t.best.weight)} × ${t.best.reps}`],
               ],
-              ["Sessions", String(t.sessions.length), t.sessionsSinceBest ? `${t.sessionsSinceBest} since best` : "last was best"],
+              ["Sessions", null, [t.sessionsSinceBest ? `${t.sessionsSinceBest} since best` : "last was best"]],
             ].map(([label, value, sub]) => (
-              <div key={label} className="rounded-xl bg-zinc-900 px-2 py-2.5">
+              <div key={label as string} className="rounded-xl bg-zinc-900 px-2 py-2.5">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{label}</p>
-                <p className="text-lg font-black tabular-nums">{value}</p>
-                <p className="truncate text-[11px] text-zinc-500">{sub}</p>
+                <p className="text-lg font-black tabular-nums">
+                  {value ?? t.sessions.length}
+                  {value && <span className="ml-0.5 text-xs font-semibold text-zinc-500">{unit}</span>}
+                </p>
+                {(sub as string[]).map((line) => (
+                  <p key={line} className="text-[11px] leading-snug text-zinc-500">
+                    {line}
+                  </p>
+                ))}
               </div>
             ))}
           </section>

@@ -305,18 +305,19 @@ export function ExercisePicker({
           {typed || filtering ? "Matching exercises" : browsingRecent ? "Recent" : listLabel}
         </p>
       )}
-      <ul className="no-scrollbar -mx-2 mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      {/* Each exercise is its own card, so names and their muscle pills don't run together. */}
+      <ul className="no-scrollbar mt-1.5 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pb-1">
         {matches.map((e) => (
           <li key={e.id}>
             <button
               type="button"
               onClick={() => onPick(e)}
               disabled={pending}
-              className="flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left active:bg-zinc-800 hover:bg-zinc-900"
+              className="flex min-h-14 w-full items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900 px-3.5 text-left transition hover:border-zinc-700 active:scale-[0.99] active:bg-zinc-800"
             >
-              <span className="flex min-w-0 flex-col py-1.5">
+              <span className="flex min-w-0 flex-col py-2.5">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 truncate">{e.name}</span>
+                  <span className="min-w-0 truncate font-semibold">{e.name}</span>
                   <EquipmentTag equipment={e.equipment} custom={e.custom_equipment} />
                 </span>
                 <MusclePills muscles={e.muscles} className="mt-1" />
@@ -331,8 +332,7 @@ export function ExercisePicker({
           </li>
         ))}
         {typed && !exact && (
-          // px-2 undoes the list's -mx-2, so the box lines up with the search field above.
-          <li className={`px-2 ${matches.length ? "mt-3 border-t border-zinc-800 pt-3" : "mt-3"}`}>
+          <li className={matches.length ? "!mt-3 border-t border-zinc-800 pt-3" : "!mt-3"}>
             {/* Not in your exercises: make it (its equipment and description come next). */}
             <p className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
               {matches.length ? "Or create a new one" : "Not in your exercises yet"}
@@ -348,9 +348,9 @@ export function ExercisePicker({
             </button>
           </li>
         )}
-        {error && <li className="px-2 py-2 text-sm text-amber-400">{error}</li>}
+        {error && <li className="px-0.5 py-2 text-sm text-amber-400">{error}</li>}
         {!typed && exercises.length === 0 && (
-          <li className="px-2 py-3 text-sm text-zinc-500">Type the name of an exercise.</li>
+          <li className="px-0.5 py-3 text-sm text-zinc-500">Type the name of an exercise.</li>
         )}
       </ul>
     </>
