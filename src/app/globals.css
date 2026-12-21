@@ -1303,10 +1303,12 @@ summary::-webkit-details-marker {
   }
 }
 
-/* Cinderella extras (components/cinderella-decor.tsx): a glass slipper in the header, a trail of
-   fairy dust under it, a flowing script title, a pumpkin coach + a clock about to strike midnight
-   on the accent cards, and faint slippers, clocks, crowns and sparkles behind the page. Only the
-   card sparkles twinkle, and not with reduced motion. */
+/* Cinderella extras (components/cinderella-decor.tsx): a crystal ball at midnight. A glass
+   slipper in the header with a silver-shimmer script title, a trail of fairy dust under it,
+   frosted-glass cards with a crisp light edge, iridescent ball-gown blue accent buttons, a
+   twirling ball gown + a clock at midnight on the big accent cards with a light sweep across
+   them, and an iridescent ballroom behind the page: a crystal chandelier glow, faint slippers,
+   gowns, coaches and facets, and twinkling sparkles. Motion is off with reduced motion. */
 :root:not([data-theme="cinderella"]) .cin-only,
 :root:not([data-theme="cinderella"]) .cin-backdrop,
 :root[data-theme="cinderella"] .not-cin {
@@ -1317,32 +1319,119 @@ summary::-webkit-details-marker {
   inset: 0;
   z-index: -10;
   pointer-events: none;
-  opacity: 0.3;
-  /* A soft moonlit glow from the top. */
-  background: radial-gradient(90% 40% at 50% -8%, rgb(255 255 255 / 0.9), transparent 70%);
+  overflow: hidden;
+  /* Iridescent ballroom: moonlight up top, ice blue, a lilac haze, a blush glow at the floor. */
+  background:
+    radial-gradient(70% 34% at 50% -6%, rgb(255 255 255 / 0.95), transparent 72%),
+    radial-gradient(60% 40% at 0% 45%, rgb(201 186 245 / 0.45), transparent 70%),
+    radial-gradient(60% 40% at 100% 70%, rgb(170 214 250 / 0.55), transparent 70%),
+    radial-gradient(90% 40% at 50% 108%, rgb(251 214 236 / 0.6), transparent 70%),
+    linear-gradient(180deg, #eef4fb 0%, #e9eefb 55%, #f1ecfb 100%);
 }
+.cin-backdrop > .cin-scatter {
+  opacity: 0.38;
+}
+.cin-backdrop > .cin-stars {
+  position: absolute;
+  inset: 0;
+}
+/* Frosted glass: see-through enough to catch the ballroom, blurred so text stays crisp, with a
+   bright top edge like light on cut glass. */
 :root[data-theme="cinderella"] .card,
 :root[data-theme="cinderella"] .done-card,
 :root[data-theme="cinderella"] .btn-ghost {
-  background-color: var(--color-zinc-900);
+  background-color: rgb(255 255 255 / 0.66);
+  border-color: rgb(255 255 255 / 0.9);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(111 155 208 / 0.18),
+    0 8px 24px -14px rgb(58 94 168 / 0.45);
 }
 :root[data-theme="cinderella"] .wc-solid {
-  background-color: color-mix(in oklab, var(--color-accent) 6%, var(--color-zinc-900));
+  background-color: rgb(248 251 255 / 0.9);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+}
+/* Accent buttons and cards: an iridescent ball-gown gradient with a glassy top shine. Text on it
+   stays white (5:1 or better across the gradient). */
+:root[data-theme="cinderella"] .bg-accent {
+  background-image:
+    linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 46%),
+    linear-gradient(125deg, #2f4f98 0%, #3a5ea8 35%, #5b5fb4 70%, #6a55a8 100%);
+}
+.cin-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.cin-sheen::before {
+  content: "";
+  position: absolute;
+  top: -50%;
+  bottom: -50%;
+  width: 40%;
+  left: -60%;
+  transform: rotate(18deg);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), rgb(214 235 253 / 0.18), transparent);
+  animation: cin-sweep 6s ease-in-out infinite;
+}
+@keyframes cin-sweep {
+  0%,
+  55% {
+    left: -60%;
+  }
+  100% {
+    left: 130%;
+  }
 }
 :root[data-theme="cinderella"] .site-title {
   font-family: var(--font-fairy), "Snell Roundhand", cursive;
   font-weight: 400;
-  font-size: 1.75rem;
+  font-size: 1.8rem;
   letter-spacing: 0;
   line-height: 1.5;
-  color: var(--color-accent);
+  padding-right: 0.25rem;
+  /* Silver and crystal blue shimmering through the letters. */
+  background: linear-gradient(100deg, #2f4f98 0%, #6f9bd0 28%, #c9d9f2 42%, #3a5ea8 56%, #7a5fb0 80%, #3a5ea8 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: cin-title 7s ease-in-out infinite alternate;
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.9));
+}
+@keyframes cin-title {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
 }
 :root[data-theme="cinderella"] [data-site-header] {
   margin-bottom: 0.75rem;
+  background-color: rgb(238 244 251 / 0.82);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+  border-bottom-color: rgb(255 255 255 / 0.9);
+}
+/* Page headings in the fairytale script too. */
+:root[data-theme="cinderella"] main h1 {
+  font-family: var(--font-fairy), "Snell Roundhand", cursive;
+  font-weight: 400;
+  font-size: 2.4rem;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--color-accent);
 }
 /* Solid behind the sparkles so the page doesn't scroll through the trail. */
 .cin-dust {
-  background-color: var(--color-bg);
+  background-color: rgb(238 244 251 / 0.82);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
 }
 .cin-twinkle {
   transform-box: fill-box;
@@ -1367,7 +1456,9 @@ summary::-webkit-details-marker {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cin-twinkle {
+  .cin-twinkle,
+  .cin-sheen::before,
+  :root[data-theme="cinderella"] .site-title {
     animation: none;
   }
 }
