@@ -14,6 +14,7 @@ import { CardDoom } from "./doom-decor";
 import { CardVanity } from "./glam-decor";
 import { CardBouquet } from "./bouquet-decor";
 import { CardPoke } from "./pokemon-decor";
+import { CardCinderella } from "./cinderella-decor";
 import { CardCar, LiveryStripes } from "./bmw-decor";
 import { CandyStripe } from "./christmas-decor";
 import { Glow } from "./glow";
@@ -103,6 +104,7 @@ function UpNextButton({
       <CardVanity />
       <CardBouquet />
       <CardPoke />
+      <CardCinderella />
       {/* Barbie theme: a faint monogram sticker, like the live banner's. */}
       <span className="barbie-only absolute right-[6%] bottom-3 rotate-6 opacity-30">
         <Monogram letter="S" size={96} sparkle={false} />

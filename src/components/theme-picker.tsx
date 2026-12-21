@@ -22,6 +22,8 @@ const SWATCH: Record<Theme, string> = {
   bouquet: "linear-gradient(135deg, #f7efe8 50%, #a34a64 50% 75%, #56705c 75%)",
   // A capture ball: red top, dark band, white bottom.
   pokemon: "linear-gradient(180deg, #e3262b 0 44%, #1d1d24 44% 56%, #ffffff 56%)",
+  // Moonlit blue, ball-gown blue, pumpkin.
+  cinderella: "linear-gradient(135deg, #eef4fb 50%, #3a5ea8 50% 75%, #f29a4a 75%)",
 };
 
 function apply(theme: Theme) {

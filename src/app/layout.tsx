@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cinzel, Cormorant_Garamond, Geist, Geist_Mono, Lobster } from "next/font/google";
+import { Cinzel, Cormorant_Garamond, Geist, Geist_Mono, Great_Vibes, Lobster } from "next/font/google";
 import { GothamSky } from "@/components/batman-decor";
 import { ParisToile } from "@/components/paris-decor";
 import { DateNightBackdrop } from "@/components/date-decor";
@@ -7,6 +7,7 @@ import { CatBackdrop } from "@/components/cat-decor";
 import { DoomBackdrop } from "@/components/doom-decor";
 import { GlamBackdrop } from "@/components/glam-decor";
 import { BouquetBackdrop } from "@/components/bouquet-decor";
+import { CinderellaBackdrop } from "@/components/cinderella-decor";
 import { PokeBackdrop } from "@/components/pokemon-decor";
 import { AuthLinkHandler } from "@/components/auth-link-handler";
 import { Nav, SideBar, TabBar } from "@/components/nav";
@@ -24,6 +25,8 @@ const script = Lobster({ variable: "--font-lobster", weight: "400", subsets: ["l
 const carved = Cinzel({ variable: "--font-cinzel", weight: "700", subsets: ["latin"] });
 // Elegant serif italic for the Bouquet theme's title.
 const florist = Cormorant_Garamond({ variable: "--font-florist", weight: "600", style: "italic", subsets: ["latin"] });
+// Flowing fairytale script for the Cinderella theme's title.
+const fairy = Great_Vibes({ variable: "--font-fairy", weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Lift Log",
@@ -50,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme={DEFAULT_THEME}
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${carved.variable} ${florist.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${carved.variable} ${florist.variable} ${fairy.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
@@ -84,6 +87,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <BouquetBackdrop />
         {/* Pokémon: faint capture balls and type badges behind everything. */}
         <PokeBackdrop />
+        {/* Cinderella: faint glass slippers, midnight clocks, crowns and sparkles behind everything. */}
+        <CinderellaBackdrop />
         <MonogramPattern />
         <Charms />
       </body>
