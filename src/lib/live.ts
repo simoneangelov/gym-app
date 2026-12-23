@@ -19,3 +19,16 @@ export function formatElapsed(ms: number) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
+
+/**
+ * Which card (by index) is the one you're on in a live workout: the last one you've logged
+ * anything in, or the first before you've logged at all. Adding an exercise for later doesn't
+ * move you off it. The exception is adding as you go: when the very next card was added after
+ * your last log and has nothing in it yet, you've moved on to that one.
+ */
+export function currentCard(cards: { addedAt: number; loggedAt: number[] }[]) {
+  const last = cards.findLastIndex((c) => c.loggedAt.length > 0);
+  if (last < 0) return 0;
+  const next = cards[last + 1];
+  return next && next.addedAt > Math.max(...cards[last].loggedAt) ? last + 1 : last;
+}

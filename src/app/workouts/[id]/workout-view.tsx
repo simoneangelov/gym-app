@@ -20,7 +20,7 @@ import { SupersetMenu } from "@/components/superset-menu";
 import { DragHandle, ReorderCards } from "@/components/reorder-cards";
 import { FinishBar, LiveHero } from "@/components/live-cards";
 import { SubmitButton } from "@/components/submit-button";
-import { isOngoing } from "@/lib/live";
+import { currentCard, isOngoing } from "@/lib/live";
 import { formatDate, formatWeight } from "@/lib/format";
 import { createAnonClient, getProfile, getViewer, getWeightUnit } from "@/lib/supabase/server";
 import { equipmentLabel, groupSupersets, handWeights, sameEquipment, setBadges, setRounds, weightMoved } from "@/lib/sets";
@@ -382,21 +382,22 @@ export async function WorkoutView({
 
   // Cards in order, with supersets kept together. During a live workout one of them (the
   // exercise you're on, or the whole superset you're alternating) is "current": open and
-  // highlighted. It's the last one you've logged anything in, or added yourself during the
-  // workout. Exercises the workout started with from its template don't count until you log
-  // in them, so a template workout starts on its first exercise. Done ones above it fold and
-  // step back; the template's upcoming ones below it stay folded but look normal.
+  // highlighted: see currentCard. Done ones above it fold and step back; upcoming ones below
+  // it stay folded but look normal.
   const runs = groupSupersets([...blocks.keys()], supersetOf);
-  const started = Date.parse(workout.created_at);
-  const fromTemplate = new Set(
-    (added ?? []).filter((a) => Date.parse(a.created_at) - started < 15_000).map((a) => a.exercise_id),
-  );
   const logged = (exId: string) => {
     const b = blocks.get(exId)!;
     return b.sets.length > 0 || b.cardio.length > 0;
   };
-  const active = runs.map((r) => r.ids.some((exId) => logged(exId) || !fromTemplate.has(exId)));
-  const currentIndex = Math.max(0, active.lastIndexOf(true));
+  const addedAt = new Map((added ?? []).map((a) => [a.exercise_id, Date.parse(a.created_at)]));
+  const currentIndex = currentCard(
+    runs.map((r) => ({
+      addedAt: Math.max(...r.ids.map((exId) => addedAt.get(exId) ?? 0)),
+      loggedAt: events
+        .filter((e) => (e.set || e.cardio) && r.ids.includes(e.exerciseId))
+        .map((e) => Date.parse(e.at)),
+    })),
+  );
   const current = new Set(live ? (runs[currentIndex]?.ids ?? []) : []);
   /** "current", "done" (logged in, not current) or "upcoming" (nothing logged yet). */
   const stateOf = (exId: string) =>
