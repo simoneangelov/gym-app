@@ -2,12 +2,12 @@
 // any week in the viewer's time zone and show which exercises make up a muscle's number.
 //
 // Counting follows the volume research (Pelland et al. 2024, "fractional" sets): an exercise's
-// first muscle gets a full set and its second muscle half a set, since the second is usually
+// first muscle gets a full set and every other muscle half a set, since those are usually
 // helping (Bench Press: Chest 1, Triceps 0.5). Warm-ups don't count. Muscles are the ones
 // picked for the exercise, else guessed from its name, same as the muscle filters.
 //
 // Parts roll up into their muscle: Lateral Raise tagged Side delts counts toward Shoulders and
-// toward Side delts, with the same share (a part of the second muscle counts half too).
+// toward Side delts, with the same share (a part of a helping muscle counts half too).
 
 import { cleanMuscles, guessMuscles, isPart, muscleGroups, rootOf, sortMuscles, type Muscle } from "./muscles";
 
@@ -33,7 +33,7 @@ export function exerciseMuscles(e: MuscleSetRow["exercises"]): Muscle[] {
 
 /**
  * How much one set of an exercise counts for a muscle or part: 1 for its main muscle (and the
- * parts of it that are picked), 0.5 for its second muscle (and its parts), else 0.
+ * parts of it that are picked), 0.5 for its other muscles (and their parts), else 0.
  */
 export function muscleShare(muscles: Muscle[], m: Muscle) {
   const groups = muscleGroups(muscles);

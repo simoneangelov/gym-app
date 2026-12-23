@@ -124,8 +124,8 @@ export function MuscleSetsCard({
       )}
 
       <p className="mt-4 text-[11px] leading-snug text-zinc-500">
-        Warm-ups don&apos;t count. An exercise&apos;s second muscle counts as half a set. Muscles come from each
-        exercise&apos;s tags, or a guess from its name. Parts (like side delts) count toward their muscle too.
+        Warm-ups don&apos;t count. An exercise&apos;s main muscle counts as a full set, its others as half. Muscles
+        come from each exercise&apos;s tags, or a guess from its name. Parts (like side delts) count toward their muscle too.
       </p>
 
       <MuscleSheet
@@ -406,7 +406,7 @@ function MuscleSheet({
                     </Link>
                     <div className="truncate text-xs text-zinc-500">
                       {r.dates.map(weekday).join(" · ")}
-                      {r.share < 1 && " · second muscle, counts half"}
+                      {r.share < 1 && " · helping muscle, counts half"}
                     </div>
                   </div>
                   <div className="shrink-0 text-right leading-tight">

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cleanMuscles, guessMuscles, muscleGroups, muscleLabel, musclesLabel, muscleSearchText, normalizeMuscleName, sortMuscles } from "./muscles";
+import { MUSCLES, builtInParts, cleanMuscles, guessMuscles, muscleGroups, muscleLabel, musclesLabel, muscleSearchText, normalizeMuscleName, sortMuscles } from "./muscles";
 import { equipmentKey, equipmentLabel, exerciseMatches, normalizeEquipmentName } from "./sets";
 
 describe("cleanMuscles", () => {
-  it("keeps valid tags, no repeats, at most 2 muscles", () => {
-    expect(cleanMuscles(["chest", "", "chest", "triceps", "back"])).toEqual(["chest", "triceps"]);
+  it("keeps valid tags, no repeats, any number of muscles", () => {
+    expect(cleanMuscles(["chest", "", "chest", "triceps", "back"])).toEqual(["chest", "triceps", "back"]);
+    const all = MUSCLES.flatMap((m) => (builtInParts(m).length ? builtInParts(m) : [m]));
+    expect(cleanMuscles(all)).toEqual(all);
     expect(cleanMuscles(["a/b/c", 4, " x"])).toEqual([]);
     expect(cleanMuscles(null)).toEqual([]);
   });
@@ -14,7 +16,7 @@ describe("cleanMuscles", () => {
       "shoulders/rear_delts",
       "triceps",
     ]);
-    expect(cleanMuscles(["back/lats", "biceps", "Brachialis"])).toEqual(["back/lats", "biceps"]);
+    expect(cleanMuscles(["back/lats", "biceps", "Brachialis"])).toEqual(["back/lats", "biceps", "Brachialis"]);
     expect(muscleGroups(["back/lats", "back/upper_back", "Brachialis"])).toEqual([
       { root: "back", parts: ["back/lats", "back/upper_back"] },
       { root: "Brachialis", parts: [] },

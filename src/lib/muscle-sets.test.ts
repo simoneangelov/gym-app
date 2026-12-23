@@ -62,14 +62,14 @@ const entry = (date: string, name: string, muscles: string[], sets: number): Mus
 });
 
 describe("sumMuscleSets", () => {
-  it("counts the first muscle fully and the second as half, in the range only", () => {
+  it("counts the first muscle fully and the others as half, in the range only", () => {
     const entries = [
       entry("2026-12-05", "Bench", ["chest", "triceps"], 3),
       entry("2026-12-07", "Bench", ["chest", "triceps"], 4),
-      entry("2026-12-13", "Row", ["back"], 2),
+      entry("2026-12-13", "Row", ["back", "biceps", "forearms"], 2),
       entry("2026-12-14", "Row", ["back"], 9),
     ];
-    expect(sumMuscleSets(entries, "2026-12-07", "2026-12-13")).toEqual({ chest: 4, triceps: 2, back: 2 });
+    expect(sumMuscleSets(entries, "2026-12-07", "2026-12-13")).toEqual({ chest: 4, triceps: 2, back: 2, biceps: 1, forearms: 1 });
   });
   it("parts count toward their muscle and themselves, with the muscle's share", () => {
     const entries = [
