@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { oneRepMax, percentTable, plateLoad, repsAt, roundToPlates } from "./calculator";
+import { defaultBar, oneRepMax, percentTable, plateLoad, repsAt, roundToPlates } from "./calculator";
+
+describe("defaultBar", () => {
+  it("starts leg press variants on no bar", () => {
+    for (const name of ["Leg press", "Single-leg press", "Leg Press Machine", "leg-press"]) {
+      expect(defaultBar(name, "lb")).toBe(0);
+      expect(defaultBar(name, "kg")).toBe(0);
+    }
+    expect(plateLoad(240, defaultBar("Leg press", "lb"), "lb").perSide).toEqual([45, 45, 25, 5]);
+  });
+
+  it("keeps the standard bar for everything else", () => {
+    expect(defaultBar("Bench press", "lb")).toBe(45);
+    expect(defaultBar("Leg curl", "kg")).toBe(20);
+  });
+});
 
 describe("plateLoad", () => {
   it("loads 225 lb as two 45s a side", () => {

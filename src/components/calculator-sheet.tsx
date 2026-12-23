@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PICKER_SHEET, PICKER_SHEET_BODY } from "@/components/sheet";
-import { BARS, oneRepMax, percentTable, plateLoad, PLATES } from "@/lib/calculator";
+import { BARS, defaultBar, oneRepMax, percentTable, plateLoad, PLATES } from "@/lib/calculator";
 import { formatWeight } from "@/lib/format";
 import type { WeightUnit } from "@/lib/units";
 import { XIcon } from "./icons";
@@ -34,7 +34,7 @@ export function CalculatorSheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<Tab>("plates");
   const [target, setTarget] = useState("");
-  const [bar, setBar] = useState(BARS[unit][0]);
+  const [bar, setBar] = useState(defaultBar(exerciseName, unit));
   const [weight, setWeight] = useState("");
   const [reps, setReps] = useState("");
 
@@ -44,14 +44,14 @@ export function CalculatorSheet({
     if (open && !d.open) {
       // Start fresh each time, from this workout's best set if there is one.
       setTab("plates");
-      setBar(BARS[unit][0]);
+      setBar(defaultBar(exerciseName, unit));
       setTarget(bestSet ? formatWeight(bestSet.weight) : "");
       setWeight(bestSet ? formatWeight(bestSet.weight) : "");
       setReps(bestSet ? String(bestSet.reps) : "");
       d.showModal();
     }
     if (!open && d.open) d.close();
-  }, [open, unit, bestSet]);
+  }, [open, unit, bestSet, exerciseName]);
 
   const tabClass = (on: boolean) =>
     `flex-1 rounded-lg py-2 text-center text-sm font-semibold transition ${

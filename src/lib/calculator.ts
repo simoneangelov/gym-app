@@ -9,11 +9,15 @@ export const PLATES: Record<WeightUnit, number[]> = {
   kg: [25, 20, 15, 10, 5, 2.5, 1.25],
 };
 
-/** Bars to pick from (0 = no bar, e.g. a plate-loaded machine). The first is the default. */
+/** Bars to pick from (0 = no bar, e.g. a plate-loaded machine). See defaultBar for the default. */
 export const BARS: Record<WeightUnit, number[]> = {
   lb: [45, 35, 25, 15, 0],
   kg: [20, 15, 10, 0],
 };
+
+/** The bar the calculator starts on: none for a leg press, otherwise the unit's standard bar. */
+export const defaultBar = (exerciseName: string, unit: WeightUnit) =>
+  /\bleg[\s-]*press/i.test(exerciseName) ? 0 : BARS[unit][0];
 
 export type PlateLoad = {
   /** Plates on one side, heaviest first. */
