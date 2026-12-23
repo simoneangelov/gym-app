@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { formatWeight } from "@/lib/format";
 
 /**
@@ -94,17 +95,29 @@ export function WeightTimesReps({
   /** The small WEIGHT / REPS labels above the boxes; the units inside always show. */
   labels?: boolean;
   /**
-   * Dumbbells: a box per dumbbell (`weight` and `weight2`), so a pair is typed as both and a
-   * single dumbbell as one box left empty.
+   * Dumbbells: a box per dumbbell (`weight` and `weight2`). The second copies the first as
+   * it's typed; change it for an uneven pair, or clear it for a single dumbbell.
    */
   dumbbells?: boolean;
   weight2?: number;
   hintWeight2?: number;
 }) {
+  // While the two dumbbells match, the second box follows the first. Typing something else in
+  // the second (or clearing it) stops that; so does editing a set logged as uneven or single.
+  const paired = useRef(weight === weight2);
+  const mirrorFirst = (e: React.FormEvent<HTMLDivElement>) => {
+    const box = e.target as HTMLInputElement;
+    const first = box.form?.elements.namedItem("weight");
+    const second = box.form?.elements.namedItem("weight2");
+    if (!(first instanceof HTMLInputElement) || !(second instanceof HTMLInputElement)) return;
+    if (box === second) paired.current = second.value === first.value;
+    else if (box === first && paired.current) second.value = first.value;
+  };
+
   if (dumbbells) {
     const label = "text-xs font-medium uppercase tracking-wider text-zinc-500";
     return (
-      <div className="space-y-1">
+      <div className="space-y-1" onInput={mirrorFirst}>
         <div className="grid grid-cols-[1fr_auto_1fr_auto_0.85fr] items-center gap-x-1.5 gap-y-1">
           {labels && (
             <>
@@ -154,7 +167,7 @@ export function WeightTimesReps({
           />
         </div>
         <input type="hidden" name="dumbbells" value="1" />
-        {labels && <p className="text-xs text-zinc-500">One dumbbell? Leave the second box empty.</p>}
+        {labels && <p className="text-xs text-zinc-500">One dumbbell? Clear the second box.</p>}
       </div>
     );
   }
