@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addCustomMuscle, listCustomMuscles } from "@/app/actions";
 import {
-  MAX_MUSCLES,
   MAX_MUSCLE_NAME,
   MUSCLES,
   builtInParts,
@@ -65,8 +64,8 @@ const addChipClass = (small = false) =>
 
 /**
  * Optional muscle picker, submitted as `muscles` (one input per tag) plus `muscles_set`, so
- * the server knows the form had them. Up to 2 main muscles; picking a third drops the first.
- * A picked muscle opens a row of its parts (Shoulders → Front, Side, Rear delts), all
+ * the server knows the form had them. Pick as many as you want; the first is the
+ * main one, and "Make main" moves another to the front. A picked muscle opens a row of its parts (Shoulders → Front, Side, Rear delts), all
  * optional, with "+" to add your own part. "+ Your own" at the end adds a whole muscle.
  */
 export function MuscleChips({ defaultValue }: { defaultValue?: unknown }) {
@@ -77,13 +76,16 @@ export function MuscleChips({ defaultValue }: { defaultValue?: unknown }) {
 
   type Group = { root: string; parts: string[] };
   const flat = (gs: Group[]) => gs.flatMap((g) => (g.parts.length ? g.parts : [g.root]));
-  // A muscle that isn't picked yet joins as the last one; a third drops the first (and its parts).
+  // A muscle that isn't picked yet joins as the last one; the first one is the main one.
   const withRoot = (gs: Group[], root: string): Group[] =>
-    gs.some((g) => g.root === root) ? gs : [...gs.slice(-(MAX_MUSCLES - 1)), { root, parts: [] }];
+    gs.some((g) => g.root === root) ? gs : [...gs, { root, parts: [] }];
   const update = (fn: (gs: Group[]) => Group[]) => setValue((v) => cleanMuscles(flat(fn(muscleGroups(v)))));
 
   const toggleRoot = (root: string) =>
     update((gs) => (gs.some((g) => g.root === root) ? gs.filter((g) => g.root !== root) : withRoot(gs, root)));
+
+  const makeMain = (root: string) =>
+    update((gs) => [...gs.filter((g) => g.root === root), ...gs.filter((g) => g.root !== root)]);
 
   // Parts are optional: with none picked, the muscle counts as a whole.
   const togglePart = (part: string, forceOn = false) =>
@@ -104,7 +106,7 @@ export function MuscleChips({ defaultValue }: { defaultValue?: unknown }) {
   return (
     <div className="space-y-2">
       <span className="text-sm text-zinc-400">
-        Muscles worked <span className="text-zinc-600">· optional, up to {MAX_MUSCLES}</span>
+        Muscles worked <span className="text-zinc-600">· optional, pick any number</span>
       </span>
       <input type="hidden" name="muscles_set" value="1" />
       {cleanMuscles(value).map((m) => (
@@ -123,11 +125,23 @@ export function MuscleChips({ defaultValue }: { defaultValue?: unknown }) {
       </div>
       {groups.map((g, i) => (
         <div key={g.root} className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-2.5">
-          <p className="mb-1.5 text-xs text-zinc-500">
-            <span className="font-semibold text-zinc-300">{muscleLabel(g.root)}</span>
-            {groups.length > 1 && <span> · {i === 0 ? "main muscle" : "second, counts half"}</span>}
-            <span> · which part? optional</span>
-          </p>
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-zinc-500">
+            <p className="min-w-0">
+              <span className="font-semibold text-zinc-300">{muscleLabel(g.root)}</span>
+              {groups.length > 1 && <span> · {i === 0 ? "main muscle" : "counts half"}</span>}
+              {i === 0 && <span> · parts optional</span>}
+            </p>
+            {i > 0 && (
+              <button
+                type="button"
+                onClick={() => makeMain(g.root)}
+                aria-label={`Make ${muscleLabel(g.root)} the main muscle`}
+                className="-my-1.5 -mr-1 shrink-0 px-1 py-1.5 font-semibold text-zinc-300 transition hover:text-accent active:scale-95"
+              >
+                Make main
+              </button>
+            )}
+          </div>
           <div role="group" aria-label={`Parts of ${muscleLabel(g.root)}`} className="flex flex-wrap gap-1.5">
             {partChoices(g.root, mine, value).map((p) => {
               const on = g.parts.includes(p);

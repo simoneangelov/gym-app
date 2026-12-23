@@ -7,7 +7,7 @@
 // "biceps/Brachialis", "Neck/Front neck"), so a tag can be shown without looking anything up.
 // Your own are kept in the custom_muscles table (parent '' for a main muscle).
 //
-// An exercise works up to 2 main muscles; the first counts as a full set, the second half.
+// An exercise can work any number of muscles; the first counts as a full set, the others half.
 // Picking parts is optional: "shoulders/side_delts" counts toward Shoulders and Side delts,
 // while plain "shoulders" counts toward Shoulders only.
 
@@ -113,10 +113,8 @@ const MUSCLE_ALIASES: Record<BuiltInMuscle, string> = {
   full_body: "",
 };
 
-/** Main muscles per exercise. */
-export const MAX_MUSCLES = 2;
-/** Tags per exercise, parts included (keep in sync with exercises_muscles_check). */
-export const MAX_MUSCLE_TAGS = 8;
+/** Pick as many as you want; this only keeps junk out (keep in sync with exercises_muscles_check). */
+export const MAX_MUSCLE_TAGS = 200;
 /** Longest name for your own muscle or part. */
 export const MAX_MUSCLE_NAME = 30;
 
@@ -186,8 +184,7 @@ export function muscleGroups(values: unknown): { root: string; parts: string[] }
 }
 
 /**
- * Tidy tags: valid ones, no repeats, at most 2 main muscles (the first ones given), grouped
- * by main muscle in the order given. A muscle with parts picked is stored as just its parts.
+ * Tidy tags: valid ones, no repeats, grouped by main muscle in the order given. A muscle with parts picked is stored as just its parts.
  */
 export function cleanMuscles(values: unknown): Muscle[] {
   if (!Array.isArray(values)) return [];
@@ -196,10 +193,7 @@ export function cleanMuscles(values: unknown): Muscle[] {
     if (!validTag(v)) continue;
     const root = rootOf(v);
     let g = groups.find((x) => x.root === root);
-    if (!g) {
-      if (groups.length >= MAX_MUSCLES) continue;
-      groups.push((g = { root, tags: [] }));
-    }
+    if (!g) groups.push((g = { root, tags: [] }));
     if (!g.tags.includes(v)) g.tags.push(v);
   }
   return groups

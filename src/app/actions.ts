@@ -315,7 +315,7 @@ async function exerciseUnit(supabase: Supabase, exerciseId: string | null | unde
 /**
  * An exercise's equipment and muscles from a form: `equipment` (a built-in type), optional
  * `custom_equipment` (your own equipment's name, which goes with equipment "other") and
- * `muscles` (up to 2; only read when `muscles_set` is there, so forms without the muscle
+ * `muscles` (any number; only read when `muscles_set` is there, so forms without the muscle
  * chips leave them alone).
  */
 function exerciseFieldsFrom(
