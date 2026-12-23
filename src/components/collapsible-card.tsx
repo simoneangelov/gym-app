@@ -24,8 +24,8 @@ export function CollapsibleCard({
   /** Under the header row only while folded, e.g. which exercises a superset holds. */
   collapsedSubtitle?: React.ReactNode;
   /**
-   * Live workouts: whether this is the exercise you're on now (the bottom one). Earlier
-   * exercises start folded, and the current one folds itself when a newer exercise is added.
+   * Live workouts: whether this is the exercise you're on now (see currentCard). The
+   * others start folded, and the current one folds itself once you move on to another.
    */
   current?: boolean;
   actions?: React.ReactNode;
