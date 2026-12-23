@@ -20,12 +20,17 @@ export function CalculatorSheet({
   open,
   onClose,
   exerciseName,
+  equipment,
+  customEquipment,
   unit,
   bestSet,
 }: {
   open: boolean;
   onClose: () => void;
   exerciseName: string;
+  /** What it's done with in this workout, to pick the bar to start on. */
+  equipment: string | null;
+  customEquipment: string | null;
   /** The unit this exercise's weights are in. */
   unit: WeightUnit;
   /** This workout's best working set so far (in `unit`), to start from. */
@@ -34,7 +39,8 @@ export function CalculatorSheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<Tab>("plates");
   const [target, setTarget] = useState("");
-  const [bar, setBar] = useState(defaultBar(exerciseName, unit));
+  const startBar = defaultBar({ name: exerciseName, equipment, customEquipment }, unit);
+  const [bar, setBar] = useState(startBar);
   const [weight, setWeight] = useState("");
   const [reps, setReps] = useState("");
 
@@ -44,14 +50,14 @@ export function CalculatorSheet({
     if (open && !d.open) {
       // Start fresh each time, from this workout's best set if there is one.
       setTab("plates");
-      setBar(defaultBar(exerciseName, unit));
+      setBar(startBar);
       setTarget(bestSet ? formatWeight(bestSet.weight) : "");
       setWeight(bestSet ? formatWeight(bestSet.weight) : "");
       setReps(bestSet ? String(bestSet.reps) : "");
       d.showModal();
     }
     if (!open && d.open) d.close();
-  }, [open, unit, bestSet, exerciseName]);
+  }, [open, bestSet, startBar]);
 
   const tabClass = (on: boolean) =>
     `flex-1 rounded-lg py-2 text-center text-sm font-semibold transition ${
@@ -225,7 +231,7 @@ function Plates({
             </div>
 
             {load.perSide.length === 0 ? (
-              <p className="text-center text-sm font-semibold">Just the bar</p>
+              <p className="text-center text-sm font-semibold">{bar > 0 ? "Just the bar" : "Too light for plates"}</p>
             ) : (
               <div className="space-y-1 text-center">
                 <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Each side</p>

@@ -2,17 +2,41 @@ import { describe, expect, it } from "vitest";
 import { defaultBar, oneRepMax, percentTable, plateLoad, repsAt, roundToPlates } from "./calculator";
 
 describe("defaultBar", () => {
-  it("starts leg press variants on no bar", () => {
+  const bar = (name: string, equipment: string | null = null, customEquipment: string | null = null) =>
+    [defaultBar({ name, equipment, customEquipment }, "lb"), defaultBar({ name, equipment, customEquipment }, "kg")];
+
+  it("starts leg press variants on no bar, whatever the equipment", () => {
     for (const name of ["Leg press", "Single-leg press", "Leg Press Machine", "leg-press"]) {
-      expect(defaultBar(name, "lb")).toBe(0);
-      expect(defaultBar(name, "kg")).toBe(0);
+      expect(bar(name)).toEqual([0, 0]);
+      expect(bar(name, "barbell")).toEqual([0, 0]);
     }
-    expect(plateLoad(240, defaultBar("Leg press", "lb"), "lb").perSide).toEqual([45, 45, 25, 5]);
+    expect(plateLoad(240, defaultBar({ name: "Leg press" }, "lb"), "lb").perSide).toEqual([45, 45, 25, 5]);
   });
 
-  it("keeps the standard bar for everything else", () => {
-    expect(defaultBar("Bench press", "lb")).toBe(45);
-    expect(defaultBar("Leg curl", "kg")).toBe(20);
+  it("starts equipment without a bar on no bar", () => {
+    for (const e of ["machine", "cable", "dumbbell", "kettlebell", "bodyweight"]) {
+      expect(bar("Row", e)).toEqual([0, 0]);
+    }
+    expect(bar("EZ bar curl", "cable")).toEqual([0, 0]);
+    expect(bar("March", "other", "Sled")).toEqual([0, 0]);
+    expect(bar("Squat", "other", "Smith machine")).toEqual([0, 0]);
+  });
+
+  it("goes by the name when there is no equipment", () => {
+    expect(bar("Hack squat")).toEqual([0, 0]);
+    expect(bar("Cable fly")).toEqual([0, 0]);
+    expect(bar("Hack squat", "barbell")).toEqual([45, 20]);
+  });
+
+  it("uses the lighter curl bar for an EZ bar", () => {
+    expect(bar("EZ-bar curl", "barbell")).toEqual([25, 10]);
+    expect(bar("Curl", "other", "EZ bar")).toEqual([25, 10]);
+  });
+
+  it("keeps the standard bar for barbells and anything unknown", () => {
+    expect(bar("Bench press", "barbell")).toEqual([45, 20]);
+    expect(bar("Bench press")).toEqual([45, 20]);
+    expect(bar("Deadlift", "other", "Trap bar")).toEqual([45, 20]);
   });
 });
 

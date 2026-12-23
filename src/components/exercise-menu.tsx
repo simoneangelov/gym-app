@@ -227,6 +227,8 @@ export function ExerciseMenu({
         open={calcOpen}
         onClose={() => setCalcOpen(false)}
         exerciseName={exerciseName}
+        equipment={equipment}
+        customEquipment={customEquipment}
         unit={unit}
         bestSet={bestSet}
       />
