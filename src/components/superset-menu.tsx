@@ -245,6 +245,8 @@ export function SupersetMenu({
           open={calc === i}
           onClose={() => setCalc(null)}
           exerciseName={m.name}
+          equipment={m.equipment}
+          customEquipment={m.customEquipment}
           unit={m.unit ?? "lb"}
           bestSet={m.bestSet}
         />

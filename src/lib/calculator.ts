@@ -15,9 +15,33 @@ export const BARS: Record<WeightUnit, number[]> = {
   kg: [20, 15, 10, 0],
 };
 
-/** The bar the calculator starts on: none for a leg press, otherwise the unit's standard bar. */
-export const defaultBar = (exerciseName: string, unit: WeightUnit) =>
-  /\bleg[\s-]*press/i.test(exerciseName) ? 0 : BARS[unit][0];
+/** Equipment that doesn't go on a bar. */
+const NO_BAR_EQUIPMENT = new Set(["machine", "cable", "dumbbell", "kettlebell", "bodyweight"]);
+/** Never on a bar, whatever equipment is picked. */
+const NEVER_BAR = /\bleg[\s-]*press|\bsmith\b/i;
+/** Names that mean no bar when the equipment doesn't say. */
+const NO_BAR_NAME = /\b(hack squats?|pendulum squats?|belt squats?|machine|cables?|dumbbells?|db|kettlebells?|kb)\b/i;
+const EZ_BAR = /\be-?z(?:[\s-]*(?:curl|bar))?\b/i;
+
+/**
+ * The bar the calculator starts on, from the equipment used in this workout and then the name:
+ * none for machines, cables, dumbbells and the like, the lighter curl bar for an EZ bar, and
+ * otherwise the unit's standard bar.
+ */
+export function defaultBar(
+  exercise: { name: string; equipment?: string | null; customEquipment?: string | null },
+  unit: WeightUnit,
+) {
+  const { name, equipment, customEquipment } = exercise;
+  const text = `${name} ${customEquipment ?? ""}`;
+  if (NEVER_BAR.test(text) || NO_BAR_EQUIPMENT.has(equipment ?? "")) return 0;
+  if (EZ_BAR.test(text)) return unit === "kg" ? 10 : 25;
+  if (equipment === "barbell") return BARS[unit][0];
+  if (NO_BAR_NAME.test(text)) return 0;
+  // Your own equipment (a sled, TRX…) has no bar unless its name says so ("Trap bar").
+  if (customEquipment && !/bar(bell)?\b/i.test(customEquipment)) return 0;
+  return BARS[unit][0];
+}
 
 export type PlateLoad = {
   /** Plates on one side, heaviest first. */
