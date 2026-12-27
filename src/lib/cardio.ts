@@ -43,6 +43,29 @@ export function formatDuration(seconds: number) {
 export const formatDistance = (meters: number, unit: DistanceUnit) =>
   String(Math.round(fromMeters(meters, unit) * 100) / 100);
 
+/**
+ * Pace as time per mile/km: "15:30" → 930 s, "15" → 900 s. "1530" is also 15:30, since phone
+ * number keypads often have no colon. Returns null for anything else.
+ */
+export function parsePace(input: string): number | null {
+  const t = input.trim();
+  return parseDuration(/^\d{3,4}$/.test(t) ? `${t.slice(0, -2)}:${t.slice(-2)}` : t);
+}
+
+/**
+ * Works out the time or distance left blank from the other one and the pace (seconds per
+ * mile/km). What's already known is kept as is.
+ */
+export function fillFromPace(
+  known: { seconds: number | null; meters: number | null; pace: number | null },
+  unit: DistanceUnit,
+): { seconds: number | null; meters: number | null } {
+  const { seconds, meters, pace } = known;
+  if (pace && seconds && !meters) return { seconds, meters: toMeters(seconds / pace, unit) };
+  if (pace && meters && !seconds) return { seconds: Math.max(1, Math.round(fromMeters(meters, unit) * pace)), meters };
+  return { seconds, meters };
+}
+
 /** Pace (time per mile/km) and speed (per hour), when both duration and distance are known. */
 export function paceAndSpeed(durationSeconds: number | null, distanceMeters: number | null, unit: DistanceUnit) {
   if (!durationSeconds || !distanceMeters) return null;

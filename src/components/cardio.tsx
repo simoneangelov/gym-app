@@ -2,7 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { addCardioEntry, deleteCardioEntry, updateCardioEntry } from "@/app/actions";
-import { cardioSummary, formatDistance, formatDuration, paceAndSpeed, parseDuration, toMeters, type DistanceUnit } from "@/lib/cardio";
+import {
+  cardioSummary,
+  fillFromPace,
+  formatDistance,
+  formatDuration,
+  fromMeters,
+  paceAndSpeed,
+  parseDuration,
+  parsePace,
+  toMeters,
+  type DistanceUnit,
+} from "@/lib/cardio";
 import { TrashIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 
@@ -15,9 +26,52 @@ export type CardioEntry = {
   notes: string | null;
 };
 
+type Field = "time" | "distance" | "pace";
+
+/** A labeled box with an optional unit inside. A worked-out value shows in the accent color. */
+function CardioField({
+  label,
+  labelUnit,
+  suffix,
+  calculated,
+  placeholder,
+  ...input
+}: {
+  label: string;
+  /** Unit after the label. */
+  labelUnit?: string;
+  /** Unit inside the box, after the number. */
+  suffix?: string;
+  /** Worked out from the other two boxes; shown while this one is empty. */
+  calculated?: string;
+} & React.ComponentProps<"input">) {
+  return (
+    <label className="min-w-0 space-y-1">
+      <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+        {label}
+        {labelUnit && <span className="normal-case"> {labelUnit}</span>}
+      </span>
+      <span className="relative block">
+        <input
+          {...input}
+          placeholder={calculated ?? placeholder}
+          autoComplete="off"
+          className={`field h-12 pl-2.5! tabular-nums ${suffix ? "pr-8!" : "pr-1!"} ${
+            calculated ? "placeholder:font-semibold placeholder:text-accent" : ""
+          }`}
+        />
+        {suffix && (
+          <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-zinc-500">{suffix}</span>
+        )}
+      </span>
+    </label>
+  );
+}
+
 /**
  * Log or edit one cardio entry. Every field is optional except that you need a time or a
- * distance; with both, pace and speed are worked out live. Effort is the 1–10 scale
+ * distance. Fill in any two of time, distance and pace and the third is worked out live; if
+ * you type in all three, the one you typed longest ago becomes the worked-out one. Effort is the 1–10 scale
  * (how hard it felt), and notes are for anything else (heart rate, breaks, weather…).
  */
 function CardioForm({
@@ -39,16 +93,45 @@ function CardioForm({
   /** Shows a Cancel button (when editing a logged entry). */
   onCancel?: () => void;
 }) {
-  const [duration, setDuration] = useState(entry?.duration_seconds ? formatDuration(entry.duration_seconds) : "");
-  const [distance, setDistance] = useState(entry?.distance_m ? formatDistance(entry.distance_m, unit) : "");
+  const loggedDistance = entry?.distance_m ? formatDistance(entry.distance_m, unit) : "";
+  const [text, setText] = useState<Record<Field, string>>({
+    time: entry?.duration_seconds ? formatDuration(entry.duration_seconds) : "",
+    distance: loggedDistance,
+    pace: "",
+  });
+  /** The boxes, typed in longest ago first. */
+  const [order, setOrder] = useState<Field[]>(["pace", "distance", "time"]);
   const [effort, setEffort] = useState<number | null>(entry?.effort ?? null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const seconds = parseDuration(duration);
-  const meters = Number(distance) > 0 ? toMeters(Number(distance), unit) : null;
+  // With all three typed, the oldest gives way (its text comes back if another is cleared).
+  const shown = order.every((f) => text[f]) ? { ...text, [order[0]]: "" } : text;
+  // A logged distance shows rounded; left alone, its exact value is kept so the pace doesn't drift.
+  const exactDistance = entry?.distance_m && shown.distance === loggedDistance ? entry.distance_m : null;
+  const { seconds, meters } = fillFromPace(
+    {
+      seconds: parseDuration(shown.time),
+      meters: exactDistance ?? (Number(shown.distance) > 0 ? toMeters(Number(shown.distance), unit) : null),
+      pace: parsePace(shown.pace),
+    },
+    unit,
+  );
   const ps = paceAndSpeed(seconds, meters, unit);
-  const field = "field h-12";
+  const calculated: Record<Field, string | undefined> = {
+    time: ps && seconds ? formatDuration(seconds) : undefined,
+    distance: ps && meters ? formatDistance(meters, unit) : undefined,
+    pace: ps ? formatDuration(ps.pace) : undefined,
+  };
+  const fieldProps = (f: Field) => ({
+    value: shown[f],
+    calculated: shown[f] ? undefined : calculated[f],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const value = e.target.value;
+      setText((t) => ({ ...t, [f]: value }));
+      setOrder((o) => [...o.filter((x) => x !== f), f]);
+    },
+  });
 
   return (
     <form
@@ -56,6 +139,7 @@ function CardioForm({
         start(async () => {
           fd.set("workout_id", workoutId);
           fd.set("exercise_id", exerciseId);
+          if (exactDistance) fd.set("distance", String(fromMeters(exactDistance, unit)));
           if (effort) fd.set("effort", String(effort));
           const result = entry ? await updateCardioEntry(undefined, fd) : await addCardioEntry(undefined, fd);
           if (result?.error) setError(result.error);
@@ -70,45 +154,55 @@ function CardioForm({
       className="space-y-3"
     >
       {entry && <input type="hidden" name="id" value={entry.id} />}
-      <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1">
-          <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Time</span>
-          <input
-            name="duration"
-            value={duration}
-            onChange={(e) => setDuration(e.target.value)}
-            placeholder="28:40"
-            inputMode="numeric"
-            autoComplete="off"
-            // Only when editing: a new entry's form shows as soon as the workout opens.
-            autoFocus={!!entry}
-            className={field}
-          />
-        </label>
-        <label className="space-y-1">
-          <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Distance ({unit})</span>
-          <input
-            name="distance"
-            value={distance}
-            onChange={(e) => setDistance(e.target.value)}
-            placeholder="3.1"
-            type="number"
-            step="any"
-            min={0}
-            inputMode="decimal"
-            className={field}
-          />
-        </label>
+      <div className="grid grid-cols-3 gap-2">
+        <CardioField
+          label="Time"
+          name="duration"
+          {...fieldProps("time")}
+          placeholder="28:40"
+          inputMode="numeric"
+          // Only when editing: a new entry's form shows as soon as the workout opens.
+          autoFocus={!!entry}
+        />
+        <CardioField
+          label="Distance"
+          suffix={unit}
+          name="distance"
+          {...fieldProps("distance")}
+          placeholder="3.1"
+          type="number"
+          step="any"
+          min={0}
+          inputMode="decimal"
+        />
+        <CardioField
+          label="Pace"
+          // By the label, not in the box: "15:30 /mi" doesn't fit on a small phone.
+          labelUnit={`/${unit}`}
+          name="pace"
+          {...fieldProps("pace")}
+          // "1530" (no colon on the keypad) tidies up to "15:30".
+          onBlur={() => {
+            const s = parsePace(shown.pace);
+            if (s) setText((t) => ({ ...t, pace: formatDuration(s) }));
+          }}
+          placeholder="9:15"
+          inputMode="numeric"
+        />
       </div>
 
-      {ps && (
-        <p className="text-sm text-zinc-400 tabular-nums">
-          Pace <span className="font-semibold text-zinc-100">{formatDuration(ps.pace)} /{unit}</span> · Speed{" "}
-          <span className="font-semibold text-zinc-100">
-            {ps.speed.toFixed(1)} {unit === "mi" ? "mph" : "km/h"}
-          </span>
-        </p>
-      )}
+      <p className="text-sm text-zinc-400 tabular-nums">
+        {ps ? (
+          <>
+            Speed{" "}
+            <span className="font-semibold text-zinc-100">
+              {ps.speed.toFixed(1)} {unit === "mi" ? "mph" : "km/h"}
+            </span>
+          </>
+        ) : (
+          "Fill in any two and the third is worked out."
+        )}
+      </p>
 
       <div className="space-y-1">
         <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Effort (1 easy · 10 all-out)</span>

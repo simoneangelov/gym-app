@@ -37,7 +37,7 @@ import {
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
-import { distanceUnitFor, parseDuration, toMeters, type DistanceUnit } from "@/lib/cardio";
+import { distanceUnitFor, fillFromPace, parseDuration, parsePace, toMeters, type DistanceUnit } from "@/lib/cardio";
 import { cleanDays } from "@/lib/schedule";
 import { addDays, daysBetween, planShift } from "@/lib/shift";
 import { canMoveTo, isWorkout, mergeNotes, sameWeek, whyNot, type MoveItem } from "@/lib/move-day";
@@ -1794,7 +1794,10 @@ export async function deleteComment(formData: FormData) {
 
 // ---------- Cardio ----------
 
-/** The optional cardio fields from a form; at least duration or distance is required. */
+/**
+ * The optional cardio fields from a form; at least duration or distance is required. With a
+ * pace and one of them, the other is worked out (pace itself isn't stored).
+ */
 async function cardioFields(formData: FormData) {
   const unit = distanceUnitFor(await getWeightUnit());
   const durationText = str(formData, "duration");
@@ -1803,7 +1806,12 @@ async function cardioFields(formData: FormData) {
   const distanceText = str(formData, "distance");
   const distance = distanceText ? Number(distanceText) : null;
   if (distanceText && (!Number.isFinite(distance) || distance! <= 0)) return { error: "Distance must be a positive number." };
-  if (!duration && !distance) return { error: "Add a time or a distance." };
+  const paceText = str(formData, "pace");
+  const pace = paceText ? parsePace(paceText) : null;
+  if (paceText && pace === null) return { error: `Type the pace like 15:30 (time per ${unit === "mi" ? "mile" : "km"}).` };
+  if (!duration && !distance) return { error: pace ? "Add a time or a distance to go with the pace." : "Add a time or a distance." };
+  const { seconds, meters } = fillFromPace({ seconds: duration, meters: distance ? toMeters(distance, unit) : null, pace }, unit);
+  if (seconds && seconds > 86400) return { error: "That comes to more than 24 hours. Check the numbers." };
   const hrText = str(formData, "avg_heart_rate");
   const hr = hrText ? Math.round(Number(hrText)) : null;
   if (hrText && (!hr || hr < 30 || hr > 250)) return { error: "Heart rate should be between 30 and 250." };
@@ -1811,8 +1819,8 @@ async function cardioFields(formData: FormData) {
   const effort = effortText ? Number(effortText) : null;
   return {
     fields: {
-      duration_seconds: duration,
-      distance_m: distance ? Math.round(toMeters(distance, unit) * 10) / 10 : null,
+      duration_seconds: seconds,
+      distance_m: meters ? Math.round(meters * 10) / 10 : null,
       avg_heart_rate: hr,
       effort: effort && effort >= 1 && effort <= 10 ? effort : null,
       notes: str(formData, "notes").trim().slice(0, 500) || null,

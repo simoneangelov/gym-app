@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardioSummary, formatDuration, paceAndSpeed, parseDuration, toMeters } from "./cardio";
+import { cardioSummary, fillFromPace, formatDuration, fromMeters, paceAndSpeed, parseDuration, parsePace, toMeters } from "./cardio";
 
 describe("parseDuration", () => {
   it("reads mm:ss, h:mm:ss and plain minutes", () => {
@@ -13,6 +13,33 @@ describe("parseDuration", () => {
     expect(parseDuration("12:75")).toBeNull();
     expect(parseDuration("abc")).toBeNull();
     expect(parseDuration("0")).toBeNull();
+  });
+});
+
+describe("parsePace", () => {
+  it("reads m:ss, plain minutes, and digits typed without a colon", () => {
+    expect(parsePace("15:30")).toBe(930);
+    expect(parsePace("15")).toBe(900);
+    expect(parsePace("1530")).toBe(930);
+    expect(parsePace("915")).toBe(555);
+    expect(parsePace("1575")).toBeNull();
+    expect(parsePace("")).toBeNull();
+  });
+});
+
+describe("fillFromPace", () => {
+  it("works out the distance from time and pace", () => {
+    const { seconds, meters } = fillFromPace({ seconds: 1800, meters: null, pace: 900 }, "mi");
+    expect(seconds).toBe(1800);
+    expect(fromMeters(meters!, "mi")).toBeCloseTo(2);
+    expect(fillFromPace({ seconds: 1800, meters: null, pace: 600 }, "km").meters).toBeCloseTo(3000);
+  });
+  it("works out the time from distance and pace", () => {
+    expect(fillFromPace({ seconds: null, meters: toMeters(2, "mi"), pace: 930 }, "mi").seconds).toBe(1860);
+  });
+  it("leaves what's known alone, and can't fill anything from pace only", () => {
+    expect(fillFromPace({ seconds: 1800, meters: 5000, pace: 1 }, "km")).toEqual({ seconds: 1800, meters: 5000 });
+    expect(fillFromPace({ seconds: null, meters: null, pace: 900 }, "mi")).toEqual({ seconds: null, meters: null });
   });
 });
 
