@@ -198,8 +198,14 @@ function CardioForm({
       <div className="grid grid-cols-3 gap-2">
         <CardioField
           label="Time"
+          labelUnit="min"
           name="duration"
           {...fieldProps("time")}
+          // Shows how it was read: "30" → "30:00", "2840" → "28:40", "75" → "1:15:00".
+          onBlur={() => {
+            const s = parseDuration(shown.time);
+            if (s) setText((t) => ({ ...t, time: formatDuration(s) }));
+          }}
           placeholder="28:40"
           inputMode="numeric"
           // Only when editing: a new entry's form shows as soon as the workout opens.
