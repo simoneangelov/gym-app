@@ -37,7 +37,7 @@ import {
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { fromUnit, isWeightUnit, toUnit, type WeightUnit } from "@/lib/units";
 import type { TrendSession } from "@/lib/trends";
-import { distanceUnitFor, fillFromPace, parseDuration, parsePace, toMeters, type DistanceUnit } from "@/lib/cardio";
+import { distanceUnitFor, fillFromPace, parseDuration, parseRate, toMeters, type DistanceUnit } from "@/lib/cardio";
 import { cleanDays } from "@/lib/schedule";
 import { addDays, daysBetween, planShift } from "@/lib/shift";
 import { canMoveTo, isWorkout, mergeNotes, sameWeek, whyNot, type MoveItem } from "@/lib/move-day";
@@ -1796,7 +1796,7 @@ export async function deleteComment(formData: FormData) {
 
 /**
  * The optional cardio fields from a form; at least duration or distance is required. With a
- * pace and one of them, the other is worked out (pace itself isn't stored).
+ * speed or pace and one of them, the other is worked out (speed and pace aren't stored).
  */
 async function cardioFields(formData: FormData) {
   const unit = distanceUnitFor(await getWeightUnit());
@@ -1806,10 +1806,12 @@ async function cardioFields(formData: FormData) {
   const distanceText = str(formData, "distance");
   const distance = distanceText ? Number(distanceText) : null;
   if (distanceText && (!Number.isFinite(distance) || distance! <= 0)) return { error: "Distance must be a positive number." };
+  const speedText = str(formData, "speed");
   const paceText = str(formData, "pace");
-  const pace = paceText ? parsePace(paceText) : null;
+  const pace = speedText ? parseRate(speedText, "speed") : paceText ? parseRate(paceText, "pace") : null;
+  if (speedText && pace === null) return { error: "Speed must be a positive number." };
   if (paceText && pace === null) return { error: `Type the pace like 15:30 (time per ${unit === "mi" ? "mile" : "km"}).` };
-  if (!duration && !distance) return { error: pace ? "Add a time or a distance to go with the pace." : "Add a time or a distance." };
+  if (!duration && !distance) return { error: pace ? `Add a time or a distance to go with the ${speedText ? "speed" : "pace"}.` : "Add a time or a distance." };
   const { seconds, meters } = fillFromPace({ seconds: duration, meters: distance ? toMeters(distance, unit) : null, pace }, unit);
   if (seconds && seconds > 86400) return { error: "That comes to more than 24 hours. Check the numbers." };
   const hrText = str(formData, "avg_heart_rate");

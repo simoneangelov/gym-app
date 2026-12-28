@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardioSummary, fillFromPace, formatDuration, fromMeters, paceAndSpeed, parseDuration, parsePace, toMeters } from "./cardio";
+import { cardioSummary, fillFromPace, formatDistance, formatDuration, formatRate, fromMeters, paceAndSpeed, parseDuration, parsePace, parseRate, toMeters } from "./cardio";
 
 describe("parseDuration", () => {
   it("reads mm:ss, h:mm:ss and plain minutes", () => {
@@ -24,6 +24,19 @@ describe("parsePace", () => {
     expect(parsePace("915")).toBe(555);
     expect(parsePace("1575")).toBeNull();
     expect(parsePace("")).toBeNull();
+  });
+});
+
+describe("parseRate and formatRate", () => {
+  it("reads 2.9 as a speed, not as 2.9 minutes per mile", () => {
+    const pace = parseRate("2.9", "speed");
+    expect(formatRate(pace!, "pace")).toBe("20:41");
+    expect(formatRate(pace!, "speed")).toBe("2.9");
+    expect(formatDistance(fillFromPace({ seconds: 1800, meters: null, pace }, "mi").meters!, "mi")).toBe("1.45");
+  });
+  it("reads a pace in pace mode, and rejects nonsense", () => {
+    expect(parseRate("20:41", "pace")).toBe(1241);
+    for (const bad of ["", "0", "-1", "fast", "20:41"]) expect(parseRate(bad, "speed")).toBeNull();
   });
 });
 
