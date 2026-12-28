@@ -12,11 +12,14 @@ export const fromMeters = (meters: number, unit: DistanceUnit) => meters / METER
 
 /**
  * "28:40" → 1720 s, "1:02:03" → 3723 s, "28" → 1680 s (plain minutes), "28.5" → 1710 s.
+ * Phone number keypads often have no colon, so longer numbers get theirs: "2840" is 28:40 and
+ * "11500" is 1:15:00. Three digits are minutes up to 300 ("120" is 2 hours), then "930" is 9:30.
  * Returns null for anything else.
  */
 export function parseDuration(input: string): number | null {
-  const t = input.trim();
+  let t = input.trim();
   if (!t) return null;
+  if (/^\d{3,6}$/.test(t) && Number(t) > 300) t = t.replace(/(\d)(?=(\d\d)+$)/g, "$1:");
   if (/^\d+(\.\d+)?$/.test(t)) {
     const s = Math.round(Number(t) * 60);
     return s > 0 ? s : null;

@@ -1802,7 +1802,7 @@ async function cardioFields(formData: FormData) {
   const unit = distanceUnitFor(await getWeightUnit());
   const durationText = str(formData, "duration");
   const duration = durationText ? parseDuration(durationText) : null;
-  if (durationText && duration === null) return { error: "Type the time like 28:40 or 1:02:03." };
+  if (durationText && duration === null) return { error: "Type the time in minutes, like 30 or 28:40." };
   const distanceText = str(formData, "distance");
   const distance = distanceText ? Number(distanceText) : null;
   if (distanceText && (!Number.isFinite(distance) || distance! <= 0)) return { error: "Distance must be a positive number." };

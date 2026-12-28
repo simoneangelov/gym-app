@@ -8,6 +8,17 @@ describe("parseDuration", () => {
     expect(parseDuration("28")).toBe(1680);
     expect(parseDuration("28.5")).toBe(1710);
   });
+  it("adds the colons a number keypad doesn't have", () => {
+    expect(parseDuration("2840")).toBe(1720);
+    expect(parseDuration("930")).toBe(570);
+    expect(parseDuration("11500")).toBe(4500);
+    expect(parseDuration("2875")).toBeNull();
+  });
+  it("keeps up to 300 as plain minutes", () => {
+    expect(parseDuration("75")).toBe(75 * 60);
+    expect(parseDuration("120")).toBe(120 * 60);
+    expect(parseDuration("300")).toBe(300 * 60);
+  });
   it("rejects nonsense", () => {
     expect(parseDuration("")).toBeNull();
     expect(parseDuration("12:75")).toBeNull();
