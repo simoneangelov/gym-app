@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { addCardioEntry, deleteCardioEntry, updateCardioEntry } from "@/app/actions";
 import {
+  cardioExtras,
   cardioSummary,
   fillFromPace,
   formatDistance,
@@ -25,6 +26,8 @@ export type CardioEntry = {
   duration_seconds: number | null;
   distance_m: number | null;
   avg_heart_rate: number | null;
+  /** Percent; only for the record. */
+  incline?: number | null;
   effort: number | null;
   notes: string | null;
 };
@@ -266,6 +269,26 @@ function CardioForm({
         </button>
       </div>
 
+      <label className="flex items-center justify-between gap-3">
+        <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Incline</span>
+        {/* As wide as the boxes above (three columns, two 0.5rem gaps). */}
+        <span className="relative block w-[calc((100%-1rem)/3)]">
+          <input
+            name="incline"
+            defaultValue={entry?.incline ?? ""}
+            placeholder="0"
+            type="number"
+            step="any"
+            min={0}
+            max={100}
+            inputMode="decimal"
+            autoComplete="off"
+            className="field h-12 pr-8! pl-2.5! tabular-nums"
+          />
+          <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-zinc-500">%</span>
+        </span>
+      </label>
+
       <div className="space-y-1">
         <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Effort (1 easy · 10 all-out)</span>
         <div className="grid grid-cols-10 gap-1">
@@ -351,7 +374,7 @@ function CardioRow({
       </li>
     );
 
-  const extra = entry.effort ? `Effort ${entry.effort}/10` : "";
+  const extra = cardioExtras(entry);
   const body = (
     <>
       <p className="text-base font-bold tabular-nums">{cardioSummary(entry, unit)}</p>

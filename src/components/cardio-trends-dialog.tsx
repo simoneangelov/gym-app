@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { getCardioTrend, type CardioTrendEntry } from "@/app/actions";
 import { ExerciseChart, type ChartMetric } from "@/app/history/exercises/[id]/exercise-chart";
-import { cardioSummary, formatDistance, formatDuration, fromMeters, paceAndSpeed, type DistanceUnit } from "@/lib/cardio";
+import { cardioExtras, cardioSummary, formatDistance, formatDuration, fromMeters, paceAndSpeed, type DistanceUnit } from "@/lib/cardio";
 import { formatDate } from "@/lib/format";
 import { XIcon } from "./icons";
 
@@ -136,6 +136,7 @@ export function CardioTrends({
             Last time · {formatDate(last.date)}
           </p>
           <p className="mt-1 text-sm font-semibold tabular-nums">{cardioSummary(last, unit)}</p>
+          {last.incline != null && <p className="text-xs text-zinc-500 tabular-nums">{cardioExtras(last)}</p>}
         </section>
       )}
 

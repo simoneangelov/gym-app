@@ -1514,6 +1514,7 @@ export type CardioTrendEntry = {
   date: string;
   duration_seconds: number | null;
   distance_m: number | null;
+  incline: number | null;
 };
 
 /** Every logged run (ride, row…) of one cardio exercise, oldest first, for its "See trends". */
@@ -1522,12 +1523,18 @@ export async function getCardioTrend(exerciseId: string): Promise<{ unit: Distan
   const unit = distanceUnitFor(await exerciseUnit(supabase, exerciseId));
   const { data } = await supabase
     .from("cardio_entries")
-    .select("workout_id, duration_seconds, distance_m, created_at, workouts!inner(performed_on)")
+    .select("workout_id, duration_seconds, distance_m, incline, created_at, workouts!inner(performed_on)")
     .eq("exercise_id", exerciseId)
     .order("created_at")
     .limit(2000)
     .returns<
-      { workout_id: string; duration_seconds: number | null; distance_m: number | null; workouts: { performed_on: string } }[]
+      {
+        workout_id: string;
+        duration_seconds: number | null;
+        distance_m: number | null;
+        incline: number | null;
+        workouts: { performed_on: string };
+      }[]
     >();
   const entries = (data ?? [])
     .map((r) => ({
@@ -1535,6 +1542,7 @@ export async function getCardioTrend(exerciseId: string): Promise<{ unit: Distan
       date: r.workouts.performed_on,
       duration_seconds: r.duration_seconds,
       distance_m: r.distance_m,
+      incline: r.incline,
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
   return { unit, entries };
@@ -1817,6 +1825,9 @@ async function cardioFields(formData: FormData) {
   const hrText = str(formData, "avg_heart_rate");
   const hr = hrText ? Math.round(Number(hrText)) : null;
   if (hrText && (!hr || hr < 30 || hr > 250)) return { error: "Heart rate should be between 30 and 250." };
+  const inclineText = str(formData, "incline");
+  const incline = inclineText ? Math.round(Number(inclineText) * 10) / 10 : null;
+  if (incline !== null && !(incline >= 0 && incline <= 100)) return { error: "Incline should be between 0 and 100%." };
   const effortText = str(formData, "effort");
   const effort = effortText ? Number(effortText) : null;
   return {
@@ -1824,6 +1835,7 @@ async function cardioFields(formData: FormData) {
       duration_seconds: seconds,
       distance_m: meters ? Math.round(meters * 10) / 10 : null,
       avg_heart_rate: hr,
+      incline,
       effort: effort && effort >= 1 && effort <= 10 ? effort : null,
       notes: str(formData, "notes").trim().slice(0, 500) || null,
     },
