@@ -39,7 +39,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
     // Runs, rides…; none until the cardio table exists.
     supabase
       .from("cardio_entries")
-      .select("id, workout_id, duration_seconds, distance_m, avg_heart_rate, effort, workouts!inner(performed_on, name)")
+      .select("id, workout_id, duration_seconds, distance_m, avg_heart_rate, incline, effort, workouts!inner(performed_on, name)")
       .eq("exercise_id", id)
       .order("created_at")
       .returns<CardioRow[]>(),

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronDownIcon, ChevronLeftIcon } from "@/components/icons";
-import { cardioSummary, distanceUnitFor, formatDistance, formatDuration, fromMeters, paceAndSpeed } from "@/lib/cardio";
+import { cardioExtras, cardioSummary, distanceUnitFor, formatDistance, formatDuration, fromMeters, paceAndSpeed } from "@/lib/cardio";
 import { e1rmBestWorkouts, prWorkouts, recentChange, repRecords, sessionPoints, setsLine, weeklyRate } from "@/lib/exercise-stats";
 import { formatDate, formatWeight } from "@/lib/format";
 import { equipmentKey, equipmentLabel } from "@/lib/sets";
@@ -26,6 +26,7 @@ export type CardioRow = {
   duration_seconds: number | null;
   distance_m: number | null;
   avg_heart_rate: number | null;
+  incline: number | null;
   effort: number | null;
   workouts: { performed_on: string; name: string };
 };
@@ -534,7 +535,7 @@ function CardioDetail({ entries, unit, today }: { entries: CardioRow[]; unit: "m
               key={e.id}
               href={`/workouts/${e.workout_id}`}
               date={e.workouts.performed_on}
-              line={[cardioSummary(e, unit), e.effort ? `effort ${e.effort}/10` : ""]
+              line={[cardioSummary(e, unit), cardioExtras(e)]
                 .filter(Boolean)
                 .join(" · ")}
             />

@@ -96,6 +96,14 @@ export function paceAndSpeed(durationSeconds: number | null, distanceMeters: num
   };
 }
 
+/** What's on record besides the numbers: "Incline 5% · Effort 6/10". */
+export function cardioExtras(e: { incline?: number | null; effort?: number | null }) {
+  const parts: string[] = [];
+  if (e.incline != null) parts.push(`Incline ${e.incline}%`);
+  if (e.effort) parts.push(`Effort ${e.effort}/10`);
+  return parts.join(" · ");
+}
+
 /** One-line summary: "3.1 mi · 28:40 · 9:15 /mi". */
 export function cardioSummary(
   e: { duration_seconds: number | null; distance_m: number | null },
