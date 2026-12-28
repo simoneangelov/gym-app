@@ -1,18 +1,21 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { addCardioEntry, deleteCardioEntry, updateCardioEntry } from "@/app/actions";
 import {
   cardioSummary,
   fillFromPace,
   formatDistance,
   formatDuration,
+  formatRate,
   fromMeters,
   paceAndSpeed,
   parseDuration,
-  parsePace,
+  parseRate,
+  speedUnitFor,
   toMeters,
   type DistanceUnit,
+  type RateMode,
 } from "@/lib/cardio";
 import { TrashIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
@@ -26,7 +29,38 @@ export type CardioEntry = {
   notes: string | null;
 };
 
-type Field = "time" | "distance" | "pace";
+type Field = "time" | "distance" | "rate";
+
+/** Whether you type speed or pace, remembered on this device. Speed until you switch. */
+const RATE_MODE_KEY = "lift-log-cardio-rate";
+const rateModeListeners = new Set<() => void>();
+let rateModeNow: RateMode | null = null;
+
+function readRateMode(): RateMode {
+  if (!rateModeNow) {
+    try {
+      rateModeNow = localStorage.getItem(RATE_MODE_KEY) === "pace" ? "pace" : "speed";
+    } catch {
+      rateModeNow = "speed";
+    }
+  }
+  return rateModeNow;
+}
+
+function saveRateMode(mode: RateMode) {
+  rateModeNow = mode;
+  try {
+    localStorage.setItem(RATE_MODE_KEY, mode);
+  } catch {
+    // Private browsing: it lasts until the page is closed.
+  }
+  rateModeListeners.forEach((l) => l());
+}
+
+function subscribeRateMode(listener: () => void) {
+  rateModeListeners.add(listener);
+  return () => void rateModeListeners.delete(listener);
+}
 
 /** A labeled box with an optional unit inside. A worked-out value shows in the accent color. */
 function CardioField({
@@ -70,9 +104,9 @@ function CardioField({
 
 /**
  * Log or edit one cardio entry. Every field is optional except that you need a time or a
- * distance. Fill in any two of time, distance and pace and the third is worked out live; if
- * you type in all three, the one you typed longest ago becomes the worked-out one. Effort is the 1–10 scale
- * (how hard it felt), and notes are for anything else (heart rate, breaks, weather…).
+ * distance. Fill in any two of time, distance and speed (or pace) and the third is worked out
+ * live; if you type in all three, the one you typed longest ago becomes the worked-out one.
+ * Effort is the 1–10 scale (how hard it felt), and notes are for anything else (heart rate, breaks, weather…).
  */
 function CardioForm({
   workoutId,
@@ -94,17 +128,22 @@ function CardioForm({
   onCancel?: () => void;
 }) {
   const loggedDistance = entry?.distance_m ? formatDistance(entry.distance_m, unit) : "";
-  const [text, setText] = useState<Record<Field, string>>({
+  const mode = useSyncExternalStore<RateMode>(subscribeRateMode, readRateMode, () => "speed");
+  /** What the speed/pace box was last typed as; it's converted if you switch after typing. */
+  const [typedMode, setTypedMode] = useState<RateMode>(mode);
+  const [typed, setText] = useState<Record<Field, string>>({
     time: entry?.duration_seconds ? formatDuration(entry.duration_seconds) : "",
     distance: loggedDistance,
-    pace: "",
+    rate: "",
   });
   /** The boxes, typed in longest ago first. */
-  const [order, setOrder] = useState<Field[]>(["pace", "distance", "time"]);
+  const [order, setOrder] = useState<Field[]>(["rate", "distance", "time"]);
   const [effort, setEffort] = useState<number | null>(entry?.effort ?? null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
+  const typedRate = typedMode === mode ? null : parseRate(typed.rate, typedMode);
+  const text = typedRate ? { ...typed, rate: formatRate(typedRate, mode) } : typed;
   // With all three typed, the oldest gives way (its text comes back if another is cleared).
   const shown = order.every((f) => text[f]) ? { ...text, [order[0]]: "" } : text;
   // A logged distance shows rounded; left alone, its exact value is kept so the pace doesn't drift.
@@ -113,7 +152,8 @@ function CardioForm({
     {
       seconds: parseDuration(shown.time),
       meters: exactDistance ?? (Number(shown.distance) > 0 ? toMeters(Number(shown.distance), unit) : null),
-      pace: parsePace(shown.pace),
+      // From what was typed, not its rounded conversion.
+      pace: shown.rate ? parseRate(typed.rate, typedMode) : null,
     },
     unit,
   );
@@ -121,7 +161,7 @@ function CardioForm({
   const calculated: Record<Field, string | undefined> = {
     time: ps && seconds ? formatDuration(seconds) : undefined,
     distance: ps && meters ? formatDistance(meters, unit) : undefined,
-    pace: ps ? formatDuration(ps.pace) : undefined,
+    rate: ps ? formatRate(ps.pace, mode) : undefined,
   };
   const fieldProps = (f: Field) => ({
     value: shown[f],
@@ -129,6 +169,7 @@ function CardioForm({
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value;
       setText((t) => ({ ...t, [f]: value }));
+      if (f === "rate") setTypedMode(mode);
       setOrder((o) => [...o.filter((x) => x !== f), f]);
     },
   });
@@ -176,33 +217,48 @@ function CardioForm({
           inputMode="decimal"
         />
         <CardioField
-          label="Pace"
-          // By the label, not in the box: "15:30 /mi" doesn't fit on a small phone.
-          labelUnit={`/${unit}`}
-          name="pace"
-          {...fieldProps("pace")}
-          // "1530" (no colon on the keypad) tidies up to "15:30".
-          onBlur={() => {
-            const s = parsePace(shown.pace);
-            if (s) setText((t) => ({ ...t, pace: formatDuration(s) }));
-          }}
-          placeholder="9:15"
-          inputMode="numeric"
+          // The unit is by the label, not in the box: "15:30 /mi" doesn't fit on a small phone.
+          {...(mode === "speed"
+            ? { label: "Speed", labelUnit: speedUnitFor(unit), placeholder: "3.0", type: "number", step: "any", min: 0, inputMode: "decimal" }
+            : {
+                label: "Pace",
+                labelUnit: `/${unit}`,
+                placeholder: "9:15",
+                inputMode: "numeric",
+                // "1530" (no colon on the keypad) tidies up to "15:30".
+                onBlur: () => {
+                  const s = typedMode === "pace" && parseRate(typed.rate, "pace");
+                  if (s) setText((t) => ({ ...t, rate: formatDuration(s) }));
+                },
+              })}
+          name={typedMode === mode ? mode : undefined}
+          {...fieldProps("rate")}
         />
+        {/* Switched after typing: send what was typed, not its rounded conversion. */}
+        {typedMode !== mode && <input type="hidden" name={typedMode} value={shown.rate ? typed.rate : ""} />}
       </div>
 
-      <p className="text-sm text-zinc-400 tabular-nums">
-        {ps ? (
-          <>
-            Speed{" "}
-            <span className="font-semibold text-zinc-100">
-              {ps.speed.toFixed(1)} {unit === "mi" ? "mph" : "km/h"}
-            </span>
-          </>
-        ) : (
-          "Fill in any two and the third is worked out."
-        )}
-      </p>
+      <div className="flex items-center justify-between gap-3 text-sm text-zinc-400">
+        <p className="tabular-nums">
+          {ps ? (
+            <>
+              {mode === "speed" ? "Pace" : "Speed"}{" "}
+              <span className="font-semibold text-zinc-100">
+                {mode === "speed" ? `${formatRate(ps.pace, "pace")} /${unit}` : `${formatRate(ps.pace, "speed")} ${speedUnitFor(unit)}`}
+              </span>
+            </>
+          ) : (
+            "Fill in any two."
+          )}
+        </p>
+        <button
+          type="button"
+          onClick={() => saveRateMode(mode === "speed" ? "pace" : "speed")}
+          className="-my-2 shrink-0 py-2 font-medium text-accent"
+        >
+          {mode === "speed" ? "Use pace" : `Use ${speedUnitFor(unit)}`}
+        </button>
+      </div>
 
       <div className="space-y-1">
         <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Effort (1 easy · 10 all-out)</span>

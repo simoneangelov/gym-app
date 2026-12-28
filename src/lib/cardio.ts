@@ -52,6 +52,21 @@ export function parsePace(input: string): number | null {
   return parseDuration(/^\d{3,4}$/.test(t) ? `${t.slice(0, -2)}:${t.slice(-2)}` : t);
 }
 
+/** What the third box takes: speed (2.9 mph, what treadmills show) or pace (20:41 per mile). */
+export type RateMode = "speed" | "pace";
+export const speedUnitFor = (unit: DistanceUnit) => (unit === "mi" ? "mph" : "km/h");
+
+/** Seconds per mile/km from what's typed as a speed ("2.9") or a pace ("20:41"); null if it's neither. */
+export function parseRate(input: string, mode: RateMode): number | null {
+  if (mode === "pace") return parsePace(input);
+  const speed = Number(input);
+  return speed > 0 && Number.isFinite(speed) ? 3600 / speed : null;
+}
+
+/** Seconds per mile/km as a speed ("2.9") or a pace ("20:41"). */
+export const formatRate = (pace: number, mode: RateMode) =>
+  mode === "pace" ? formatDuration(pace) : String(Math.round(36000 / pace) / 10);
+
 /**
  * Works out the time or distance left blank from the other one and the pace (seconds per
  * mile/km). What's already known is kept as is.
