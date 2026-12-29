@@ -1,5 +1,6 @@
 import { SetupNotice } from "@/components/setup-notice";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteWorkout, resumeWorkout } from "@/app/actions";
@@ -453,8 +454,11 @@ export async function WorkoutView({
     return moved > 0 ? `${Math.round(moved).toLocaleString("en-US")} ${unitOf(exId)} moved` : null;
   };
 
-  /** "Last time" under an exercise's name: when, with what, the sets and the weight moved. */
-  const lastTimeFor = (exId: string) => {
+  /**
+   * "Last time" under an exercise's name: when, with what, the sets and the weight moved.
+   * In a superset (its spot there given) the box also has the exercise's color and name.
+   */
+  const lastTimeFor = (exId: string, supersetIndex?: number) => {
     const prev = lastTime.get(exId);
     if (!prev || isVisitor) return null;
     const same = lastSame.get(exId);
@@ -474,8 +478,15 @@ export async function WorkoutView({
         </div>
       );
     };
+    const color = supersetIndex === undefined ? null : supersetColor(supersetIndex);
     return (
-      <div className="mt-3 space-y-2 rounded-xl bg-zinc-800/40 px-3 py-2.5">
+      <div className={`${color ? "" : "mt-3 "}space-y-2 rounded-xl bg-zinc-800/40 px-3 py-2.5`}>
+        {color && (
+          <p className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
+            <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-sm ${color.swatch}`} style={color.vars} />
+            <span className="min-w-0 break-words">{blocks.get(exId)!.name}</span>
+          </p>
+        )}
         {session("Last time", prev)}
         {/* Last time's note on it, as a reminder. */}
         {prev.note && <p className="text-xs text-zinc-400 italic">“{prev.note}”</p>}
@@ -729,6 +740,14 @@ export async function WorkoutView({
         }
         current={live ? isCurrent : undefined}
       >
+        {/* "Last time" for each exercise that has one, in the superset's order. */}
+        {!isVisitor && run.ids.some((exId) => lastTime.has(exId)) && (
+          <div className="mt-3 space-y-2">
+            {run.ids.map((exId, i) => (
+              <Fragment key={exId}>{lastTimeFor(exId, i)}</Fragment>
+            ))}
+          </div>
+        )}
         <ol className="mt-4 space-y-4">
           {Array.from({ length: shown }, (_, r) => (
             <li key={r}>
